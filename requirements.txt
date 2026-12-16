@@ -1,0 +1,3 @@
+# Versiones fijadas (verificadas en el entorno de desarrollo del 2026-12-15)
+psycopg==3.2.3
+psycopg-binary==3.2.3

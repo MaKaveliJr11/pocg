@@ -1,0 +1,41 @@
+import os
+from dataclasses import dataclass
+
+DSN = os.environ.get("POCG_DSN", "host=127.0.0.1 port=54329 dbname=pocg user=pocg_test")
+ADMIN_DSN = os.environ.get("POCG_ADMIN_DSN", "host=127.0.0.1 port=54329 dbname=pocg user=postgres")
+PG_LOG = os.environ.get("POCG_PG_LOG", "/var/lib/pocg/postgres.log")
+PGBIN = os.environ.get("PGBIN", "/usr/lib/postgresql/16/bin")
+
+T_MAX_HARNESS = 5.0          # s: tiempo maximo del arnes para declarar "no bloqueo" (C.8, propuesta)
+T_MAX_STARVATION = 5.0       # s: T_max provisional [PENDIENTE valor] (C.9)
+HARD_LIMIT_STARVATION = 60.0 # s: ningun intento puede quedar sin completar
+LOCK_TIMEOUT_DET_MS = 30000  # lock_timeout holgado de las deterministas (C.8)
+OP_TIMEOUT = 120.0           # s: limite del arnes para cualquier future (si se supera: inconcluso)
+POLL_INTERVAL = 0.001        # s: intervalo de sondeo del observador (observacion, no coordinacion)
+
+
+@dataclass(frozen=True)
+class Profile:
+    name: str
+    det_reps: int        # por escenario y orden
+    race_reps: int       # por escenario
+    mix_seconds: int
+    mix_runs: int
+    starv_attempts: int  # por operacion y por W
+    starv_ws: tuple
+    int19_valid: int
+    mut_reps: int        # por escenario y orden en pruebas de mutacion
+    cost_reps: int
+    f1_lat_reps: int
+    passes: int          # veces que se ejecuta toda la bateria con semillas distintas
+    complete: bool       # True solo si respeta TODAS las repeticiones de C.10
+
+
+SMOKE = Profile("smoke", det_reps=10, race_reps=100, mix_seconds=20, mix_runs=2,
+                starv_attempts=20, starv_ws=(8, 32, 128), int19_valid=20,
+                mut_reps=5, cost_reps=5, f1_lat_reps=50, passes=1, complete=False)
+FULL = Profile("full", det_reps=200, race_reps=10000, mix_seconds=1800, mix_runs=2,
+               starv_attempts=1000, starv_ws=(8, 32, 128), int19_valid=20,
+               mut_reps=20, cost_reps=50, f1_lat_reps=500, passes=2, complete=True)
+PROFILES = {"smoke": SMOKE, "full": FULL}
+SEEDS_BY_PASS = {1: 1001, 2: 2002}

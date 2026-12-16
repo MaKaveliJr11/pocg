@@ -1,0 +1,10 @@
+{"kind": "behavior", "scenario": "C1.modos[SHARE vs KEY SHARE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": false, "expected_block": false}
+{"kind": "behavior", "scenario": "C1.modos[SHARE vs SHARE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": false, "expected_block": false}
+{"kind": "behavior", "scenario": "C1.modos[SHARE vs NO KEY UPDATE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": true, "expected_block": true}
+{"kind": "behavior", "scenario": "C1.modos[NO KEY UPDATE vs KEY SHARE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": false, "expected_block": false}
+{"kind": "behavior", "scenario": "C1.modos[NO KEY UPDATE vs SHARE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": true, "expected_block": true}
+{"kind": "behavior", "scenario": "C1.modos[NO KEY UPDATE vs NO KEY UPDATE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": true, "expected_block": true}
+{"kind": "behavior", "scenario": "C1.modos[KEY SHARE vs UPDATE]", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "blocked": true, "expected_block": true}
+{"kind": "behavior", "scenario": "C1.FK-KEY-SHARE", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "nku_blocked_by_fk": false, "update_blocked_by_fk": true}
+{"kind": "behavior", "scenario": "C1.READ-COMMITTED-relectura", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "isolation_seen": "read committed", "before_after": ["active", "suspended"]}
+{"kind": "behavior", "scenario": "C1.lock_timeout-55P03", "status": "PASS", "failures": [], "inconclusive": [], "sqlstates": [], "sqlstate": "55P03", "elapsed_s": 0.30086073400002533}

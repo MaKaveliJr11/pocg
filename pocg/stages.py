@@ -1,0 +1,195 @@
+"""Etapas de la bateria. Cada etapa escribe sus lineas JSON y devuelve un resumen (dict) que alimenta el veredicto."""
+import os, sys, time, threading, json
+from concurrent.futures import ThreadPoolExecutor
+from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost
+from .harness import Agg, PASS, FAIL, INCONCLUSIVE, Run
+
+
+def _p(msg):
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def _count_status(agg_summary):
+    t = dict(n=0, PASS=0, FAIL=0, INCONCLUSIVE=0)
+    for c in agg_summary.values():
+        for k in t: t[k] += c[k]
+    return t
+
+
+def stage_behaviors(run_, prof, seed):
+    rig = db.Rig(run_.schema); w = run_.writer("behaviors"); off = run_.log.offset()
+    try:
+        recs = behaviors.run_all(rig, run_)
+    finally:
+        rig.close()
+    for r in recs: w.write(r)
+    return dict(stage="behaviors", total=len(recs), PASS=sum(r["status"] == PASS for r in recs),
+                FAIL=sum(r["status"] == FAIL for r in recs), INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in recs),
+                details={r["scenario"]: r["status"] for r in recs}, log_window=(off, run_.log.offset()))
+
+
+def stage_deadlock(run_, prof, seed):
+    reps = 20 if prof.complete else 5
+    rig = db.Rig(run_.schema); w = run_.writer("deadlock"); off = run_.log.offset(); recs = []
+    try:
+        for i in range(reps):
+            for inv in (True, False):
+                r = deadlock.run_once(rig, i, inv); w.write(r); recs.append(r)
+    finally:
+        rig.close()
+    end = run_.log.offset()
+    log_dl = run_.log.count_deadlocks(off)
+    ex = run_.log.extract(off)
+    open(os.path.join(run_.out_dir, "server_log_deadlock_test.txt"), "w").write("\n".join(ex) + "\n")
+    inv = [r for r in recs if r["scenario"].endswith("INVERTED")]; ctl = [r for r in recs if r["scenario"].endswith("CONTROL")]
+    return dict(stage="deadlock", reps=reps,
+                inverted=dict(PASS=sum(r["status"] == PASS for r in inv), FAIL=sum(r["status"] == FAIL for r in inv),
+                              INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in inv),
+                              got_40P01=sum("40P01" in r["sqlstates"] for r in inv)),
+                control=dict(PASS=sum(r["status"] == PASS for r in ctl), FAIL=sum(r["status"] == FAIL for r in ctl),
+                             INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in ctl),
+                             got_40P01=sum("40P01" in r["sqlstates"] for r in ctl)),
+                server_log_deadlocks=log_dl, server_log_available=run_.log.ok, log_window=(off, end),
+                log_matches_expected=(log_dl == reps) if run_.log.ok else None)
+
+
+MUT = {
+    "E8a_sin_R3": dict(name="E8a_sin_R3", skip=("R3",), required=["CON-37a", "CON-37b", "CON-37c", "CON-37d", "CON-37e", "CON-38"]),
+    "E8a_sin_R4": dict(name="E8a_sin_R4", skip=("R4",), required=["CON-39"]),
+}
+
+
+def stage_mutations(run_, prof, seed):
+    rig = db.Rig(run_.schema); w = run_.writer("mutations"); off = run_.log.offset(); out = {}
+    try:
+        for mname, m in MUT.items():
+            res = {}
+            for scn in scenarios.SCENARIOS:
+                for order in "AB":
+                    cell = dict(n=0, detected=0, PASS=0, FAIL=0, INCONCLUSIVE=0, kinds={})
+                    for it in range(prof.mut_reps):
+                        rec = det.run_det_iteration(rig, scn, order, it, mut=m, t_max=config.T_MAX_HARNESS)
+                        w.write(rec)
+                        cell["n"] += 1; cell[rec["status"]] += 1
+                        if rec["status"] == FAIL:
+                            cell["detected"] += 1
+                            for f in rec["failures"]:
+                                k = f.split(":")[0]; cell["kinds"][k] = cell["kinds"].get(k, 0) + 1
+                    res[f"{scn.id}/{order}"] = cell
+                if (scn.id in m["required"]) or True:
+                    _p(f"mutacion {mname} {scn.id}: " + " ".join(f"{o}={res[f'{scn.id}/{o}']['detected']}/{res[f'{scn.id}/{o}']['n']}" for o in 'AB'))
+            req = {sid: any(res[f"{sid}/{o}"]["detected"] > 0 for o in "AB") for sid in m["required"]}
+            out[mname] = dict(required=req, cells=res, all_required_detected=all(req.values()))
+    finally:
+        rig.close()
+    return dict(stage="mutations", mutations=out, M3_inverted_lock_order="ver etapa deadlock (INVERTED debe dar 40P01)",
+                log_window=(off, run_.log.offset()))
+
+
+def stage_deterministic(run_, prof, seed):
+    rig = db.Rig(run_.schema); w = run_.writer("deterministic"); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    n_tot = len(scenarios.SCENARIOS) * 2 * prof.det_reps
+    done = 0
+    try:
+        for scn in scenarios.SCENARIOS:
+            for order in "AB":
+                for it in range(prof.det_reps):
+                    rec = det.run_det_iteration(rig, scn, order, it, t_max=config.T_MAX_HARNESS)
+                    rec["seed"] = seed
+                    w.write(rec); agg.add((scn.id, order), rec); done += 1
+                    if done % 200 == 0:
+                        _p(f"deterministic {done}/{n_tot} ({done/(time.monotonic()-t0):.1f} it/s)")
+            run_.truncate()
+        # suplementaria CON-38v (no cuenta como escenario de las 4.400)
+        for variant in ("pre", "post"):
+            for it in range(prof.det_reps):
+                rec = det.run_38v(rig, variant, it); rec["seed"] = seed
+                w.write(rec); agg.add(("CON-38v", variant), rec)
+        run_.truncate()
+    finally:
+        rig.close()
+    s = agg.summary()
+    main = {k: v for k, v in s.items() if not k.startswith("CON-38v")}
+    return dict(stage="deterministic", reps_per_combo=prof.det_reps, combos=len(main), cells=s,
+                totals=_count_status({k: v for k, v in agg.cells.items() if k[0] != "CON-38v"}),
+                totals_38v=_count_status({k: v for k, v in agg.cells.items() if k[0] == "CON-38v"}),
+                elapsed_s=time.monotonic() - t0, log_window=(off, run_.log.offset()),
+                server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
+
+
+def stage_race(run_, prof, seed, workers=2):
+    w = run_.writer("race"); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    rigs = [db.Rig(run_.schema) for _ in range(workers)]
+    n_tot = len(scenarios.SCENARIOS) * prof.race_reps; done = [0]; lk = threading.Lock()
+    try:
+        for scn in scenarios.SCENARIOS:
+            def work(wi):
+                for it in range(wi, prof.race_reps, workers):
+                    rec = det.run_race_iteration(rigs[wi], scn, it, seed)
+                    w.write(rec); agg.add((scn.id, "race"), rec)
+                    with lk:
+                        done[0] += 1
+                        if done[0] % 2000 == 0:
+                            _p(f"race {done[0]}/{n_tot} ({done[0]/(time.monotonic()-t0):.1f} it/s)")
+            with ThreadPoolExecutor(workers) as ex:
+                list(ex.map(work, range(workers)))
+            run_.truncate()
+    finally:
+        for r in rigs: r.close()
+    return dict(stage="race", reps_per_scenario=prof.race_reps, cells=agg.summary(), totals=_count_status(agg.cells),
+                elapsed_s=time.monotonic() - t0, log_window=(off, run_.log.offset()),
+                server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off), workers=workers)
+
+
+def stage_mix(run_, prof, seed):
+    w = run_.writer("mix"); off = run_.log.offset(); runs = []
+    for i in range(prof.mix_runs):
+        _p(f"mezcla {i+1}/{prof.mix_runs} ({prof.mix_seconds}s)")
+        runs.append(mix.run_mix(run_, run_.schema, seed + i, i, prof.mix_seconds, w))
+        run_.truncate()
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "elapsed_s") if k in r} for r in runs],
+                seconds_each=prof.mix_seconds, log_window=(off, run_.log.offset()),
+                server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
+
+
+def stage_starvation(run_, prof, seed):
+    w = run_.writer("starvation"); off = run_.log.offset(); outdir = os.path.join(run_.out_dir, "starvation_scripts")
+    os.makedirs(outdir, exist_ok=True); recs = []
+    for W in prof.starv_ws:
+        for fn, nm in ((starvation.run_e8a, "E8a"), (starvation.run_c3, "C3")):
+            _p(f"inanicion {nm} W={W} ({prof.starv_attempts} intentos)")
+            r = fn(run_, W, prof.starv_attempts, w, outdir)
+            _p(f"  -> {r['status']} intentos={r.get('attempts')}/{r.get('attempts_planned')} p50={r.get('wait_s',{}).get('p50')} max={r.get('max_s')} bajoTmax={r.get('pct_under_tmax')}")
+            recs.append({k: r.get(k) for k in ("scenario", "order", "status", "attempts", "attempts_planned", "over_tmax", "pct_under_tmax",
+                                                "wait_s", "max_s", "failures", "inconclusive", "early_stop", "server_deadlocks", "results")})
+            run_.truncate()
+    return dict(stage="starvation", attempts_per_cell=prof.starv_attempts, t_max_s=config.T_MAX_STARVATION, cells=recs,
+                log_window=(off, run_.log.offset()), server_log_deadlocks=run_.log.count_deadlocks(off))
+
+
+def stage_int19(run_, prof, seed):
+    rig = db.Rig(run_.schema); w = run_.writer("int19")
+    try:
+        res = int19.run(rig, run_, seed, prof.int19_valid, w)
+    finally:
+        rig.close()
+    valid = [r for r in res if r["scenario"] == "INT-19-valid"]
+    corr = [r for r in res if r["scenario"].startswith("INT-19-corruption")]
+    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V5-selftest")]
+    st = lambda rs: dict(n=len(rs), PASS=sum(r["status"] == PASS for r in rs), FAIL=sum(r["status"] == FAIL for r in rs),
+                         INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in rs))
+    return dict(stage="int19", valid_sets=st(valid), corruptions=st(corr), extra_checks=st(extra),
+                corruption_detail={r["scenario"]: r["status"] for r in corr})
+
+
+def stage_cost(run_, prof, seed):
+    w = run_.writer("cost")
+    a = cost.lock_cost(run_, prof.cost_reps, w)
+    b = cost.f1_degradation(run_, prof.f1_lat_reps, w)
+    return dict(stage="cost", lock_cost={r["order"]: r["wait_s"] for r in a}, f1_latency={r["order"]: r["wait_s"] for r in b},
+                note="solo registro; sin umbral [PENDIENTE]")
+
+
+STAGES = [("behaviors", stage_behaviors), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
+          ("deterministic", stage_deterministic), ("int19", stage_int19), ("race", stage_race),
+          ("mix", stage_mix), ("starvation", stage_starvation), ("cost", stage_cost)]

@@ -1,0 +1,53 @@
+{
+ "profile": "smoke",
+ "profile_complete": false,
+ "harness_validity": {
+  "C1_comportamientos": "OK",
+  "deadlock_deliberado_40P01": "OK",
+  "mutacion_E8a_sin_R3": "OK",
+  "mutacion_E8a_sin_R4": "OK"
+ },
+ "criteria": {
+  "C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre)": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "iteraciones con violacion=0"
+  },
+  "C9-2 bloqueo esperado observado en el 100% de deterministas": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "observado 220/220"
+  },
+  "C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0"
+  },
+  "C9-4 0 errores 55P03 en deterministas": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "55P03=0"
+  },
+  "C9-5 resultado de cada orden coincide con la tabla de C.6 (con las desviaciones D-1..D-4 declaradas)": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "discrepancias=0"
+  },
+  "C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos": {
+   "status": "APROBADO (local)",
+   "detail": "{\"INT-19-corruption-a\": \"PASS\", \"INT-19-corruption-b\": \"PASS\", \"INT-19-corruption-c\": \"PASS\", \"INT-19-corruption-d\": \"PASS\", \"INT-19-corruption-e\": \"PASS\"}"
+  },
+  "C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s": {
+   "status": "RECHAZADO",
+   "fails": [
+    "STARV-E8a W=8",
+    "STARV-E8a W=32",
+    "STARV-C3 W=32",
+    "STARV-E8a W=128",
+    "STARV-C3 W=128"
+   ],
+   "detail": "STARV-E8a W=8: 1/20 intentos, bajo T_max=0.00%, max=90.00s; STARV-C3 W=8: 20/20 intentos, bajo T_max=100.00%, max=0.81s; STARV-E8a W=32: 1/20 intentos, bajo T_max=0.00%, max=90.00s; STARV-C3 W=32: 1/20 intentos, bajo T_max=0.00%, max=90.00s; STARV-E8a W=128: 1/20 intentos, bajo T_max=0.00%, max=90.00s; STARV-C3 W=128: 1/20 intentos, bajo T_max=0.00%, max=90.01s"
+  },
+  "Mezcla de operaciones (C.10): 2 ejecuciones": {
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "run0: ops=16628 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0}; run1: ops=13664 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0}"
+  }
+ },
+ "overall": "RECHAZADA en esta instancia local por: C9-7",
+ "wall_clock_s": 1248.7454995539997
+}
