@@ -71,3 +71,16 @@ def check_v5(result, conn, member, reason_checks=None):
             if reason != "in_flight_turn":
                 errs.append(f"V5: DEFERRED({reason}) pero la relacion no existe")
     return errs
+
+
+def v3_split(conn):
+    """Diagnostico (no cambia el criterio V3 de C.7): de las filas de V3, cuantas eran turnos reserved
+    VIGENTES en el instante de anonimizar (expires_at > anonymized_at: defecto real de P2/E8a) y cuantas ya
+    estaban vencidos (hueco O-1 de la especificacion)."""
+    r = conn.execute(
+        "SELECT count(*) FILTER (WHERE h.expires_at > m.anonymized_at), "
+        "       count(*) FILTER (WHERE h.expires_at <= m.anonymized_at) "
+        "FROM memberships m JOIN conversations v ON v.student_membership_id = m.id "
+        "JOIN help_turns h ON h.conversation_id = v.id "
+        "WHERE m.anonymized_at IS NOT NULL AND h.status = 'reserved'").fetchone()
+    return {"V3_vigente_al_anonimizar": r[0], "V3_vencido_al_anonimizar_O1": r[1]}

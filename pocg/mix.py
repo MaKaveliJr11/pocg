@@ -193,7 +193,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             if time.monotonic() >= next_check:
                 next_check += 10
                 v = verify.run_v(monitor, org=None)
-                rec = dict(kind="mix_tick", run_index=run_idx, t=time.monotonic() - t0, v=verify.v_summary(v),
+                rec = dict(kind="mix_tick", run_index=run_idx, t=time.monotonic() - t0, v=verify.v_summary(v), v3_split=verify.v3_split(monitor),
                            ops=sum(counts.values()), sqlstates=dict(sqls))
                 writer.write(rec); out["v_checks"].append(rec["v"])
                 if not verify.v_clean(v): out["failures"].append(f"invariant:V durante la mezcla {rec['v']}")
@@ -204,6 +204,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             out["inconclusive"].append("hilos de la mezcla no terminaron (posible bloqueo prolongado)")
         v = verify.run_v(monitor, org=None)
         out["v_final"] = verify.v_summary(v)
+        out["v3_split_final"] = verify.v3_split(monitor)
         if not verify.v_clean(v): out["failures"].append(f"invariant:V final {out['v_final']}")
         monitor.close()
         out["elapsed_s"] = time.monotonic() - t0

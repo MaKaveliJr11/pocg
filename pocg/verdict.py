@@ -98,7 +98,7 @@ def compute(prof, S):
         mf = [r for r in mix["runs"] if r["status"] == "FAIL"]; mi = [r for r in mix["runs"] if r["status"] == "INCONCLUSIVE"]
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade([r["run_index"] for r in mf], [r["run_index"] for r in mi],
                                                                     prof.complete and mix["seconds_each"] >= 1800 and len(mix["runs"]) == 2, True,
-                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')}" for r in mix["runs"]))
+                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} split={r.get('v3_split_final')}" for r in mix["runs"]))
     else:
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade(0, 0, False, False)
 
