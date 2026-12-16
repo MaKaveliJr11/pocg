@@ -16,7 +16,7 @@ Mecanismo de bloqueo (MECH, fijado por el arnes con --lock-mech; v0.3.1 §3.1):
              X = pg_advisory_xact_lock(ns, clave) seguido de SELECT ... FOR NO KEY UPDATE (la fila se escribe despues).
              ns = numero de rango (R1=1 ... R9=9) => no hay colisiones entre tablas; clave = pocg_akey(id) (32 bits de md5).
              Dentro de un paso las claves se toman en orden ascendente de CLAVE (no de id), de modo que una colision de
-             hash no invierte el orden global. Ninguna sentencia del chat toma bloqueos de fila compartidos.
+             hash no invierte el orden global; la funcion de prueba pocg_alock las toma en una sola llamada. Ninguna sentencia del chat toma bloqueos de fila compartidos.
 """
 import time, uuid
 import psycopg
@@ -65,10 +65,8 @@ class Op:
         if MECH == "advisory" and rank != "R0":
             if not omitted:
                 ns = int(rank[1:])
-                keys = [r[0] for r in c.execute(f"SELECT DISTINCT pocg_akey(id) AS k FROM ({sql}) s ORDER BY 1", params).fetchall()]
-                fn = "pg_advisory_xact_lock_shared" if mode == "C" else "pg_advisory_xact_lock"
-                for k in keys:
-                    c.execute(f"SELECT {fn}(%s, %s)", (ns, k))
+                c.execute(f"SELECT pocg_alock(%s, ARRAY(SELECT pocg_akey(id) FROM ({sql}) s), %s)",
+                          (ns, *params, mode == "C"))
             tail = " FOR NO KEY UPDATE" if (mode == "X" and not omitted) else ""
             rows = c.execute(sql + tail, params).fetchall()
         else:

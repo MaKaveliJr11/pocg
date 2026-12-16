@@ -83,3 +83,13 @@ CREATE INDEX help_turns_reserved_expiry ON help_turns (expires_at) WHERE status 
 -- Es una funcion de PRUEBA del entorno aislado; no es una funcion de produccion.
 CREATE FUNCTION pocg_akey(u uuid) RETURNS int LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
   AS $$ SELECT ('x' || substr(md5(u::text), 1, 8))::bit(32)::int $$;
+-- Mecanismo 'advisory' (solo PoC): toma en UNA llamada los bloqueos de aviso de un paso, en orden ascendente de clave.
+CREATE FUNCTION pocg_alock(ns int, keys int[], shared boolean) RETURNS int LANGUAGE plpgsql AS $$
+DECLARE k int; n int := 0;
+BEGIN
+  FOREACH k IN ARRAY (SELECT coalesce(array_agg(DISTINCT x ORDER BY x), '{}') FROM unnest(keys) AS x) LOOP
+    IF shared THEN PERFORM pg_advisory_xact_lock_shared(ns, k); ELSE PERFORM pg_advisory_xact_lock(ns, k); END IF;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
