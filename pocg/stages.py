@@ -147,7 +147,7 @@ def stage_mix(run_, prof, seed):
         _p(f"mezcla {i+1}/{prof.mix_runs} ({prof.mix_seconds}s)")
         runs.append(mix.run_mix(run_, run_.schema, seed + i, i, prof.mix_seconds, w))
         run_.truncate()
-    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "elapsed_s") if k in r} for r in runs],
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s") if k in r} for r in runs],
                 seconds_each=prof.mix_seconds, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
