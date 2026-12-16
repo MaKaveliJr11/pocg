@@ -107,6 +107,12 @@ def _early_stop(rec, durs, planned, t_max, hard):
     return False
 
 
+def _drain(admin):
+    """Tras parar pgbench: termina y espera a que desaparezcan sus backends (si no, TRUNCATE del arnes choca con la carga)."""
+    admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='pocg_load'")
+    _wait(lambda: admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0] == 0, 30, "drenar carga")
+
+
 def _wait(fn, timeout, what):
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
@@ -163,6 +169,8 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     finally:
         if load:
             rec["pgbench"] = load.stop()
+            try: _drain(admin)
+            except Exception as e: rec["inconclusive"].append(f"no se pudo drenar la carga: {e}")
         admin.close()
     rec["server_deadlocks"] = run_.log.count_deadlocks(off)
     if rec["server_deadlocks"]: rec["failures"].append(f"deadlock:{rec['server_deadlocks']} en el log del servidor")
@@ -226,6 +234,8 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     finally:
         if load:
             rec["pgbench"] = load.stop()
+            try: _drain(admin)
+            except Exception as e: rec["inconclusive"].append(f"no se pudo drenar la carga: {e}")
         admin.close()
     rec["server_deadlocks"] = run_.log.count_deadlocks(off)
     if rec["server_deadlocks"]: rec["failures"].append(f"deadlock:{rec['server_deadlocks']} en el log del servidor")

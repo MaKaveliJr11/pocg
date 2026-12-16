@@ -71,6 +71,16 @@ class Observer:
                 "FROM pg_stat_activity WHERE pid=%s", (waiter_pid,)).fetchone()
             if row and row[0] == "Lock" and holder_pid in row[2]:
                 step = (row[3] or "").split(":", 1)[-1]
+                if expected_step is not None and step != expected_step:
+                    # pg_stat_activity puede dar una lectura no atomica (wait_event de un paso, query/application_name del anterior):
+                    # se relee varias veces antes de declarar "paso equivocado".
+                    for _ in range(40):
+                        time.sleep(config.POLL_INTERVAL)
+                        r2 = self.conn.execute("SELECT wait_event_type, wait_event, pg_blocking_pids(pid), application_name, left(query,160) "
+                                               "FROM pg_stat_activity WHERE pid=%s", (waiter_pid,)).fetchone()
+                        if r2 and r2[0] == "Lock" and holder_pid in r2[2] and (r2[3] or "").split(":", 1)[-1] == expected_step:
+                            row, step = r2, expected_step
+                            break
                 obs = dict(status="blocked" if (expected_step is None or step == expected_step) else "wrong_step",
                            step=step, wait_event=row[1], blocked_by=list(row[2]), query=row[4],
                            t_observed=time.monotonic(), waited_for_obs=time.monotonic() - t0,
