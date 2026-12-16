@@ -67,6 +67,9 @@ RETURNING h.id;
 | Frente a TURN_END | Gana exactamente una transición. Si el job retiene la fila, TURN_END espera, ve el turno ya no `reserved` y devuelve `NOT_RESERVED`. Si TURN_END retiene, el job salta la fila sin esperar y el turno queda `committed`. | J-3a, J-3b |
 | Bloqueos | No toma R1–R8 ni bloqueos de aviso: la transición vencido → `expired` no cambia ninguna relación P1/P2, porque P2 y V3 ya ignoraban el turno. Solo bloquea filas de `help_turns`, y con `SKIP LOCKED`: nunca espera, así que no puede formar parte de un interbloqueo. | J-2, J-3b y mezcla (40P01 = 0) |
 | Fallo a mitad | Lote en su propia transacción: si se interrumpe, se deshace entero y la siguiente ejecución lo retoma. | Por construcción |
+| No sobrescribe cierres | `committed` y `released` (aunque estén vencidos) no se tocan, y en carrera con TURN_END hay una sola transición. | J-1, J-4 (× 1.000), guardia |
+| P2 no depende del job | E8a decide igual antes y después de que el job marque `expired`. | J-5 |
+| Pendientes de `SKIP LOCKED` | Se recuperan en la pasada siguiente, una vez termina quien retenía la fila; al final de cada mezcla, 0 pendientes tras la pasada final. | J-6, mezcla (`j_backlog_*`) |
 | Frecuencia | [PENDIENTE] Producto u operación. En la mezcla de PoC-G se ejecuta cada 5 s en su propio hilo y conexión. | `mix.jsonl` (`J_EXPIRE`) |
 
 ## 2. D-1: CON-37c [APROBADO]
@@ -110,6 +113,10 @@ Las instrucciones nombran «D-1 a D-3», pero solo dan decisión para D-1 y D-3.
 2. **El código de las operaciones no cambió.** El mecanismo `rows` ejecuta las mismas sentencias. El cambio de `TURN_END` (devolver
    `NOT_RESERVED` si no transiciona) no afecta a la carrera, que no usa `TURN_END`.
 3. **La carrera nunca produce turnos vencidos.** Los turnos duran 10 minutos y cada iteración dura milisegundos.
+
+4. **El único cambio posterior del código de la carrera no la afecta.** `det.run_race_iteration` deduce ahora el orden por las marcas de
+   commit solo cuando los dos órdenes dan el mismo par de resultados (escenarios de colisión de `advisory`). Ninguno de los 11
+   escenarios de C.6 está en ese caso, así que su ruta no cambia.
 
 La procedencia queda en `VERDICT.md` (tabla «Procedencia de las etapas») y en `summaries.json` (`reused_from`), y los registros
 originales se copian como `reused_race.jsonl`.

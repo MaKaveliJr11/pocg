@@ -41,3 +41,36 @@ Todas las rutas son relativas al repositorio. "Evidencia" = archivo que se escri
 | C.9 criterios | veredicto por criterio; C9-3 exige todas las ejecuciones normales completas (O-8) | `pocg/verdict.py` | `verdict.json`, `VERDICT.md` (con procedencia por etapa) |
 | C.10 repeticiones | perfiles `smoke` / `full` | `pocg/config.py` | `environment.json` (perfil) |
 | C.11 evidencia | entorno, JSONL por iteracion, extractos de log, agregados, huella | `harness.py`, `__main__.py::finalize` | `SHA256SUMS`, `summaries.json` |
+
+## Verificaciones adicionales del protocolo de aviso (2026-12-16 08:05)
+
+| Requisito | Que comprueba | Implementacion | Evidencia |
+|---|---|---|---|
+| Matriz de cobertura (1) | operaciones que crean/modifican/eliminan P1/P2 -> recurso -> bloqueo obligatorio | `coverage.SPEC`, `docs/COBERTURA_ADVISORY.md` §1 | — |
+| Cobertura automatizada (2) | exhaustividad de SPEC; auditoria pg_locks por recurso; omision de cada rango; guardia PX001 en toda escritura | `pocg/coverage.py`, `sql/guard_advisory.sql`, `db.connect(guard=)` | `coverage.jsonl` (COV-*), `VERDICT.md` V-ADV-1 |
+| Naturaleza transaccional (3) | COMMIT, ROLLBACK, error, excepcion, subtransaccion, cancelacion, terminacion; prohibicion de bloqueos de sesion | `coverage.tx_tests`, `coverage.static_checks` | `coverage.jsonl` (TX-*), V-ADV-2 |
+| Colisiones (4) | clave Python = servidor; espacios de nombres; CON-39-col; CON-37a-col; COL-4 | `coverage.CollisionPool`, `col_*` | `coverage.jsonl` (COL-*, `coverage-col`), V-ADV-3 |
+| J-expire (5) | no sobrescribe cierres; idempotente; P2 independiente; recuperacion tras SKIP LOCKED | `behaviors.run_j_expire` (J-1..J-6), `mix.py` (pendientes al parar) | `behaviors.jsonl`, `mix.jsonl` |
+| Integridad (6) | evidencia anterior conservada; todo lo formal de v0.3.5 con el mismo commit | `results/v035/_historico/`, `results/full_pass*` | `LEEME.md`, procedencia en `VERDICT.md` |
+
+## Verificaciones posteriores a la bateria formal (pedido 2026-12-16 08:52)
+
+Herramienta: `tools/xaudit_dynamic.py` (codigo del arnes de dfd6c3e sin modificar; instrumentacion externa). Evidencia: `results/v035/posterior/20261216-142059/posterior.json`. Estatica: `tools/xaudit_static.py` → `tools/out/xaudit_static.json`.
+
+| Punto del pedido | Prueba | Resultado | Estado |
+|---|---|---|---|
+| 1 matriz ↔ codigo | estatica (AST, pgbench, tabla↔rango, 67 escrituras) | 0 discrepancias; R6 compartido (documental) | — |
+| 1 | D1: 30 000 ops, 33 combinaciones operacion\|resultado, pg_locks frente a la matriz | 0 discrepancias | PASS |
+| 1 | D1b: 5 rutas de rechazo forzadas × 50 | E8a NOT_FOUND 50/50 sin R3 (K-1); el resto 0 | FAIL |
+| 1 | inventario: alta de membresia (K-2) | fuera de C.5 | PENDIENTE |
+| 2 validez C9-7 | D2a equivalencia E8a / C3 | mismas sentencias, orden y bloqueos | PASS |
+| 2 | D2b replay de los scripts pgbench reales | faltan 0, sobran 0 | PASS |
+| 2 | D2c pgbench con la guardia activa | 1600 tx, 0 fallos | PASS |
+| 2 | D2d coste de la guardia | informativo | INFO |
+| 3 claves | V-ADV-3 (formal), D4 (R6 entre tablas) | solo serializacion | PASS |
+| 4 temporal | D3-a E8a actual | T-1 reproducido | DEFECTO |
+| 4 | D3-b / D3-c parche propuesto | ANONYMIZED, V3=0 / DEFERRED | PASS (variante de herramienta) |
+| 4 | D3-d C6 actual | T-2 reproducido | DEFECTO |
+| mezcla | D5 / D5b recuento de pendientes | con now(): 196/200 y 3/200; con el instante de J: 0/200 y 0/200 | A-2 reproducido |
+| mezcla `rows` | analisis de ticks | corrupciones de INT-19 heredadas | A-1 confirmado |
+

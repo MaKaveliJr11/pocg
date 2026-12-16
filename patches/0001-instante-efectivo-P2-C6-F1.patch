@@ -1,0 +1,66 @@
+--- a/pocg/ops.py	2026-12-16 09:01:13.996068557 -0600
++++ b/pocg/ops.py	2026-12-16 09:01:14.021706517 -0600
+@@ -187,13 +187,17 @@
+             self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id = ANY(%s::uuid[]) ORDER BY id",
+                    (enr_ids,))                                                                       # 6
+             yield HOLD
++            # T-1: instante EFECTIVO de la comprobacion, tomado una sola vez DESPUES de todas las esperas por bloqueos.
++            # now() seria el inicio de la transaccion (anterior a las esperas). Se usa para P2 y se escribe en anonymized_at,
++            # de modo que V3 (expires_at > anonymized_at) evalua exactamente la regla aplicada.
++            t_check = self.RD(c, "SELECT clock_timestamp()")[0][0]
+             p1a, p1p = self.RD(c,                                                                    # 7 RD P1
+                 "SELECT count(*) FILTER (WHERE e.status='active'), count(*) FILTER (WHERE e.status='pending') "
+                 "FROM class_enrollments e JOIN classes k ON k.id=e.class_id "
+                 "WHERE e.student_membership_id=%s AND e.status IN ('active','pending') AND k.status='active'", (M,))[0]
+             p2 = self.RD(c,                                                                           # 7 RD P2
+                 "SELECT count(*) FROM help_turns h JOIN conversations v ON v.id=h.conversation_id "
+-                "WHERE v.student_membership_id=%s AND h.status='reserved' AND h.expires_at > now()", (M,))[0][0]
++                "WHERE v.student_membership_id=%s AND h.status='reserved' AND h.expires_at > %s", (M, t_check))[0][0]
+             if p1a > 0:
+                 return "DEFERRED(active_enrollment)"                                                # 8
+             if p1p > 0:
+@@ -203,20 +207,21 @@
+             if auth is None:
+                 return "DEFERRED(not_authorized)"
+             c.execute("UPDATE class_enrollments SET status='removed', removal_reason='anonymization_residual', "
+-                      "removed_at=now() WHERE id = ANY(%s::uuid[]) AND status <> 'removed'", (enr_ids,))   # 9 K-7
+-            c.execute("UPDATE memberships SET status='removed', anonymized_at=now(), anonymize_origin=%s "
+-                      "WHERE id=%s", (origin, M))
++                      "removed_at=%s WHERE id = ANY(%s::uuid[]) AND status <> 'removed'", (t_check, enr_ids))   # 9 K-7
++            c.execute("UPDATE memberships SET status='removed', anonymized_at=%s, anonymize_origin=%s "
++                      "WHERE id=%s", (t_check, origin, M))
+             return "ANONYMIZED"
+         # profesor
+         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE membership_id=%s ORDER BY id", (M,))  # 3
+         yield HOLD
++        t_check = self.RD(c, "SELECT clock_timestamp()")[0][0]                                 # T-1 (mismo criterio)
+         p1 = self.RD(c, "SELECT count(*) FROM classes WHERE teacher_membership_id=%s AND status='active'", (M,))[0][0]  # 4
+         if p1 > 0:
+             return "DEFERRED(active_class)"
+         if auth is None:
+             return "DEFERRED(not_authorized)"
+-        c.execute("UPDATE memberships SET status='removed', anonymized_at=now(), anonymize_origin=%s WHERE id=%s",
+-                  (origin, M))
++        c.execute("UPDATE memberships SET status='removed', anonymized_at=%s, anonymize_origin=%s WHERE id=%s",
++                  (t_check, origin, M))
+         return "ANONYMIZED"
+ 
+ 
+@@ -284,7 +289,7 @@
+         yield HOLD
+         s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
+         k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
+-        cd = self.RD(c, "SELECT status, expires_at > now() FROM class_join_codes WHERE id=%s", (code,))
++        cd = self.RD(c, "SELECT status, expires_at > clock_timestamp() FROM class_join_codes WHERE id=%s", (code,))   # T-2
+         if not s or s[0] != ("active", "student") or not k or k[0][0] != "active" or not cd or cd[0] != ("active", True):
+             return "CODE_INVALID"
+         n = c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
+@@ -402,7 +407,7 @@
+         conv = self.L(c, "R8", "X", "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
+                       (T, S))[0][0]
+         c.execute("INSERT INTO help_turns (id, conversation_id, status, expires_at) "
+-                  "VALUES (%s,%s,'reserved', now() + interval '10 minutes')", (uuid.uuid4(), conv))
++                  "VALUES (%s,%s,'reserved', clock_timestamp() + interval '10 minutes')", (uuid.uuid4(), conv))   # T-3
+         yield HOLD
+         return "OK"
+ 

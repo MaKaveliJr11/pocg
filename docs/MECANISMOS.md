@@ -48,8 +48,8 @@ W = 32 ni 128.
 - **Compuerta.** R0 es siempre el primer bloqueo y es un único recurso por organización, así que no crea ciclos nuevos. C1 y B3 vuelven a
   tomar la misma fila en R1 (`FOR SHARE` mientras poseen `FOR NO KEY UPDATE` en la misma transacción): no hay conflicto consigo misma.
 - **Aviso.** Se mantiene el orden global R1 < … < R9. Dentro de un paso se ordena por **clave**, no por id: dos ids que colisionen en la
-  misma clave son el mismo recurso y no pueden invertir el orden. Los espacios de nombres por tabla (ns = n) impiden colisiones entre
-  tablas. Bloqueos mixtos: las filas solo se bloquean en X, después del aviso X del mismo recurso, o por FK (`KEY SHARE`, compatible).
+  misma clave son el mismo recurso y no pueden invertir el orden. Los espacios de nombres por rango (ns = n) impiden colisiones entre
+  tablas de rangos distintos; **R6 lo comparten `invitations` y `class_join_codes`** (corregido; véase `CLAVES_ADVISORY.md`). Bloqueos mixtos: las filas solo se bloquean en X, después del aviso X del mismo recurso, o por FK (`KEY SHARE`, compatible).
   J-expire bloquea filas de `help_turns` con `SKIP LOCKED`, sin esperar nunca. El detector de PostgreSQL ve los bloqueos de aviso: la
   prueba de interbloqueo deliberado con `advisory` construye el ciclo con `pg_advisory_xact_lock` y obtiene 40P01. Medido: C9-3 sobre
   todas las ejecuciones normales completas del mecanismo.
