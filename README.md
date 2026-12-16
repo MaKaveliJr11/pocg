@@ -51,6 +51,13 @@ invocaciones sobre el mismo `--out` y se reanuda sin repetir etapas terminadas.
 .venv/bin/python -m pocg report results/full_pass1_* results/full_pass2_*    # combina pasadas
 ```
 
+### Mecanismo de bloqueo (v0.3.5, reapertura de C9-7)
+`--lock-mech rows|gate|advisory` (por defecto `rows`, el aprobado en v0.3.4). `gate` = compuerta unica por organizacion;
+`advisory` = bloqueos de aviso compartidos/exclusivos por recurso (v0.3.1 §3.1). Cada carpeta de resultados guarda un solo mecanismo
+(el arnes se niega a mezclar). La ejecucion formal de v0.3.5 esta en `scripts/v035.sh` (bloques A-F, cada uno < 2 h) y escribe
+`results/v035/<mecanismo>_pass<n>/`. `--reuse-from DIR --reuse-stages race` conserva una etapa de otra ejecucion con su
+procedencia registrada (solo si el mecanismo coincide). Ver `docs/MECANISMOS.md` y `docs/RESOLUCION_v035.md`.
+
 ## Perfiles
 | | smoke | full (C.10) |
 |---|---|---|
@@ -80,4 +87,5 @@ Criterios de C.9 en `pocg/verdict.py`. Pruebas de validez del arnes: confirmacio
 `server_log_*.txt` (interbloqueos y esperas de bloqueo), `summaries.json` (agregados: conteos, p50/p99/max), `verdict.json` / `VERDICT.md` y `SHA256SUMS`.
 
 ## Documentos
-`docs/TRAZABILIDAD.md` (CON-36..40, INT-19, V1-V6 -> archivos), `docs/DESVIACIONES.md` (decisiones a confirmar), `docs/RIESGOS.md`, `docs/DEADLOCK.md`.
+`docs/TRAZABILIDAD.md` (CON-36..40, INT-19, V1-V6 -> archivos), `docs/DESVIACIONES.md` (decisiones y su estado), `docs/RIESGOS.md`, `docs/DEADLOCK.md`,
+`docs/RESOLUCION_v035.md` (O-1, D-1..D-3, C9-3), `docs/MECANISMOS.md` (compuerta frente a bloqueos de aviso), `INFORME_v035.md` (resultados).
