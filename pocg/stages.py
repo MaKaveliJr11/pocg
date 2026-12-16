@@ -101,7 +101,12 @@ def stage_deterministic(run_, prof, seed):
                         _p(f"deterministic {done}/{n_tot} ({done/(time.monotonic()-t0):.1f} it/s)")
             run_.truncate()
         # suplementaria CON-38v (no cuenta como escenario de las 4.400)
+        from . import ops as OPS
         for variant in ("pre", "post"):
+            if OPS.MECH == "gate" and variant == "pre":
+                w.write(dict(kind="det38v", scenario="CON-38v", order="pre", status="NOT_APPLICABLE",
+                             note="con la compuerta TURN_END toma R0 compartido: la variante 'pre' no existe por construccion"))
+                continue
             for it in range(prof.det_reps):
                 rec = det.run_38v(rig, variant, it); rec["seed"] = seed
                 w.write(rec); agg.add(("CON-38v", variant), rec)

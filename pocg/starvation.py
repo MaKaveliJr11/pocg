@@ -8,8 +8,68 @@ from concurrent.futures import TimeoutError as FutTimeout
 import psycopg
 from . import config, db, fixtures as F
 from .harness import PASS, FAIL, INCONCLUSIVE, wait_stats, pct
-from .ops import E8a, C3
+from .ops import E8a, C3, F1
 from . import ops as OPS
+
+
+class CellMonitor:
+    """Registro de esperas y bloqueos durante una celda (no coordina nada; solo observa):
+    - muestreo de pg_stat_activity cada 100 ms: backends en espera por (wait_event_type, wait_event) y espera de la sesion medida;
+    - sonda de latencia del chat: una F1 (mismo mecanismo) cada 200 ms en su propia sesion, sobre el recurso disputado;
+    - rendimiento de la carga: turnos insertados por segundo durante la ventana de medicion."""
+
+    def __init__(self, schema, measured_pid, probe_params_fn):
+        self.schema, self.measured_pid, self.probe_params_fn = schema, measured_pid, probe_params_fn
+        self.stop_ev = threading.Event()
+        self.samples = 0; self.waits = {}; self.measured_waits = {}; self.max_waiting = 0
+        self.probe_lat = []; self.probe_res = {}; self.errors = []
+        self.t0 = time.monotonic()
+        self.conn = db.connect(schema, "starv-monitor", 5000)
+        self.turns0 = self.conn.execute("SELECT count(*) FROM help_turns").fetchone()[0]
+        self.th = [threading.Thread(target=self._sample, daemon=True), threading.Thread(target=self._probe, daemon=True)]
+        for t in self.th: t.start()
+
+    def _sample(self):
+        c = db.connect(self.schema, "starv-sampler", 5000)
+        try:
+            while not self.stop_ev.wait(0.1):
+                rows = c.execute("SELECT pid, wait_event_type, wait_event FROM pg_stat_activity "
+                                 "WHERE wait_event_type = 'Lock' AND datname = current_database()").fetchall()
+                self.samples += 1; self.max_waiting = max(self.max_waiting, len(rows))
+                for pid, wt, we in rows:
+                    k = f"{wt}:{we}"; self.waits[k] = self.waits.get(k, 0) + 1
+                    if pid == self.measured_pid: self.measured_waits[k] = self.measured_waits.get(k, 0) + 1
+        except Exception as e:
+            self.errors.append(f"sampler: {type(e).__name__}: {e}")
+        finally:
+            c.close()
+
+    def _probe(self):
+        c = db.connect(self.schema, "starv-probe-F1", 60000)
+        try:
+            while not self.stop_ev.wait(0.2):
+                p = self.probe_params_fn(c)
+                if not p: continue
+                op = F1(label_steps=False, **p)
+                t = time.monotonic(); out = op.run_all(c); self.probe_lat.append(time.monotonic() - t)
+                r = out["result"] or out["sqlstate"]; self.probe_res[r] = self.probe_res.get(r, 0) + 1
+        except Exception as e:
+            self.errors.append(f"probe: {type(e).__name__}: {e}")
+        finally:
+            c.close()
+
+    def stop(self):
+        self.stop_ev.set()
+        for t in self.th: t.join(timeout=70)
+        el = time.monotonic() - self.t0
+        turns = self.conn.execute("SELECT count(*) FROM help_turns").fetchone()[0] - self.turns0
+        self.conn.close()
+        return dict(window_s=el, load_turns_inserted=turns, load_f1_tps=turns / el if el > 0 else None,
+                    lock_wait_samples=dict(samples=self.samples, interval_s=0.1, by_wait_event=self.waits,
+                                           measured_session=self.measured_waits, max_backends_waiting=self.max_waiting),
+                    f1_probe=dict(latency_s=wait_stats(self.probe_lat) | {"p95": pct(self.probe_lat, 95), "p999": pct(self.probe_lat, 99.9)},
+                                  results=self.probe_res, over_5s=sum(1 for d in self.probe_lat if d > 5.0)),
+                    monitor_errors=self.errors)
 
 PGBENCH = os.path.join(config.PGBIN, "pgbench")
 
@@ -143,7 +203,21 @@ def _wait(fn, timeout, what):
     raise RuntimeError(f"timeout esperando: {what}")
 
 
+def _monitor_checks(rec):
+    m = rec.get("monitor") or {}
+    for e in m.get("monitor_errors", []):
+        rec["inconclusive"].append("monitor: " + e)
+    for r, n in (m.get("f1_probe", {}).get("results") or {}).items():
+        if r not in ("OK",):
+            if r in ("40P01", "55P03") or (isinstance(r, str) and len(r) == 5 and r[:2].isdigit()):
+                rec["sqlstates"] += [r] * n
+                rec["failures"].append(f"sqlstate:{r} x{n} en la sonda F1")
+            else:
+                rec["failures"].append(f"result_mismatch:sonda F1 devolvio {r} x{n}")
+
+
 def _summ(rec, durs, results, t_max, hard):
+    _monitor_checks(rec)
     over = sum(1 for d in durs if d > t_max)
     rec["attempts"] = len(durs); rec["attempts_planned"] = rec.get("attempts_planned", len(durs)); rec["over_tmax"] = over
     rec["pct_under_tmax"] = 100.0 * (len(durs) - over) / max(1, len(durs))
@@ -158,7 +232,7 @@ def _summ(rec, durs, results, t_max, hard):
 
 def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-E8a", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
-    load = None
+    load = None; mon = None
     admin = db.connect(run_.schema, "starv-admin", 60000)
     off = run_.log.offset()
     try:
@@ -171,6 +245,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
         _wait(lambda: load.alive() and admin.execute("SELECT count(*) FROM help_turns").fetchone()[0] > 20, 60, "carga F1 activa")
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
         s = db.Session(run_.schema, "T1", 60000)
+        mon = CellMonitor(run_.schema, s.pid, lambda c: dict(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=E))
         durs, results = [], []
         for i in range(attempts):
             op = E8a(member=x.S1, label_steps=False)
@@ -180,7 +255,9 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
                 rec["early_stop"] = dict(executed=len(durs), planned=attempts, reason="intento sin completar; sesion terminada")
             if not cont or es:
                 break
+        rec["monitor"] = mon.stop(); mon = None
         s.close()
+        rec["durations_s"] = durs
         rec["turns_inserted_by_load"] = admin.execute("SELECT count(*) FROM help_turns").fetchone()[0]
         _summ(rec, durs, results, t_max, config.HARD_LIMIT_STARVATION)
         for r in set(results):
@@ -189,6 +266,9 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     except Exception as e:
         rec["inconclusive"].append(f"{type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-1500:]
     finally:
+        if mon:
+            try: rec["monitor"] = mon.stop()
+            except Exception as e: rec["inconclusive"].append(f"monitor: {e}")
         if load:
             rec["pgbench"] = load.stop()
             try: _drain(admin)
@@ -203,7 +283,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
 
 def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-C3", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
-    load = None
+    load = None; mon = None
     admin = db.connect(run_.schema, "starv-admin", 60000)
     off = run_.log.offset()
     try:
@@ -232,6 +312,12 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}")
         rec["load_started"] = True
         s = db.Session(run_.schema, "T1", 60000)
+        def probe_params(c):
+            r = c.execute("SELECT t.target_class, a.id, e.id, e.student_membership_id FROM cur_target t "
+                          "JOIN assignments a ON a.class_id = t.target_class JOIN class_enrollments e ON e.class_id = t.target_class "
+                          "JOIN starv_students ss ON ss.student = e.student_membership_id AND ss.idx = 1").fetchone()
+            return r and dict(org=x.org, klass=r[0], assignment=r[1], enrollment=r[2], student=r[3])
+        mon = CellMonitor(run_.schema, s.pid, probe_params)
         durs, results = [], []
         for i, k in enumerate(classes):
             admin.execute("UPDATE cur_target SET target_class=%s", (k,))
@@ -245,7 +331,9 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
                 rec["early_stop"] = dict(executed=len(durs), planned=attempts, reason="intento sin completar; sesion terminada")
             if not cont or es:
                 break
+        rec["monitor"] = mon.stop(); mon = None
         s.close()
+        rec["durations_s"] = durs
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
         _summ(rec, durs, results, t_max, config.HARD_LIMIT_STARVATION)
         for r in set(results):
@@ -254,6 +342,9 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     except Exception as e:
         rec["inconclusive"].append(f"{type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-1500:]
     finally:
+        if mon:
+            try: rec["monitor"] = mon.stop()
+            except Exception as e: rec["inconclusive"].append(f"monitor: {e}")
         if load:
             rec["pgbench"] = load.stop()
             try: _drain(admin)
