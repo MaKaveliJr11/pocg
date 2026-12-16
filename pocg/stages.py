@@ -1,7 +1,7 @@
 """Etapas de la bateria. Cada etapa escribe sus lineas JSON y devuelve un resumen (dict) que alimenta el veredicto."""
 import os, sys, time, threading, json
 from concurrent.futures import ThreadPoolExecutor
-from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost
+from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost, coverage
 from .harness import Agg, PASS, FAIL, INCONCLUSIVE, Run
 
 
@@ -19,7 +19,7 @@ def _count_status(agg_summary):
 def stage_behaviors(run_, prof, seed):
     rig = db.Rig(run_.schema); w = run_.writer("behaviors"); off = run_.log.offset()
     try:
-        recs = behaviors.run_all(rig, run_)
+        recs = behaviors.run_all(rig, run_, prof, seed)
     finally:
         rig.close()
     for r in recs: w.write(r)
@@ -152,7 +152,7 @@ def stage_mix(run_, prof, seed):
         _p(f"mezcla {i+1}/{prof.mix_runs} ({prof.mix_seconds}s)")
         runs.append(mix.run_mix(run_, run_.schema, seed + i, i, prof.mix_seconds, w))
         run_.truncate()
-    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s", "j_backlog_at_stop", "j_final_run", "j_backlog_after_final_run") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
                 seconds_each=prof.mix_seconds, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
@@ -196,6 +196,13 @@ def stage_cost(run_, prof, seed):
                 note="solo registro; sin umbral [PENDIENTE]")
 
 
-STAGES = [("behaviors", stage_behaviors), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
+def stage_coverage(run_, prof, seed):
+    w = run_.writer("coverage"); off = run_.log.offset()
+    s = coverage.run_stage(run_, prof, seed, w)
+    s.update(stage="coverage", log_window=(off, run_.log.offset()), server_log_deadlocks=run_.log.count_deadlocks(off))
+    return s
+
+
+STAGES = [("behaviors", stage_behaviors), ("coverage", stage_coverage), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
           ("deterministic", stage_deterministic), ("int19", stage_int19), ("race", stage_race),
           ("mix", stage_mix), ("starvation", stage_starvation), ("cost", stage_cost)]

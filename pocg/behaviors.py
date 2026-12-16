@@ -8,7 +8,9 @@ from .ops import j_expire_batch, j_expire_all, TurnTerminator
 M = {"KEY SHARE": "FOR KEY SHARE", "SHARE": "FOR SHARE", "NO KEY UPDATE": "FOR NO KEY UPDATE", "UPDATE": "FOR UPDATE"}
 
 
-def _begin(c): c.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
+def _begin(c):
+    c.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
+    c.execute("SET LOCAL pocg.guard = 'off'")   # C.1 prueba semantica de PostgreSQL, no el protocolo de bloqueos
 def _rollback(c): c.execute("ROLLBACK")
 def _lock(c, mode, row):
     try:
@@ -27,7 +29,7 @@ def _try(rig, holder_fn, req_mode, row, expect_block):
     return blocked, obs, f
 
 
-def run_all(rig, run):
+def run_all(rig, run, prof=None, seed=0):
     out = []
     # --- compatibilidad de modos de bloqueo de fila
     matrix = [("SHARE", "KEY SHARE", False), ("SHARE", "SHARE", False), ("SHARE", "NO KEY UPDATE", True),
@@ -132,7 +134,7 @@ def run_all(rig, run):
         except Exception: rig.recover()
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
     out.append(rec)
-    out += run_j_expire(rig)
+    out += run_j_expire(rig, prof.j_race_reps if prof else 20, seed)
     return out
 
 
@@ -154,7 +156,10 @@ def _jcase(rig, name, fn):
     return rec
 
 
-def run_j_expire(rig):
+def run_j_expire(rig, j_race_reps=20, seed=0):
+    import random as _random, threading as _th
+    from .ops import E8a
+    from . import verify
     out = []
     PAST = "now() - interval '1 minute'"
 
@@ -163,7 +168,7 @@ def run_j_expire(rig):
             x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1)
             exp = [F.add_turn(rig.fx, cv, "reserved", PAST) for _ in range(5)]
             live = [F.add_turn(rig.fx, cv, "reserved") for _ in range(2)]
-            com = [F.add_turn(rig.fx, cv, "committed", PAST) for _ in range(2)]
+            com = [F.add_turn(rig.fx, cv, "committed", PAST) for _ in range(2)] + [F.add_turn(rig.fx, cv, "released", PAST) for _ in range(2)]
             already = [F.add_turn(rig.fx, cv, "expired", PAST)]
         ours = {str(t) for t in exp + live + com + already}
         first = {str(i) for i in rig.s1.submit(lambda c: j_expire_batch(c)).result(30)} & ours
@@ -173,7 +178,7 @@ def run_j_expire(rig):
         if first != {str(t) for t in exp}: rec["failures"].append(f"behavior:J-expire transiciono {len(first)} (esperado los 5 vencidos)")
         if second: rec["failures"].append(f"behavior:J-expire no es idempotente: segunda ejecucion cambio {len(second)}")
         if any(st[str(t)] != "reserved" for t in live): rec["failures"].append("behavior:J-expire toco turnos vigentes")
-        if any(st[str(t)] != "committed" for t in com): rec["failures"].append("behavior:J-expire toco turnos committed")
+        if any(st[str(t)] not in ("committed", "released") for t in com): rec["failures"].append("behavior:J-expire sobrescribio un cierre (committed/released)")
     out.append(_jcase(rig, "J-1 idempotencia y alcance", j1))
 
     def j2(rec):   # dos instancias concurrentes: conjuntos disjuntos, nadie espera
@@ -226,4 +231,77 @@ def run_j_expire(rig):
         if dt > 2.0: rec["failures"].append(f"behavior:J-expire espero {dt:.2f}s")
         if r["result"] != "OK" or st != "committed": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado OK/committed)")
     out.append(_jcase(rig, "J-3b TURN_END primero vs J-expire", j3b))
+
+    def j4(rec):   # carrera libre TURN_END frente a J-expire sobre un turno vencido: exactamente una transicion, nunca se pisa un cierre
+        rng = _random.Random(f"{seed}:J-4")
+        tally = {}
+        for i in range(j_race_reps):
+            with rig.fx.transaction():
+                x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1); t = F.add_turn(rig.fx, cv, "reserved", PAST)
+            tt = TurnTerminator(conversation=cv, turn=t, label_steps=False)
+            bar = _th.Barrier(2); d1, d2 = rng.uniform(0, 0.003), rng.uniform(0, 0.003)
+            def a(c):
+                bar.wait(10); time.sleep(d1); return tt.run_all(c)
+            def b(c):
+                bar.wait(10); time.sleep(d2); return {str(u) for u in j_expire_batch(c)}
+            fa = rig.s1.submit(a); fb = rig.s2.submit(b)
+            ra, rb = fa.result(config.OP_TIMEOUT), fb.result(config.OP_TIMEOUT)
+            st = _st(rig.fx, [t])[str(t)]
+            j_took = str(t) in rb
+            key = f"TT={ra['result']}|J={'expired' if j_took else '-'}|final={st}"
+            tally[key] = tally.get(key, 0) + 1
+            ok = (ra["result"] == "OK" and not j_took and st == "committed") or (ra["result"] == "NOT_RESERVED" and j_took and st == "expired")
+            if not ok or ra["sqlstate"]:
+                rec["failures"].append(f"behavior:iteracion {i}: {key} sqlstate={ra['sqlstate']}")
+        rec.update(reps=j_race_reps, outcomes=tally)
+    out.append(_jcase(rig, "J-4 carrera TURN_END vs J-expire", j4))
+
+    def j5(rec):   # P2 no depende de J-expire: la decision de E8a es la misma antes y despues de que el job marque 'expired'
+        res = {}
+        for state in ("vencido_sin_job", "vencido_con_job", "vigente"):
+            with rig.fx.transaction():
+                x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1)
+                F.add_turn(rig.fx, cv, "reserved", PAST if state.startswith("vencido") else "now() + interval '10 minutes'")
+            if state == "vencido_con_job":
+                rig.s2.submit(lambda c: j_expire_batch(c)).result(30)
+            o = E8a(member=x.S1, label_steps=False)
+            r = rig.s1.submit(o.run_all).result(config.OP_TIMEOUT)
+            v = verify.run_v(rig.fx, org=x.org)
+            res[state] = dict(result=r["result"], sqlstate=r["sqlstate"], V3=len(v["V3"]), V_clean=verify.v_clean(v))
+        rec["results"] = res
+        if res["vencido_sin_job"]["result"] != "ANONYMIZED" or res["vencido_con_job"]["result"] != "ANONYMIZED":
+            rec["failures"].append(f"behavior:P2 depende de J-expire o no ignora el turno vencido: {res}")
+        if res["vigente"]["result"] != "DEFERRED(in_flight_turn)":
+            rec["failures"].append(f"behavior:turno vigente no aplaza E8a: {res['vigente']}")
+        if not all(r["V_clean"] for r in res.values()):
+            rec["failures"].append(f"behavior:V1-V6 con hallazgos: {res}")
+    out.append(_jcase(rig, "J-5 P2 independiente de J-expire", j5))
+
+    def j6(rec):   # recuperacion de lo que SKIP LOCKED deja pendiente
+        N, LOCKED, LIMIT = 2500, 10, 1000
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1)
+            with rig.fx.cursor() as cur:
+                ids = [F.U() for _ in range(N)]
+                cur.executemany("INSERT INTO help_turns (id, conversation_id, status, expires_at) VALUES (%s,%s,'reserved', now() - interval '1 minute')",
+                                [(t, cv) for t in ids])
+        held = sorted(ids, key=str)[:LOCKED]        # los primeros por id: los que el job intentaria primero
+        def hold(c):
+            c.execute("BEGIN"); c.execute("SET LOCAL pocg.guard = 'off'")
+            c.execute("SELECT id FROM help_turns WHERE id = ANY(%s::uuid[]) FOR NO KEY UPDATE", (held,))
+        rig.s1.submit(hold).result(30)
+        t0 = time.monotonic()
+        first = rig.s2.submit(lambda c: j_expire_all(c, LIMIT)).result(60)
+        dt = time.monotonic() - t0
+        pending = rig.fx.execute("SELECT count(*) FROM help_turns WHERE id = ANY(%s::uuid[]) AND status='reserved'", (ids,)).fetchone()[0]
+        rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)        # el que retenia termina sin cerrar los turnos
+        second = rig.s2.submit(lambda c: j_expire_all(c, LIMIT)).result(60)
+        left = rig.fx.execute("SELECT count(*) FROM help_turns WHERE id = ANY(%s::uuid[]) AND status='reserved'", (ids,)).fetchone()[0]
+        third = rig.s2.submit(lambda c: j_expire_all(c, LIMIT)).result(60)
+        rec.update(first_run=first, first_run_s=dt, pending_after_first=pending, second_run=second, left_after_second=left, third_run=third)
+        if pending != LOCKED: rec["failures"].append(f"behavior:tras la primera pasada quedan {pending} (esperado {LOCKED} retenidos)")
+        if dt > 5: rec["failures"].append(f"behavior:la pasada con filas retenidas tardo {dt:.1f}s (SKIP LOCKED no deberia esperar)")
+        if left != 0: rec["failures"].append(f"behavior:la pasada siguiente no recupero los pendientes ({left})")
+        if third != 0: rec["failures"].append("behavior:una tercera pasada aun transiciono turnos (no idempotente)")
+    out.append(_jcase(rig, "J-6 recuperacion tras SKIP LOCKED", j6))
     return out

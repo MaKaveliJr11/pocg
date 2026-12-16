@@ -244,7 +244,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"e8a_W{W}")
         _wait(lambda: load.alive() and admin.execute("SELECT count(*) FROM help_turns").fetchone()[0] > 20, 60, "carga F1 activa")
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
-        s = db.Session(run_.schema, "T1", 60000)
+        s = db.Session(run_.schema, "T1", 60000, guard=False)   # sin guardia: no altera la medicion de tiempos
         mon = CellMonitor(run_.schema, s.pid, lambda c: dict(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=E))
         durs, results = [], []
         for i in range(attempts):
@@ -311,7 +311,7 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
         script_poll = _poll_script(x.org, dynamic=True, W=W)
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}")
         rec["load_started"] = True
-        s = db.Session(run_.schema, "T1", 60000)
+        s = db.Session(run_.schema, "T1", 60000, guard=False)   # sin guardia: no altera la medicion de tiempos
         def probe_params(c):
             r = c.execute("SELECT t.target_class, a.id, e.id, e.student_membership_id FROM cur_target t "
                           "JOIN assignments a ON a.class_id = t.target_class JOIN class_enrollments e ON e.class_id = t.target_class "

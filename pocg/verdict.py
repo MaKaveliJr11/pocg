@@ -120,6 +120,39 @@ def compute(prof, S):
     else:
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade(0, 0, False, False)
 
+    # ---- verificaciones adicionales del protocolo de aviso (2026-12-16 08:05). NO son criterios de C.9 (que no cambian),
+    # pero son obligatorias para el mecanismo advisory: un fallo rechaza el mecanismo; si no se ejecutan, queda inconcluso.
+    from . import ops as OPS
+    cov = S.get("coverage")
+    if OPS.MECH == "advisory":
+        okst = lambda d: d and d["FAIL"] == 0 and d["INCONCLUSIVE"] == 0 and d["n"] > 0
+        incst = lambda d: d and d["INCONCLUSIVE"] > 0
+        if not cov or not cov.get("applicable"):
+            for k in ("V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura)",
+                      "V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion)",
+                      "V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo)"):
+                crit[k] = _grade(0, 0, False, False)
+        else:
+            parts = [cov["static"], cov["audit_positive"], cov["audit_negative"]]
+            f = [n for n, d in zip(("estatica", "auditoria", "omisiones"), parts) if d["FAIL"]]
+            if cov["guard_detected"] < cov["guard_expected"]: f.append("guardia")
+            i = [n for n, d in zip(("estatica", "auditoria", "omisiones"), parts) if d["INCONCLUSIVE"]]
+            crit["V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura)"] = _grade(
+                f, i, prof.complete, True,
+                f"auditoria completa {cov['audit_positive']['PASS']}/{cov['audit_positive']['n']}; omisiones detectadas "
+                f"{cov['audit_negative']['PASS']}/{cov['audit_negative']['n']}; guardia {cov['guard_detected']}/{cov['guard_expected']} esperadas")
+            t = cov["tx"]
+            crit["V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion)"] = _grade(
+                [k for k, v in cov["tx_detail"].items() if v == "FAIL"], [k for k, v in cov["tx_detail"].items() if v == "INCONCLUSIVE"],
+                prof.complete, True, f"{t['PASS']}/{t['n']}; {cov.get('tx5_implication')}")
+            cs = cov["collisions_scenarios"]
+            cf = [f"{sid}:{k}" for sid, cells in cs.items() for k, d in cells.items() if d.get("FAIL", 0)]
+            ci = [f"{sid}:{k}" for sid, cells in cs.items() for k, d in cells.items() if d.get("INCONCLUSIVE", 0)]
+            if cov["collisions_static"]["FAIL"]: cf.append("COL-0/COL-2")
+            if cov["collisions_deadlock"]["FAIL"]: cf.append("COL-4")
+            if cov["collisions_deadlock"]["INCONCLUSIVE"]: ci.append("COL-4")
+            crit["V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo)"] = _grade(
+                cf, ci, prof.complete, True, f"escenarios {cs}; COL-4 {cov.get('col4')}")
     statuses = [c["status"] for c in crit.values()]
     if not harness_ran:
         overall = "INCONCLUSA: faltan las pruebas de validez del arnes"

@@ -157,7 +157,8 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
 
         def worker(i):
             rng = random.Random(f"{seed}:mix:{run_idx}:{i}")
-            conn = db.connect(rig_schema, f"mix-w{i}", config.LOCK_TIMEOUT_DET_MS)
+            from . import ops as OPS
+            conn = db.connect(rig_schema, f"mix-w{i}", config.LOCK_TIMEOUT_DET_MS, guard=(OPS.MECH == "advisory"))
             try:
                 while not stop.is_set():
                     kind = rng.choices(names, wts)[0]
@@ -220,6 +221,12 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         # conexiones colgadas?
         if any(t.is_alive() for t in threads):
             out["inconclusive"].append("hilos de la mezcla no terminaron (posible bloqueo prolongado)")
+        # J-expire: pendientes al parar (vencidos aun 'reserved', p. ej. saltados por SKIP LOCKED) y recuperacion con una pasada final
+        out["j_backlog_at_stop"] = monitor.execute("SELECT count(*) FROM help_turns WHERE status='reserved' AND expires_at <= now()").fetchone()[0]
+        out["j_final_run"] = j_expire_all(monitor)
+        out["j_backlog_after_final_run"] = monitor.execute("SELECT count(*) FROM help_turns WHERE status='reserved' AND expires_at <= now()").fetchone()[0]
+        if out["j_backlog_after_final_run"]:
+            out["failures"].append(f"j_expire:quedan {out['j_backlog_after_final_run']} turnos vencidos sin expirar tras la pasada final")
         v = verify.run_v(monitor, org=None)
         out["v_final"] = verify.v_summary(v)
         out["v3_split_final"] = verify.v3_split(monitor)

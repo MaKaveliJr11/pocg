@@ -5,8 +5,11 @@ import psycopg
 from . import config
 
 
-def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None):
+def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None, guard=False):
+    """guard=True activa la guardia de cobertura de bloqueos de aviso (sql/guard_advisory.sql) en esta sesion."""
     opts = f"-c search_path={schema} -c default_transaction_isolation=read\\ committed"
+    if guard:
+        opts += " -c pocg.guard=on"
     if lock_timeout_ms is not None:
         opts += f" -c lock_timeout={int(lock_timeout_ms)}"
     c = psycopg.connect(dsn or config.DSN, autocommit=True, options=opts, application_name=app)
@@ -16,9 +19,11 @@ def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None):
 class Session:
     """Una conexion + un hilo propio: permite lanzar un paso que bloquea y seguir observando."""
 
-    def __init__(self, schema, name, lock_timeout_ms=config.LOCK_TIMEOUT_DET_MS):
+    def __init__(self, schema, name, lock_timeout_ms=config.LOCK_TIMEOUT_DET_MS, guard=None):
+        from . import ops
         self.name = name
-        self.conn = connect(schema, f"{name}:idle", lock_timeout_ms)
+        self.guard = (ops.MECH == "advisory") if guard is None else guard
+        self.conn = connect(schema, f"{name}:idle", lock_timeout_ms, guard=self.guard)
         self.pid = self.conn.info.backend_pid
         self.ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
 

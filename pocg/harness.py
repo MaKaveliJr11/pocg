@@ -124,6 +124,9 @@ class Run:
             a.execute(f"CREATE SCHEMA {self.schema} AUTHORIZATION pocg_test")
         with db.connect(self.schema, "schema-setup") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
+            from . import ops
+            if ops.MECH == "advisory":
+                c.execute(open(os.path.join(ROOT, "sql", "guard_advisory.sql")).read())
 
     def truncate(self):
         with db.connect(self.schema, "truncate") as c:

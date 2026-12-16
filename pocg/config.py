@@ -29,11 +29,18 @@ class Profile:
     f1_lat_reps: int
     passes: int          # veces que se ejecuta toda la bateria con semillas distintas
     complete: bool       # True solo si respeta TODAS las repeticiones de C.10
+    # verificaciones adicionales (2026-12-16 08:05): cobertura del protocolo de aviso, colisiones, J-expire
+    cov_reps: int = 3        # auditorias por operacion (positiva y por cada bloqueo omitido)
+    col_det_reps: int = 200  # colision: por orden en CON-39-col
+    col_race_reps: int = 1000  # colision: carrera libre por variante
+    col_dl_reps: int = 1000  # colision: pares con orden de ids invertido (interbloqueo)
+    j_race_reps: int = 1000  # J-expire frente a TURN_END en carrera libre
 
 
 SMOKE = Profile("smoke", det_reps=10, race_reps=100, mix_seconds=20, mix_runs=2,
                 starv_attempts=20, starv_ws=(8, 32, 128), int19_valid=20,
-                mut_reps=5, cost_reps=5, f1_lat_reps=50, passes=1, complete=False)
+                mut_reps=5, cost_reps=5, f1_lat_reps=50, passes=1, complete=False,
+                cov_reps=1, col_det_reps=5, col_race_reps=20, col_dl_reps=20, j_race_reps=20)
 FULL = Profile("full", det_reps=200, race_reps=10000, mix_seconds=1800, mix_runs=2,
                starv_attempts=1000, starv_ws=(8, 32, 128), int19_valid=20,
                mut_reps=20, cost_reps=50, f1_lat_reps=500, passes=2, complete=True)

@@ -7,11 +7,14 @@ def U():
     return uuid.uuid4()
 
 
-def base(c):
+def base(c, ids=None):
     """Contenido comun: org A; profesores P1, PM; estudiantes S1,S2,S3; clases K1 (active, P1), K2 (archived, PM),
-    K3 (active, P1); actividad T1 en K1 publicada. Devuelve NS con los ids."""
+    K3 (active, P1); actividad T1 en K1 publicada. Devuelve NS con los ids.
+    `ids` permite fijar ids concretos (pruebas de colision de claves de aviso); siempre son ids nuevos."""
     x = NS(org=U(), P1=U(), PM=U(), S1=U(), S2=U(), S3=U(), K1=U(), K2=U(), K3=U(), T1=U(),
            prof_S1=U(), prof_P1=U(), prof_PM=U())
+    for k, v in (ids or {}).items():
+        setattr(x, k, v)
     with c.pipeline():
         c.execute("INSERT INTO organizations VALUES (%s,'active')", (x.org,))
         for p in (x.prof_S1, x.prof_P1, x.prof_PM):

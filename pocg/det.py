@@ -204,12 +204,18 @@ def run_race_iteration(rig, scn, it, seed):
         rec["monotonic"] = {"T1": [r1["t_start"], r1["t_end"]], "T2": [r2["t_start"], r2["t_end"]]}
         _sql_failures([r1, r2], failures, rec)
         pair = (r1["result"], r2["result"])
-        order = next((o for o in ("A", "B") if scn.expect[o] == pair), None)
+        c1, c2 = r1["commit_ts"], r2["commit_ts"]
+        ambiguous = scn.expect["A"] == scn.expect["B"]
+        if ambiguous:
+            # los dos ordenes dan el mismo par (solo escenarios de colision): el orden se deduce del commit, no del resultado
+            order = (("A" if c2 < c1 else "B") if (c1 is not None and c2 is not None) else None) if pair == scn.expect["A"] else None
+            rec["order_inferred_from"] = "commit_ts"
+        else:
+            order = next((o for o in ("A", "B") if scn.expect[o] == pair), None)
         rec["inferred_order"] = order
         if order is None:
             failures.append(f"result_mismatch:{pair} no coincide con ningun orden ({scn.expect})")
-        c1, c2 = r1["commit_ts"], r2["commit_ts"]
-        if order and c1 is not None and c2 is not None:
+        if order and not ambiguous and c1 is not None and c2 is not None:
             if not ((c2 < c1) if order == "A" else (c1 < c2)):
                 failures.append(f"commit_order:orden de commit incoherente con el resultado ({order})")
         _check_common(rig, x, scn if order else None, order or "A", _view(o1, r1), _view(o2, r2), rec, failures, scn.member(x))
