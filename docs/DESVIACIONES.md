@@ -16,3 +16,9 @@ se pueden cambiar en una linea si se decide otra cosa. **Pendiente de confirmaci
 | O-3 | C.7 | V1-V4 y V6 se ejecutan acotadas a la organizacion de cada iteracion (las tablas contienen filas de otras iteraciones); al final de cada etapa y en la mezcla se ejecutan globales, tal como estan en C.7. | Parametro `org` en `verify.run_v`. | Equivalente para iteraciones que no comparten filas. |
 | O-4 | C.8 inanicion | La carga continua se genera con `pgbench` (procesos en C) y no con hilos Python, para que el GIL no sea el cuello de botella. La clase/estudiante bajo carga y el F1 simplificado son los de C.5. | `pocg/starvation.py`. | Ver docs/RIESGOS.md. |
 | O-5 | Parada anticipada de inanicion | Un intento de E8a bajo inanicion puede tardar 60 s (lock_timeout). | Si el rechazo ya es inevitable (mas intentos > T_max que los que admite 99,9 % de los planificados, o 3 intentos >= 60 s) se detiene la celda y se **registra** `early_stop` con intentos ejecutados y planificados. No se reduce ningun perfil en silencio. | Perfil `full`: la celda queda RECHAZADA; no se ejecutan los intentos restantes de esa celda. |
+
+## Evidencia de las ejecuciones `full` (instancia local, no Supabase)
+
+- O-1 confirmado con datos: en las 4 ejecuciones de mezcla (2 pasadas x 2) V3 > 0 solo con turnos ya vencidos al anonimizar (303, 252, 235, 315) y 0 con turnos vigentes. V1, V2, V4 y V6 = 0. Desglose en `v3_split_final` de `mix.jsonl`.
+- `results/_superseded/` conserva ejecuciones descartadas: la primera pasada 1 (dos fallos del arnes: lectura inconsistente de pg_stat_activity y backends de pgbench sin drenar) y la mezcla de la pasada 1 sin desglose de V3. No cuentan para el veredicto.
+- Inanicion (C9-7): E8a rechazado con W=8/32/128 y C3 rechazado con W=32/128 en ambas pasadas; C3 con W=8 aprobado.
