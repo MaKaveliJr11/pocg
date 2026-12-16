@@ -2,6 +2,8 @@
 (a) estudiante anonimizado con inscripcion active -> V1;  (b) con inscripcion pending -> V1;
 (c) profesor anonimizado con clase active -> V2;  (d) estudiante anonimizado con turno reserved -> V3;
 (e) membresia anonimizada con estado distinto de removed -> V4.
+O-1 (aprobado): los conjuntos validos incluyen turnos 'reserved' YA VENCIDOS (E8a puede anonimizar y V3 no debe
+informarlos), y una comprobacion de frontera fija el predicado de vigencia (expires_at > anonymized_at).
 Adicionalmente: V6 se valida en un esquema auxiliar sin la UNIQUE (porque con ella no se pueden inyectar duplicados),
 y V5 (check_v5) se valida con estados falsificados."""
 import random, traceback
@@ -18,7 +20,7 @@ def _build_valid(rig, rng):
     with c.transaction():
         x = F.base(c)
         for s in (x.S1, x.S2, x.S3):
-            k = rng.choice(["none", "active_k1", "pending_k1", "active_k2", "turn_reserved", "turn_done"])
+            k = rng.choice(["none", "active_k1", "pending_k1", "active_k2", "turn_reserved", "turn_done", "turn_reserved_expired"])
             if k == "active_k1": F.add_enrollment(c, x, s, x.K1, "active")
             elif k == "pending_k1": F.add_enrollment(c, x, s, x.K1, "pending")
             elif k == "active_k2": F.add_enrollment(c, x, s, x.K2, "active")
@@ -26,6 +28,9 @@ def _build_valid(rig, rng):
                 F.add_enrollment(c, x, s, x.K2, "active")
                 cv = F.add_conversation(c, x, s)
                 F.add_turn(c, cv, "reserved" if k == "turn_reserved" else "committed")
+            elif k == "turn_reserved_expired":      # O-1: sigue 'reserved' tras vencer (J-expire aun no paso)
+                cv = F.add_conversation(c, x, s)
+                F.add_turn(c, cv, "reserved", "now() - interval '1 minute'")
         if rng.random() < 0.5:
             c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.K3,))
     out = {}
@@ -46,6 +51,10 @@ def run(rig, run_, seed, n_valid, writer):
             x, ops = _build_valid(rig, rng)
             v = verify.run_v(rig.fx, org=x.org)
             rec["v"] = verify.v_summary(v); rec["e8a_results"] = ops
+            rec["o1_expired_reserved_of_anonymized"] = rig.fx.execute(
+                "SELECT count(*) FROM memberships m JOIN conversations v ON v.student_membership_id=m.id "
+                "JOIN help_turns h ON h.conversation_id=v.id WHERE m.organization_id=%s AND m.anonymized_at IS NOT NULL "
+                "AND h.status='reserved' AND h.expires_at <= m.anonymized_at", (x.org,)).fetchone()[0]
             if not verify.v_clean(v):
                 rec["failures"].append(f"false_positive:conjunto valido con hallazgos {rec['v']}")
             # el resultado de cada E8a debe pasar V5
@@ -91,6 +100,26 @@ def run(rig, run_, seed, n_valid, writer):
             rec["inconclusive"].append(f"{type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-800:]
         rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
         writer.write(rec); results.append(rec)
+    # ---- O-1: frontera del predicado de vigencia de V3 (mismo que P2: expires_at > instante de anonimizar)
+    rec = dict(kind="int19", scenario="INT-19-O1-frontera", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    try:
+        c = rig.fx
+        with c.transaction():
+            x = F.base(c)
+            c.execute("UPDATE memberships SET anonymized_at=now(), status='removed' WHERE id IN (%s,%s)", (x.S1, x.S2))
+            F.add_turn(c, F.add_conversation(c, x, x.S1), "reserved", "now()")                          # vence justo al anonimizar
+            F.add_turn(c, F.add_conversation(c, x, x.S2), "reserved", "now() + interval '1 microsecond'")  # vigente al anonimizar
+        v = verify.run_v(c, org=x.org)
+        rows = {str(r[0]) for r in v["V3"]}
+        rec["v"] = verify.v_summary(v); rec["v3_members"] = sorted(rows)
+        if str(x.S1) in rows: rec["failures"].append("false_positive:V3 informa un turno vencido en el instante de anonimizar")
+        if str(x.S2) not in rows: rec["failures"].append("undetected:V3 no informa un turno vigente al anonimizar")
+        if verify.run_v(c, org=None)["V3"] and str(x.S2) not in {str(r[0]) for r in verify.run_v(c, org=None)["V3"]}:
+            rec["failures"].append("undetected:V3 global no informa el turno vigente")
+    except Exception as e:
+        rec["inconclusive"].append(f"{type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-800:]
+    rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
+    writer.write(rec); results.append(rec)
     # ---- V6 en esquema auxiliar sin UNIQUE
     rec = dict(kind="int19", scenario="INT-19-V6-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     aux = run_.schema + "_v6"

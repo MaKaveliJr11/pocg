@@ -147,7 +147,7 @@ def stage_mix(run_, prof, seed):
         _p(f"mezcla {i+1}/{prof.mix_runs} ({prof.mix_seconds}s)")
         runs.append(mix.run_mix(run_, run_.schema, seed + i, i, prof.mix_seconds, w))
         run_.truncate()
-    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s") if k in r} for r in runs],
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
                 seconds_each=prof.mix_seconds, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
@@ -175,11 +175,12 @@ def stage_int19(run_, prof, seed):
         rig.close()
     valid = [r for r in res if r["scenario"] == "INT-19-valid"]
     corr = [r for r in res if r["scenario"].startswith("INT-19-corruption")]
-    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V5-selftest")]
+    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V5-selftest", "INT-19-O1-frontera")]
     st = lambda rs: dict(n=len(rs), PASS=sum(r["status"] == PASS for r in rs), FAIL=sum(r["status"] == FAIL for r in rs),
                          INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in rs))
     return dict(stage="int19", valid_sets=st(valid), corruptions=st(corr), extra_checks=st(extra),
-                corruption_detail={r["scenario"]: r["status"] for r in corr})
+                corruption_detail={r["scenario"]: r["status"] for r in corr},
+                valid_sets_with_o1_case=sum(1 for r in valid if r.get("o1_expired_reserved_of_anonymized", 0) > 0))
 
 
 def stage_cost(run_, prof, seed):

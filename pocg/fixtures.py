@@ -53,8 +53,9 @@ def add_conversation(c, x, student, assignment=None):
     return cv
 
 
-def add_turn(c, conv, status="reserved"):
+def add_turn(c, conv, status="reserved", expires="now()+interval '10 minutes'"):
+    """`expires` es una expresion SQL fija del arnes (no entrada externa)."""
     t = U()
-    c.execute("INSERT INTO help_turns (id, conversation_id, status, expires_at) VALUES (%s,%s,%s, now()+interval '10 minutes')",
+    c.execute(f"INSERT INTO help_turns (id, conversation_id, status, expires_at) VALUES (%s,%s,%s, {expires})",
               (t, conv, status))
     return t

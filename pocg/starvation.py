@@ -9,12 +9,14 @@ import psycopg
 from . import config, db, fixtures as F
 from .harness import PASS, FAIL, INCONCLUSIVE, wait_stats, pct
 from .ops import E8a, C3
+from . import ops as OPS
 
 PGBENCH = os.path.join(config.PGBIN, "pgbench")
 
 
 def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
-    """Script pgbench de F1 simplificada. Estatico (E8a) o dinamico (C3: clase actual en cur_target)."""
+    """Script pgbench de F1 simplificada (mismos pasos que ops.F1) segun el mecanismo OPS.MECH.
+    Estatico (E8a) o dinamico (C3: clase actual en cur_target)."""
     head = ""
     if dynamic:
         head = (f"\\set idx random(1, {W})\n"
@@ -25,26 +27,46 @@ def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
         s, k, t, e = "':stu'", "':cls'", "':asg'", "':enr'"
     else:
         s, k, t, e = (f"'{v}'" for v in (S, K, T, E))
-    return head + f"""BEGIN;
-SELECT id FROM organizations WHERE id = '{org}' FOR SHARE;
-SELECT id FROM memberships WHERE id = {s} FOR SHARE;
-SELECT id FROM classes WHERE id = {k} FOR SHARE;
-SELECT id FROM assignments WHERE id = {t} FOR SHARE;
-SELECT id FROM class_enrollments WHERE id = {e} FOR SHARE;
-SELECT 1 FROM memberships m JOIN class_enrollments en ON en.student_membership_id = m.id WHERE m.id = {s} AND en.id = {e} AND m.status='active' AND en.status='active';
-INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (gen_random_uuid(), {t}, {s}) ON CONFLICT (assignment_id, student_membership_id) DO NOTHING;
-SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s} FOR NO KEY UPDATE;
-INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', now() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s};
-COMMIT;
-"""
+    o = f"'{org}'"
+    conv = f"(SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s})"
+    if OPS.MECH == "advisory":
+        locks = (f"SELECT pg_advisory_xact_lock_shared(1, pocg_akey({o}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(3, pocg_akey({s}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(4, pocg_akey({k}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(5, pocg_akey({t}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(7, pocg_akey({e}::uuid));\n")
+        r8 = (f"SELECT pg_advisory_xact_lock(8, pocg_akey({conv}));\n"
+              f"SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s} FOR NO KEY UPDATE;\n")
+    else:   # rows y gate (en gate, la primera sentencia ES la compuerta R0 compartida: fila de organizations FOR SHARE)
+        locks = (f"SELECT id FROM organizations WHERE id = {o} FOR SHARE;\n"
+                 f"SELECT id FROM memberships WHERE id = {s} FOR SHARE;\n"
+                 f"SELECT id FROM classes WHERE id = {k} FOR SHARE;\n"
+                 f"SELECT id FROM assignments WHERE id = {t} FOR SHARE;\n"
+                 f"SELECT id FROM class_enrollments WHERE id = {e} FOR SHARE;\n")
+        r8 = f"SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s} FOR NO KEY UPDATE;\n"
+    return head + "BEGIN;\n" + locks + (
+        f"SELECT 1 FROM memberships m JOIN class_enrollments en ON en.student_membership_id = m.id WHERE m.id = {s} AND en.id = {e} AND m.status='active' AND en.status='active';\n"
+        f"INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (gen_random_uuid(), {t}, {s}) ON CONFLICT (assignment_id, student_membership_id) DO NOTHING;\n"
+        + r8 +
+        f"INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', now() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s};\n"
+        "COMMIT;\n")
 
 
-def _poll_script(S=None, K=None, dynamic=False, W=0):
+def _poll_script(org, S=None, K=None, dynamic=False, W=0):
+    """Sondeo tipo F7 (R3 C + R4 C) cada 2 s, segun OPS.MECH (en gate: R0 compartido primero)."""
     if dynamic:
-        return (f"\\set idx random(1, {W})\nSELECT target_class AS cls FROM cur_target \\gset\n"
-                "SELECT student AS stu FROM starv_students WHERE idx = :idx \\gset\nBEGIN;\n"
-                "SELECT id FROM memberships WHERE id = ':stu' FOR SHARE;\nSELECT id FROM classes WHERE id = ':cls' FOR SHARE;\nCOMMIT;\n\\sleep 2 s\n")
-    return (f"BEGIN;\nSELECT id FROM memberships WHERE id = '{S}' FOR SHARE;\nSELECT id FROM classes WHERE id = '{K}' FOR SHARE;\nCOMMIT;\n\\sleep 2 s\n")
+        head = (f"\\set idx random(1, {W})\nSELECT target_class AS cls FROM cur_target \\gset\n"
+                "SELECT student AS stu FROM starv_students WHERE idx = :idx \\gset\n")
+        s, k = "':stu'", "':cls'"
+    else:
+        head, s, k = "", f"'{S}'", f"'{K}'"
+    if OPS.MECH == "advisory":
+        body = (f"SELECT pg_advisory_xact_lock_shared(3, pocg_akey({s}::uuid));\n"
+                f"SELECT pg_advisory_xact_lock_shared(4, pocg_akey({k}::uuid));\n")
+    else:
+        body = ((f"SELECT id FROM organizations WHERE id = '{org}' FOR SHARE;\n" if OPS.MECH == "gate" else "") +
+                f"SELECT id FROM memberships WHERE id = {s} FOR SHARE;\nSELECT id FROM classes WHERE id = {k} FOR SHARE;\n")
+    return head + "BEGIN;\n" + body + "COMMIT;\n\\sleep 2 s\n"
 
 
 class Load:
@@ -144,7 +166,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
             x = F.base(admin)
             E = F.add_enrollment(admin, x, x.S1, x.K1, "active")
         script_f1 = _f1_script(x.org, x.S1, x.K1, x.T1, E)
-        script_poll = _poll_script(x.S1, x.K1)
+        script_poll = _poll_script(x.org, x.S1, x.K1)
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"e8a_W{W}")
         _wait(lambda: load.alive() and admin.execute("SELECT count(*) FROM help_turns").fetchone()[0] > 20, 60, "carga F1 activa")
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
@@ -206,7 +228,7 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
                         for s in studs: cp.write_row((F.U(), k, s, "active"))
             admin.execute("INSERT INTO cur_target VALUES (%s)", (classes[0],))
         script_f1 = _f1_script(x.org, dynamic=True, W=W)
-        script_poll = _poll_script(dynamic=True, W=W)
+        script_poll = _poll_script(x.org, dynamic=True, W=W)
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}")
         rec["load_started"] = True
         s = db.Session(run_.schema, "T1", 60000)

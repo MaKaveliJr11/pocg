@@ -4,14 +4,40 @@ Cada operacion es un generador: ejecuta pasos y emite HOLD en el punto "ultimo b
   start()  -> BEGIN + pasos hasta HOLD (reteniendo bloqueos)
   finish() -> pasos restantes + COMMIT
   run_all  -> ambos
-Notacion de bloqueos: L(Rn, C|X, fila): C = FOR SHARE, X = FOR NO KEY UPDATE.
+Notacion de bloqueos: L(Rn, C|X, fila): C = compartido, X = exclusivo.
 Cada paso de bloqueo fija application_name = '<Op>:Rn' para que el observador sepa en que paso espera.
+
+Mecanismo de bloqueo (MECH, fijado por el arnes con --lock-mech; v0.3.1 §3.1):
+  rows     : (mecanismo aprobado en v0.3.4) C = SELECT ... FOR SHARE, X = SELECT ... FOR NO KEY UPDATE.
+  gate     : compuerta unica por organizacion: paso R0 sobre la fila de organizations de la organizacion del actor,
+             COMPARTIDA (FOR SHARE) para el chat (F1, F7, TURN_END) y EXCLUSIVA (FOR NO KEY UPDATE) para todo cambio de
+             estado; despues, los mismos pasos R1-R12 de `rows`.
+  advisory : bloqueos de aviso por recurso, mismo orden R1-R12: C = pg_advisory_xact_lock_shared(ns, clave),
+             X = pg_advisory_xact_lock(ns, clave) seguido de SELECT ... FOR NO KEY UPDATE (la fila se escribe despues).
+             ns = numero de rango (R1=1 ... R9=9) => no hay colisiones entre tablas; clave = pocg_akey(id) (32 bits de md5).
+             Dentro de un paso las claves se toman en orden ascendente de CLAVE (no de id), de modo que una colision de
+             hash no invierte el orden global. Ninguna sentencia del chat toma bloqueos de fila compartidos.
 """
 import time, uuid
 import psycopg
 
 HOLD = object()
 MODE = {"C": "FOR SHARE", "X": "FOR NO KEY UPDATE"}
+MECHS = ("rows", "gate", "advisory")
+MECH = "rows"
+CHAT_OPS = {"F1", "F7", "TURN_END"}            # toman la compuerta en modo compartido
+GATE_SQL = {
+    "member": "SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE m.id=%s",
+    "conversation": ("SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id "
+                     "JOIN conversations v ON v.student_membership_id = m.id WHERE v.id=%s"),
+}
+
+
+def set_mech(m):
+    global MECH
+    if m not in MECHS:
+        raise ValueError(m)
+    MECH = m
 
 
 class Op:
@@ -32,13 +58,39 @@ class Op:
 
     # ---- utilidades de pasos ----
     def L(self, c, rank, mode, sql, params=()):
-        """Bloqueo de fila: SELECT ... FOR SHARE | FOR NO KEY UPDATE (se omite si rank esta en skip)."""
+        """Paso de bloqueo segun MECH (se omite si rank esta en skip: solo mutaciones)."""
         if self.label_steps:
             c.execute("SELECT set_config('application_name', %s, false)", (f"{self.name}:{rank}",))
         omitted = rank in self.skip
-        rows = c.execute(sql + ("" if omitted else " " + MODE[mode]), params).fetchall()
+        if MECH == "advisory" and rank != "R0":
+            if not omitted:
+                ns = int(rank[1:])
+                keys = [r[0] for r in c.execute(f"SELECT DISTINCT pocg_akey(id) AS k FROM ({sql}) s ORDER BY 1", params).fetchall()]
+                fn = "pg_advisory_xact_lock_shared" if mode == "C" else "pg_advisory_xact_lock"
+                for k in keys:
+                    c.execute(f"SELECT {fn}(%s, %s)", (ns, k))
+            tail = " FOR NO KEY UPDATE" if (mode == "X" and not omitted) else ""
+            rows = c.execute(sql + tail, params).fetchall()
+        else:
+            rows = c.execute(sql + ("" if omitted else " " + MODE[mode]), params).fetchall()
         self.lock_log.append((rank, mode, "OMITIDO" if omitted else "ok"))
         return rows
+
+    def _gate(self, c):
+        """Paso R0 de la compuerta por organizacion (solo MECH == 'gate')."""
+        kind, key = self.gate_key()
+        mode = "C" if self.name in CHAT_OPS else "X"
+        self.L(c, "R0", mode, GATE_SQL[kind], (key,))
+
+    def gate_key(self):
+        return "member", self.p[self.gate_param]
+
+    gate_param = "student"
+
+    def _body(self, c):
+        if MECH == "gate":
+            self._gate(c)
+        return (yield from self.body(c))
 
     def RD(self, c, sql, params=()):
         if self.label_steps:
@@ -54,7 +106,7 @@ class Op:
         try:
             c.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
             self.xid = c.execute("SELECT pg_current_xact_id()::xid::text").fetchone()[0]
-            self.gen = self.body(c)
+            self.gen = self._body(c)
             return self._advance()
         except psycopg.Error as e:
             return self._fail(c, e)
@@ -112,6 +164,7 @@ class Op:
 class E8a(Op):
     """E8a (membresia M). Estudiante: R3 X, R4 C (clases enlazadas), R6 X, R7 X. Profesor: R3 X, R6 X."""
     name = "E8a"
+    gate_param = "member"
 
     def body(self, c):
         M = self.p["member"]
@@ -173,6 +226,7 @@ class E8a(Op):
 class C1(Op):
     """Crear clase (profesor M): L(R1,C,org) L(R3,C,M) RD insertar."""
     name = "C1"
+    gate_param = "teacher"
     def body(self, c):
         org, M = self.p["org"], self.p["teacher"]
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
@@ -189,6 +243,7 @@ class C1(Op):
 class C3(Op):
     """Desarchivar (clase K, titular T): L(R3,C,T) L(R4,X,K) RD cambia K a active. C3 exige titular activo."""
     name = "C3"
+    gate_param = "teacher"
     def body(self, c):
         T, K = self.p["teacher"], self.p["klass"]
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (T,))
@@ -207,6 +262,7 @@ class C3(Op):
 class C4(Op):
     """Reasignar K a M: L(R3,C,M) L(R4,X,K) RD cambia titular."""
     name = "C4"
+    gate_param = "new_teacher"
     def body(self, c):
         M, K = self.p["new_teacher"], self.p["klass"]
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (M,))
@@ -357,18 +413,21 @@ class F1(Op):
 class TurnTerminator(Op):
     """Termina un turno reservado SIN bloqueos R1-R7 (variante de CON-38): L(R8) L(R9)."""
     name = "TURN_END"
+    def gate_key(self):
+        return "conversation", self.p["conversation"]
     def body(self, c):
         conv, turn = self.p["conversation"], self.p["turn"]
         self.L(c, "R8", "X", "SELECT id FROM conversations WHERE id=%s", (conv,))
         self.L(c, "R9", "X", "SELECT id FROM help_turns WHERE id=%s", (turn,))
         yield HOLD
-        c.execute("UPDATE help_turns SET status='committed' WHERE id=%s AND status='reserved'", (turn,))
-        return "OK"
+        n = c.execute("UPDATE help_turns SET status='committed' WHERE id=%s AND status='reserved'", (turn,)).rowcount
+        return "OK" if n else "NOT_RESERVED"     # NOT_RESERVED: ya committed/expired (p. ej. J-expire gano)
 
 
 class ArchiveClass(Op):
     """Auxiliar de la mezcla: archiva una clase. L(R3,C,titular) L(R4,X,K)."""
     name = "ARCHIVE"
+    gate_param = "teacher"
     def body(self, c):
         T, K = self.p["teacher"], self.p["klass"]
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (T,))
@@ -401,3 +460,36 @@ class ReadPoll(Op):
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         yield HOLD
         return "OK"
+
+
+# ---------------------------------------------------------------- J-expire (job de caducidad, O-1)
+J_EXPIRE_SQL = (
+    "WITH c AS (SELECT id FROM help_turns WHERE status='reserved' AND expires_at <= now() "
+    "           ORDER BY id LIMIT %s FOR NO KEY UPDATE SKIP LOCKED) "
+    "UPDATE help_turns h SET status='expired' FROM c "
+    "WHERE h.id = c.id AND h.status='reserved' AND h.expires_at <= now() RETURNING h.id")
+
+
+def j_expire_batch(c, limit=1000, commit=True):
+    """Un lote del job de caducidad, en su propia transaccion (READ COMMITTED).
+    Contrato (O-1): pasa a 'expired' solo turnos 'reserved' con expires_at <= now(); salta filas bloqueadas por otra
+    transaccion (SKIP LOCKED: nunca espera, no puede participar en un interbloqueo); no toma bloqueos R1-R8 ni de aviso
+    porque la transicion reserved-vencido -> expired no cambia ninguna relacion P1/P2 (P2 y V3 ya ignoran el turno vencido).
+    Idempotente: repetirlo no cambia nada mas. Devuelve la lista de ids transicionados."""
+    c.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
+    try:
+        ids = [r[0] for r in c.execute(J_EXPIRE_SQL, (limit,)).fetchall()]
+    except Exception:
+        c.execute("ROLLBACK"); raise
+    if commit:
+        c.execute("COMMIT")
+    return ids
+
+
+def j_expire_all(c, limit=1000):
+    total = 0
+    while True:
+        n = len(j_expire_batch(c, limit))
+        total += n
+        if n < limit:
+            return total

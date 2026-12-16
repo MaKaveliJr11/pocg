@@ -3,6 +3,7 @@ import time, traceback
 import psycopg
 from . import config, fixtures as F
 from .harness import PASS, FAIL, INCONCLUSIVE
+from .ops import j_expire_batch, j_expire_all, TurnTerminator
 
 M = {"KEY SHARE": "FOR KEY SHARE", "SHARE": "FOR SHARE", "NO KEY UPDATE": "FOR NO KEY UPDATE", "UPDATE": "FOR UPDATE"}
 
@@ -131,4 +132,98 @@ def run_all(rig, run):
         except Exception: rig.recover()
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
     out.append(rec)
+    out += run_j_expire(rig)
+    return out
+
+
+# ------------------------------------------------------------------ J-expire (O-1): contrato del job de caducidad
+def _st(c, ids):
+    return {str(r[0]): r[1] for r in c.execute("SELECT id, status FROM help_turns WHERE id = ANY(%s::uuid[])", (list(ids),)).fetchall()}
+
+
+def _jcase(rig, name, fn):
+    rec = dict(kind="behavior", scenario=name, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    try:
+        fn(rec)
+    except Exception as e:
+        rec["inconclusive"].append(f"{type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-800:]
+    finally:
+        try: rig.reset()
+        except Exception: rig.recover()
+    rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
+    return rec
+
+
+def run_j_expire(rig):
+    out = []
+    PAST = "now() - interval '1 minute'"
+
+    def j1(rec):   # idempotencia y alcance: solo reserved vencidos
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1)
+            exp = [F.add_turn(rig.fx, cv, "reserved", PAST) for _ in range(5)]
+            live = [F.add_turn(rig.fx, cv, "reserved") for _ in range(2)]
+            com = [F.add_turn(rig.fx, cv, "committed", PAST) for _ in range(2)]
+            already = [F.add_turn(rig.fx, cv, "expired", PAST)]
+        ours = {str(t) for t in exp + live + com + already}
+        first = {str(i) for i in rig.s1.submit(lambda c: j_expire_batch(c)).result(30)} & ours
+        second = {str(i) for i in rig.s1.submit(lambda c: j_expire_batch(c)).result(30)} & ours
+        st = _st(rig.fx, ours)
+        rec.update(first_run=len(first), second_run=len(second), final=st)
+        if first != {str(t) for t in exp}: rec["failures"].append(f"behavior:J-expire transiciono {len(first)} (esperado los 5 vencidos)")
+        if second: rec["failures"].append(f"behavior:J-expire no es idempotente: segunda ejecucion cambio {len(second)}")
+        if any(st[str(t)] != "reserved" for t in live): rec["failures"].append("behavior:J-expire toco turnos vigentes")
+        if any(st[str(t)] != "committed" for t in com): rec["failures"].append("behavior:J-expire toco turnos committed")
+    out.append(_jcase(rig, "J-1 idempotencia y alcance", j1))
+
+    def j2(rec):   # dos instancias concurrentes: conjuntos disjuntos, nadie espera
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1)
+            exp = [F.add_turn(rig.fx, cv, "reserved", PAST) for _ in range(6)]
+        ours = {str(t) for t in exp}
+        a = {str(i) for i in rig.s1.submit(lambda c: j_expire_batch(c, commit=False)).result(30)} & ours   # retiene filas
+        t = time.monotonic()
+        b = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(10)} & ours
+        dt = time.monotonic() - t
+        rig.s1.submit(lambda c: c.execute("COMMIT")).result(30)
+        c3 = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(30)} & ours
+        st = _st(rig.fx, ours)
+        rec.update(instance_a=len(a), instance_b=len(b), b_elapsed_s=dt, third=len(c3), final=st)
+        if a & b: rec["failures"].append("behavior:dos instancias de J-expire transicionaron el mismo turno")
+        if len(a) + len(b) != 6 or c3: rec["failures"].append(f"behavior:transiciones a={len(a)} b={len(b)} tercera={len(c3)} (esperado 6 en total, una vez)")
+        if dt > 2.0: rec["failures"].append(f"behavior:la segunda instancia espero {dt:.2f}s (SKIP LOCKED no deberia esperar)")
+        if any(v != "expired" for v in st.values()): rec["failures"].append("behavior:quedaron turnos vencidos sin expirar")
+    out.append(_jcase(rig, "J-2 instancias concurrentes", j2))
+
+    def j3a(rec):   # J gana: el cierre del turno espera y no transiciona
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1); t = F.add_turn(rig.fx, cv, "reserved", PAST)
+        rig.s1.submit(lambda c: j_expire_batch(c, commit=False)).result(30)
+        tt = TurnTerminator(conversation=cv, turn=t)
+        f = rig.s2.submit(tt.run_all)
+        obs = rig.obs.wait_blocked(rig.s2.pid, rig.s1.pid, f, "R9", config.T_MAX_HARNESS)
+        rig.s1.submit(lambda c: c.execute("COMMIT")).result(30)
+        r = f.result(config.OP_TIMEOUT)
+        st = _st(rig.fx, [t])[str(t)]
+        rec.update(observed=obs["status"], tt_result=r["result"], final=st)
+        if obs["status"] != "blocked": rec["failures"].append(f"behavior:TURN_END no espero a J-expire ({obs['status']})")
+        if r["result"] != "NOT_RESERVED" or st != "expired": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado NOT_RESERVED/expired)")
+    out.append(_jcase(rig, "J-3a J-expire primero vs TURN_END", j3a))
+
+    def j3b(rec):   # el cierre retiene: J lo salta sin esperar; una sola transicion
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1); t = F.add_turn(rig.fx, cv, "reserved", PAST)
+        tt = TurnTerminator(conversation=cv, turn=t)
+        h = rig.s1.submit(tt.run_hold).result(30)
+        tm = time.monotonic()
+        got = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(10)}
+        dt = time.monotonic() - tm
+        r = rig.s1.submit(tt.run_rest).result(30)
+        again = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(30)}
+        st = _st(rig.fx, [t])[str(t)]
+        rec.update(hold=h["state"], j_took=str(t) in got, j_elapsed_s=dt, tt_result=r["result"], j_again=str(t) in again, final=st)
+        if str(t) in got or str(t) in again: rec["failures"].append("behavior:J-expire transiciono un turno retenido/cerrado")
+        if dt > 2.0: rec["failures"].append(f"behavior:J-expire espero {dt:.2f}s")
+        if r["result"] != "OK" or st != "committed": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado OK/committed)")
+    out.append(_jcase(rig, "J-3b TURN_END primero vs J-expire", j3b))
     return out

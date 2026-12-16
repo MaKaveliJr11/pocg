@@ -77,3 +77,9 @@ CREATE INDEX ON class_join_codes (class_id);
 CREATE INDEX ON invitations (membership_id);
 CREATE INDEX ON conversations (student_membership_id);
 CREATE INDEX ON help_turns (conversation_id);
+-- O-1 (aprobado): indice parcial para el job de caducidad J-expire (turnos reserved por vencimiento)
+CREATE INDEX help_turns_reserved_expiry ON help_turns (expires_at) WHERE status = 'reserved';
+-- Mecanismo 'advisory' (v0.3.1 §3.1, solo PoC): clave de 32 bits de un uuid para pg_advisory_xact_lock(ns, clave).
+-- Es una funcion de PRUEBA del entorno aislado; no es una funcion de produccion.
+CREATE FUNCTION pocg_akey(u uuid) RETURNS int LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  AS $$ SELECT ('x' || substr(md5(u::text), 1, 8))::bit(32)::int $$;

@@ -67,16 +67,34 @@ def compute(prof, S):
     exp = sum(c["locks_expected"] for c in det_cells.values()); obs = sum(c["locks_observed"] for c in det_cells.values())
     crit["C9-2 bloqueo esperado observado en el 100% de deterministas"] = _grade(lock_fail, inc_total(det_), complete_det, det_ is not None,
                                                                                  f"observado {obs}/{exp}")
-    dl = _sql_count(all_cells, "40P01") + (sum(r["sqlstates"].get("40P01", 0) for r in mix["runs"]) if mix else 0)
+    dl = (_sql_count(all_cells, "40P01") + (sum(r["sqlstates"].get("40P01", 0) for r in mix["runs"]) if mix else 0)
+          + (sum(c.get("sqlstates", []).count("40P01") for c in starv["cells"]) if starv else 0))
     dl_log = sum((st or {}).get("server_log_deadlocks", 0) or 0 for st in (det_, race, mix, starv))
-    dl_starv = sum((c.get("failures") or []).count("x") for c in (starv["cells"] if starv else []))
+    # C9-3 exige 0 interbloqueos en TODAS las ejecuciones normales (deterministas, carrera, mezcla e inanicion) del perfil
+    # completo. Una celda de inanicion detenida antes de tiempo o con un intento terminado por el arnes NO es una ejecucion
+    # normal completa: sus intentos restantes no se ejecutaron, de modo que C9-3 queda INCONCLUSO (nunca aprobado).
+    missing = []
+    if not complete_det: missing.append("deterministas incompletas o no ejecutadas")
+    if not complete_race: missing.append("carrera libre incompleta o no ejecutada")
+    if not (mix and prof.complete and mix["seconds_each"] >= 1800 and len(mix["runs"]) == 2): missing.append("mezcla 2 x 30 min no ejecutada")
+    if not starv: missing.append("inanicion no ejecutada")
+    else:
+        for c in starv["cells"]:
+            if c.get("early_stop") or c["attempts"] != c["attempts_planned"] or not prof.complete:
+                missing.append(f"{c['scenario']} {c['order']}: {c['attempts']}/{c['attempts_planned']} intentos ejecutados")
+    inc_c93 = list(range(incons)) and [f"{incons} iteraciones inconclusas en deterministas/carrera"]
+    inc_c93 += [f"mezcla run{r['run_index']} inconclusa" for r in (mix["runs"] if mix else []) if r["status"] == "INCONCLUSIVE"]
+    inc_c93 += [f"{c['scenario']} {c['order']} inconclusa" for c in (starv["cells"] if starv else []) if c["status"] == "INCONCLUSIVE"]
+    if prof.complete and missing and (mix or starv):
+        inc_c93 += ["faltan ejecuciones normales: " + "; ".join(missing)]
     crit["C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales"] = _grade(
-        dl + dl_log, incons, complete_det and complete_race and bool(mix) and bool(starv) and prof.complete,
-        ran_det, f"40P01 por SQLSTATE={dl}; 'deadlock detected' en log del servidor (ventanas de etapas normales)={dl_log}")
+        dl + dl_log, inc_c93, not missing, ran_det,
+        f"40P01 por SQLSTATE={dl}; 'deadlock detected' en log del servidor (ventanas de etapas normales)={dl_log}"
+        + (f"; FALTAN: {'; '.join(missing)}" if missing else ""))
     t55 = _sql_count(det_cells, "55P03") if det_ else 0
     crit["C9-4 0 errores 55P03 en deterministas"] = _grade(t55, inc_total(det_), complete_det, det_ is not None, f"55P03={t55}")
     mism = _fail_kinds(det_cells, ["result_mismatch", "post", "commit_order", "sqlstate"]) if det_ else 0
-    crit["C9-5 resultado de cada orden coincide con la tabla de C.6 (con las desviaciones D-1..D-4 declaradas)"] = _grade(
+    crit["C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas)"] = _grade(
         mism, inc_total(det_), complete_det, det_ is not None, f"discrepancias={mism}")
     if i19:
         f = i19["valid_sets"]["FAIL"] + i19["corruptions"]["FAIL"] + i19["extra_checks"]["FAIL"]
@@ -98,7 +116,7 @@ def compute(prof, S):
         mf = [r for r in mix["runs"] if r["status"] == "FAIL"]; mi = [r for r in mix["runs"] if r["status"] == "INCONCLUSIVE"]
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade([r["run_index"] for r in mf], [r["run_index"] for r in mi],
                                                                     prof.complete and mix["seconds_each"] >= 1800 and len(mix["runs"]) == 2, True,
-                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} split={r.get('v3_split_final')}" for r in mix["runs"]))
+                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} J-expire={r.get('j_expired_turns', 'n/d')} turnos en {r.get('j_expire_runs', 'n/d')} pasadas; diagnostico reserved de anonimizados={r.get('v3_split_final')}" for r in mix["runs"]))
     else:
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade(0, 0, False, False)
 
@@ -118,9 +136,19 @@ def compute(prof, S):
     return dict(profile=prof.name, profile_complete=prof.complete, harness_validity=validity, criteria=crit, overall=overall)
 
 
-def render_md(v, env=None):
-    L = [f"# Veredicto PoC-G (perfil `{v['profile']}`)", "", f"**Global:** {v['overall']}", "",
-         "_Instancia PostgreSQL local; no es una validacion de Supabase._", "", "## Validez del arnes", ""]
+def render_md(v, env=None, summaries=None):
+    L = [f"# Veredicto PoC-G (perfil `{v['profile']}`, mecanismo `{v.get('lock_mech', 'rows')}`)", "", f"**Global:** {v['overall']}", "",
+         "_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._", ""]
+    if summaries:
+        L += ["## Procedencia de las etapas", "", "| Etapa | Commit del arnes | Semilla | Conservada de |", "|---|---|---|---|"]
+        for k, s in summaries.items():
+            ru = s.get("reused_from")
+            h = (ru or {}).get("harness") or s.get("harness") or {}
+            cm = (h.get("git_commit") or "?")[:10] if isinstance(h, dict) else "?"
+            L.append(f"| {k} | {cm}{' (sucio)' if isinstance(h, dict) and h.get('git_dirty') else ''} | "
+                     f"{(ru or {}).get('seeds', {}).get('seed') if ru else s.get('seed', '?')} | {ru['dir'] if ru else '— (ejecutada aqui)'} |")
+        L.append("")
+    L += ["## Validez del arnes", ""]
     for k, s in v["harness_validity"].items(): L.append(f"- {k}: **{s}**")
     L += ["", "## Criterios de C.9", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
     for k, c in v["criteria"].items():

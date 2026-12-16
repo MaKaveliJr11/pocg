@@ -21,6 +21,9 @@ from . import config, fixtures as F
 from .harness import PASS, FAIL, INCONCLUSIVE
 
 LOCK_SQL = "SELECT id FROM memberships WHERE id=%s FOR NO KEY UPDATE"
+# Con --lock-mech advisory el mismo ciclo se construye con bloqueos de aviso exclusivos (R3 = ns 3), para comprobar
+# que el detector de interbloqueos de PostgreSQL tambien los ve (40P01) y que el arnes lo detecta.
+LOCK_SQL_ADVISORY = "SELECT pg_advisory_xact_lock(3, pocg_akey(%s::uuid))"
 
 
 def _begin(c):
@@ -32,7 +35,8 @@ def _lock(c, m, tag):
     c.execute("SELECT set_config('application_name', %s, false)", (f"DL:{tag}",))
     t = time.monotonic()
     try:
-        c.execute(LOCK_SQL, (m,)).fetchall()
+        from . import ops as OPS
+        c.execute(LOCK_SQL_ADVISORY if OPS.MECH == "advisory" else LOCK_SQL, (m,)).fetchall()
         return dict(ok=True, sqlstate=None, t=time.monotonic() - t)
     except psycopg.Error as e:
         try: c.execute("ROLLBACK")

@@ -3,6 +3,10 @@ Se ejecutan en una conexion aparte, en READ COMMITTED, tras terminar las transac
 Con `org` se acotan a la organizacion de la iteracion (las tablas contienen filas de otras iteraciones);
 sin `org` se ejecutan tal como estan en C.7 (globales)."""
 
+# V3 tras O-1 (aprobado 2026-12-16): ignora los turnos 'reserved' ya vencidos en el instante de anonimizar.
+# Predicado de vigencia = el de P2 en E8a (h.expires_at > now()), evaluado en ese instante: E8a escribe
+# anonymized_at = now() en la misma transaccion, asi que "vigente para P2" == "h.expires_at > m.anonymized_at".
+# V1, V2, V4 y V6 no cambian.
 _Q = {
  "V1": ("SELECT m.id, e.id FROM memberships m JOIN class_enrollments e ON e.student_membership_id = m.id "
         "WHERE m.anonymized_at IS NOT NULL AND e.status <> 'removed'{w}"),
@@ -10,7 +14,7 @@ _Q = {
         "WHERE m.anonymized_at IS NOT NULL AND c.status = 'active'{w}"),
  "V3": ("SELECT m.id, h.id FROM memberships m JOIN conversations v ON v.student_membership_id = m.id "
         "JOIN help_turns h ON h.conversation_id = v.id "
-        "WHERE m.anonymized_at IS NOT NULL AND h.status = 'reserved'{w}"),
+        "WHERE m.anonymized_at IS NOT NULL AND h.status = 'reserved' AND h.expires_at > m.anonymized_at{w}"),
  "V4": ("SELECT m.id FROM memberships m WHERE m.anonymized_at IS NOT NULL AND m.status <> 'removed'{w}"),
  "V6": ("SELECT v.assignment_id, v.student_membership_id, count(*) FROM conversations v "
         "JOIN memberships m ON m.id = v.student_membership_id{w2} "
@@ -74,13 +78,14 @@ def check_v5(result, conn, member, reason_checks=None):
 
 
 def v3_split(conn):
-    """Diagnostico (no cambia el criterio V3 de C.7): de las filas de V3, cuantas eran turnos reserved
-    VIGENTES en el instante de anonimizar (expires_at > anonymized_at: defecto real de P2/E8a) y cuantas ya
-    estaban vencidos (hueco O-1 de la especificacion)."""
+    """Diagnostico: turnos 'reserved' de miembros anonimizados, separados en VIGENTES al anonimizar
+    (expires_at > anonymized_at: es V3 tras O-1, defecto real) y VENCIDOS al anonimizar (no son violacion tras O-1:
+    el turno solo conserva el estado 'reserved' hasta que J-expire lo marca 'expired').
+    La suma es el V3 anterior a O-1 (predicado sin vigencia), que se conserva solo como dato."""
     r = conn.execute(
         "SELECT count(*) FILTER (WHERE h.expires_at > m.anonymized_at), "
         "       count(*) FILTER (WHERE h.expires_at <= m.anonymized_at) "
         "FROM memberships m JOIN conversations v ON v.student_membership_id = m.id "
         "JOIN help_turns h ON h.conversation_id = v.id "
-        "WHERE m.anonymized_at IS NOT NULL AND h.status = 'reserved'").fetchone()
+        "WHERE m.anonymized_at IS NOT NULL AND h.status = 'reserved'").fetchone()  # sin vigencia a proposito: diagnostico
     return {"V3_vigente_al_anonimizar": r[0], "V3_vencido_al_anonimizar_O1": r[1]}

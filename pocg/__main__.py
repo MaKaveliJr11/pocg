@@ -1,5 +1,5 @@
-import argparse, json, os, sys, time, hashlib, datetime, traceback
-from . import config, harness, stages, verdict
+import argparse, json, os, sys, time, hashlib, datetime, traceback, shutil
+from . import config, harness, stages, verdict, ops
 from .harness import Run
 
 
@@ -14,9 +14,32 @@ def cmd_run(a):
         sf = os.path.join(out, "summaries.json")
         if os.path.exists(sf):
             summaries = json.load(open(sf))
+        ops.set_mech(a.lock_mech)
+        for k, v in summaries.items():
+            if v.get("lock_mech", "rows") != a.lock_mech:
+                sys.exit(f"ERROR: {out} contiene la etapa {k} con lock_mech={v.get('lock_mech', 'rows')}; esta ejecucion usa {a.lock_mech}")
+        if a.reuse_from:
+            src = json.load(open(os.path.join(a.reuse_from, "summaries.json")))
+            src_env = json.load(open(os.path.join(a.reuse_from, "environment.json")))
+            for st in a.reuse_stages:
+                s0 = dict(src[st])
+                if s0.get("lock_mech", "rows") != a.lock_mech:
+                    sys.exit(f"ERROR: no se puede conservar {st}: mecanismo distinto")
+                s0["lock_mech"] = s0.get("lock_mech", "rows")
+                s0["reused_from"] = dict(dir=a.reuse_from, harness=src_env.get("harness"), seeds=src_env.get("seeds"),
+                                         datetime_utc=src_env.get("datetime_utc"),
+                                         justification="etapa conservada: los cambios de v0.3.5 no alteran sus rutas (ver docs/RESOLUCION_v035.md)")
+                summaries[st] = s0
+                for fn in os.listdir(a.reuse_from):
+                    if fn in (f"{st}.jsonl", f"server_log_{st}.txt") or (st == "starvation" and fn == "starvation_scripts"):
+                        sp, dp = os.path.join(a.reuse_from, fn), os.path.join(out, "reused_" + fn)
+                        (shutil.copytree(sp, dp, dirs_exist_ok=True) if os.path.isdir(sp) else shutil.copy2(sp, dp))
+                print(f"-- etapa {st}: CONSERVADA de {a.reuse_from} (procedencia registrada)", flush=True)
+            json.dump(summaries, open(sf, "w"), indent=1, default=str, ensure_ascii=False)
         env = harness.environment({"pass": pn, "seed": seed}, prof.name)
+        env["lock_mech"] = a.lock_mech
         json.dump(env, open(os.path.join(out, "environment.json"), "w"), indent=1, ensure_ascii=False)
-        print(f"== PoC-G perfil={prof.name} pasada={pn} seed={seed} -> {out}\n   {env['select_version']}", flush=True)
+        print(f"== PoC-G perfil={prof.name} pasada={pn} seed={seed} lock_mech={a.lock_mech} -> {out}\n   {env['select_version']}", flush=True)
         run_.setup_schema()
         t0 = time.monotonic()
         try:
@@ -30,6 +53,8 @@ def cmd_run(a):
                 except Exception:
                     s = dict(stage=name, harness_error=traceback.format_exc()[-2000:]); print(s["harness_error"], flush=True)
                 s["elapsed_stage_s"] = time.monotonic() - ts
+                s["lock_mech"] = a.lock_mech
+                s["harness"] = env["harness"]; s["seed"] = seed
                 if name == "deterministic" or True:
                     lw = s.get("log_window")
                     if lw:
@@ -44,12 +69,13 @@ def cmd_run(a):
         # veredicto: solo con las etapas ejecutadas con datos reales
         good = {k: v for k, v in summaries.items() if "harness_error" not in v}
         v = verdict.compute(prof, good)
+        v["lock_mech"] = a.lock_mech
         for k, s in summaries.items():
             if "harness_error" in s:
                 v["overall"] = "INCONCLUSA: error del arnes en la etapa " + k; v.setdefault("harness_errors", {})[k] = s["harness_error"][-400:]
         v["wall_clock_s"] = time.monotonic() - t0
         json.dump(v, open(os.path.join(out, "verdict.json"), "w"), indent=1, ensure_ascii=False)
-        open(os.path.join(out, "VERDICT.md"), "w").write(verdict.render_md(v))
+        open(os.path.join(out, "VERDICT.md"), "w").write(verdict.render_md(v, summaries=summaries))
         finalize(out)
         print(verdict.render_md(v), flush=True)
 
@@ -86,6 +112,10 @@ def main():
     r = sp.add_parser("run"); r.add_argument("--profile", choices=list(config.PROFILES), required=True)
     r.add_argument("--pass", dest="passn", type=int); r.add_argument("--seed", type=int); r.add_argument("--out")
     r.add_argument("--stages", nargs="*"); r.add_argument("--force", action="store_true"); r.add_argument("--keep-schema", action="store_true")
+    r.add_argument("--lock-mech", choices=["rows", "gate", "advisory"], default="rows",
+                   help="mecanismo de bloqueo (v0.3.1 §3.1): rows (v0.3.4), gate (compuerta por organizacion), advisory")
+    r.add_argument("--reuse-from", help="carpeta de una ejecucion anterior de la que se CONSERVAN etapas (con procedencia)")
+    r.add_argument("--reuse-stages", nargs="*", default=[])
     r.set_defaults(fn=cmd_run)
     q = sp.add_parser("report"); q.add_argument("dirs", nargs="+"); q.set_defaults(fn=cmd_report)
     a = p.parse_args(); a.fn(a)

@@ -3,7 +3,8 @@ W sesiones concurrentes. Invariantes V1-V4,V6 comprobadas cada 10 s y al final; 
 import random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all
+J_EXPIRE_EVERY_S = 5.0     # O-1: el job de caducidad corre en su propio hilo/conexion cada 5 s durante la mezcla
 from .harness import PASS, FAIL, INCONCLUSIVE
 
 WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 12), ("C7", 12), ("C8", 8), ("B3", 6),
@@ -13,7 +14,7 @@ ALLOWED = {
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
     "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED"}, "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED"},
     "C8": {"OK", "NOT_FOUND", "ENROLLMENT_INVALID"}, "B3": {"OK", "INVITATION_INVALID"}, "B7": {"OK", "INVITATION_INVALID"},
-    "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK"}, "TURN_END": {"OK"},
+    "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK"}, "TURN_END": {"OK", "NOT_RESERVED"},
 }
 
 
@@ -183,7 +184,24 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             finally:
                 conn.close()
 
+        def jworker():
+            conn = db.connect(rig_schema, "mix-j-expire", config.LOCK_TIMEOUT_DET_MS)
+            try:
+                while not stop.wait(J_EXPIRE_EVERY_S):
+                    try:
+                        n = j_expire_all(conn)
+                        with lock: counts[("J_EXPIRE", "expired_turns")] += n; counts[("J_EXPIRE", "runs")] += 1
+                    except psycopg.Error as e:
+                        with lock: sqls[e.sqlstate] += 1; errs.append(f"J_EXPIRE: {e.sqlstate} {str(e)[:120]}")
+                        try: conn.execute("ROLLBACK")
+                        except Exception: pass
+            except Exception as e:
+                with lock: errs.append("HARNESS J " + traceback.format_exc()[-600:]); counts[("HARNESS_ERROR", type(e).__name__)] += 1
+            finally:
+                conn.close()
+
         threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(workers)]
+        threads.append(threading.Thread(target=jworker, daemon=True))
         t0 = time.monotonic()
         for t in threads: t.start()
         monitor = db.connect(rig_schema, "mix-monitor", 60000)

@@ -5,6 +5,7 @@ import psycopg
 from . import config, verify
 from .harness import PASS, FAIL, INCONCLUSIVE
 from .ops import E8a, TurnTerminator
+from . import ops as OPS
 from . import fixtures as F
 
 
@@ -44,6 +45,8 @@ def run_det_iteration(rig, scn, order, it, mut=None, t_max=config.T_MAX_HARNESS,
         s1, s2 = rig.s1, rig.s2
         rec["pids"] = {"T1": s1.pid, "T2": s2.pid}
         who_wait, step = scn.block[order]
+        if OPS.MECH == "gate":
+            step = "R0"      # con la compuerta, todo par E8a/T2 de C.6 entra en conflicto en R0 (ver docs/MECANISMOS.md)
         if order == "A":
             hold = (s2, o2, "T2"); wait = (s1, o1, "T1")
         else:
@@ -127,6 +130,10 @@ def run_38v(rig, variant, it, t_max=config.T_MAX_HARNESS):
     rec = dict(kind="det38v", scenario="CON-38v", order=variant, iteration=it, status=PASS, failures=[], inconclusive=[],
                sqlstates=[], pids={})
     failures, inc = rec["failures"], rec["inconclusive"]
+    if OPS.MECH == "gate" and variant == "pre":
+        rec["status"] = "NOT_APPLICABLE"
+        rec["note"] = "con la compuerta TURN_END toma R0 compartido y debe esperar a E8a: la variante 'pre' no existe por construccion"
+        return rec
     try:
         with rig.fx.transaction():
             x = BY_ID["CON-38"].setup(rig.fx)
