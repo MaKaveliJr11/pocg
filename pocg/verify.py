@@ -19,6 +19,9 @@ _Q = {
  "V6": ("SELECT v.assignment_id, v.student_membership_id, count(*) FROM conversations v "
         "JOIN memberships m ON m.id = v.student_membership_id{w2} "
         "GROUP BY 1, 2 HAVING count(*) > 1"),
+ # V7 (v0.3.6, K-2): como mucho UNA membresia viva (sin anonimizar) por (organizacion, usuario).
+ "V7": ("SELECT m.organization_id, m.user_id, count(*) FROM memberships m "
+        "WHERE m.anonymized_at IS NULL AND m.user_id IS NOT NULL{w} GROUP BY 1, 2 HAVING count(*) > 1"),
 }
 
 
@@ -29,7 +32,7 @@ def run_v(conn, org=None):
         if org is None:
             out[k] = conn.execute(q.format(w="", w2="")).fetchall()
         else:
-            if k == "V6":
+            if k in ("V6",):
                 out[k] = conn.execute(q.format(w="", w2=" AND m.organization_id=%s"), (org,)).fetchall()
             else:
                 out[k] = conn.execute(q.format(w=" AND m.organization_id=%s"), (org,)).fetchall()

@@ -143,6 +143,31 @@ def run(rig, run_, seed, n_valid, writer):
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
     writer.write(rec); results.append(rec)
+    # ---- V7 (v0.3.6) en esquema auxiliar sin el indice unico parcial: dos membresias vivas del mismo (organizacion, usuario)
+    rec = dict(kind="int19", scenario="INT-19-V7-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    aux = run_.schema + "_v7"
+    try:
+        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
+        with db.connect(aux, "v7-aux") as c:
+            c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
+            c.execute("DROP INDEX memberships_live_org_user")
+            x = F.base(c)
+            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','active')",
+                      (F.U(), x.org, x.prof_S1))
+            v = verify.run_v(c, org=x.org); vg = verify.run_v(c, org=None)
+            rec["v"] = verify.v_summary(v)
+            if len(v["V7"]) != 1 or len(vg["V7"]) != 1:
+                rec["failures"].append(f"undetected:V7 no detecto la membresia viva duplicada {rec['v']}")
+    except Exception as e:
+        rec["inconclusive"].append(f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+                a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
+        except Exception: pass
+    rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
+    writer.write(rec); results.append(rec)
     # ---- autoprueba de V5 con estados falsificados
     rec = dict(kind="int19", scenario="INT-19-V5-selftest", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     try:

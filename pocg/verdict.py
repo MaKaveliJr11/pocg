@@ -5,9 +5,10 @@ import json
 OK, REJ, INC, SAMPLE, NOTRUN, INVALID = "APROBADO (local)", "RECHAZADO", "INCONCLUSO", "SIN FALLOS EN LA MUESTRA (no es aprobacion)", "NO EJECUTADO", "ARNES INVALIDO"
 
 
-def _grade(fails, incons, complete, ran=True, detail=""):
+def _grade(fails, incons, complete, ran=True, detail="", invalid=None):
     if not ran: return dict(status=NOTRUN, detail=detail)
     if fails: return dict(status=REJ, fails=fails, detail=detail)
+    if invalid: return dict(status=INVALID, invalid=invalid, detail=detail)
     if incons: return dict(status=INC, inconclusive=incons, detail=detail)
     if not complete: return dict(status=SAMPLE, detail=detail)
     return dict(status=OK, detail=detail)
@@ -24,8 +25,36 @@ def _sql_count(cells, code):
     return sum(c["sqlstates"].get(code, 0) for c in cells.values())
 
 
-def compute(prof, S):
-    """S: dict stage -> resumen. Devuelve dict con criterios, validez del arnes y veredicto global."""
+# Criterios que dependen de cada etapa (v0.3.6: una etapa con evidencia de OTRO commit deja INCONCLUSOS los suyos).
+DEPENDS = {
+    "deterministic": ["C9-1", "C9-2", "C9-3", "C9-4", "C9-5"], "race": ["C9-1", "C9-3"], "mix": ["C9-3", "Mezcla"],
+    "starvation": ["C9-3", "C9-7"], "int19": ["C9-6"], "coverage": ["V-ADV-1", "V-ADV-2", "V-ADV-3"],
+    "kscen": ["V-K1", "V-K2"], "temporal": ["V-T"], "a1reg": ["V-A1"],
+}
+
+
+def foreign_stages(S, current):
+    """Etapas cuya evidencia NO procede del codigo actual: conservadas de otro commit, de un arbol sucio o de un arnes con otro
+    hash. `current`: dict harness (git_commit, git_dirty, source_tree_sha256) de esta ejecucion. Devuelve {etapa: motivo}."""
+    out = {}
+    for k, v in S.items():
+        h = (v.get("reused_from") or {}).get("harness") if v.get("reused_from") else v.get("harness")
+        if not isinstance(h, dict) or not current:
+            if v.get("reused_from"): out[k] = "etapa conservada sin procedencia verificable"
+            continue
+        if h.get("git_dirty"):
+            out[k] = "evidencia de un arbol de trabajo sucio"
+        elif h.get("git_commit") != current.get("git_commit") or h.get("source_tree_sha256") != current.get("source_tree_sha256"):
+            out[k] = f"evidencia del commit {str(h.get('git_commit'))[:10]}, no del commit probado {str(current.get('git_commit'))[:10]}"
+    return out
+
+
+def compute(prof, S, current_harness=None):
+    """S: dict stage -> resumen. Devuelve dict con criterios, validez del arnes y veredicto global.
+    v0.3.6: una etapa con evidencia de otro commit (o arbol sucio) NO cuenta: sus criterios quedan INCONCLUSOS con el motivo
+    (corrige la incoherencia historica de C9-1 con `rows`, que se aprobaba con una carrera conservada de otro commit)."""
+    foreign = foreign_stages(S, current_harness)
+    S = {k: v for k, v in S.items() if k not in foreign}
     det_, race, mix, starv, i19 = (S.get(k) for k in ("deterministic", "race", "mix", "starvation", "int19"))
     cells = {}
     for st in (det_, race):
@@ -114,9 +143,11 @@ def compute(prof, S):
         crit["C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s"] = _grade(0, 0, False, False)
     if mix:
         mf = [r for r in mix["runs"] if r["status"] == "FAIL"]; mi = [r for r in mix["runs"] if r["status"] == "INCONCLUSIVE"]
-        crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade([r["run_index"] for r in mf], [r["run_index"] for r in mi],
+        mv = [r for r in mix["runs"] if r["status"] == "INVALID_HARNESS"]
+        crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade([f"run{r['run_index']}: {r.get('failures')}" for r in mf], [r["run_index"] for r in mi],
                                                                     prof.complete and mix["seconds_each"] >= 1800 and len(mix["runs"]) == 2, True,
-                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} J-expire={r.get('j_expired_turns', 'n/d')} turnos en {r.get('j_expire_runs', 'n/d')} pasadas; diagnostico reserved de anonimizados={r.get('v3_split_final')}" for r in mix["runs"]))
+                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} J-expire={r.get('j_expired_turns', 'n/d')} turnos en {r.get('j_expire_runs', 'n/d')} pasadas; A-2 pendientes<=t_ref={r.get('j_backlog_after_final_run')} vencidos tras t_ref={r.get('j_expired_after_reference')}; precondicion A-1 filas={sum((r.get('precondition_rows_before_seed') or {}).values())} V={r.get('precondition_v_after_seed')}" for r in mix["runs"]),
+                                                                    invalid=[f"run{r['run_index']}: {r.get('invalid_harness')}" for r in mv])
     else:
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade(0, 0, False, False)
 
@@ -153,11 +184,52 @@ def compute(prof, S):
             if cov["collisions_deadlock"]["INCONCLUSIVE"]: ci.append("COL-4")
             crit["V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo)"] = _grade(
                 cf, ci, prof.complete, True, f"escenarios {cs}; COL-4 {cov.get('col4')}")
+        # ---- v0.3.6: criterios nuevos obligatorios (no cambian C.9)
+        ks = S.get("kscen")
+        for cid, label, sids in (("V-K1", "V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion)", ["K1-NF"]),
+                                 ("V-K2", "V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones)", ["K2-1", "K2-1b", "K2-2"])):
+            if not ks:
+                crit[label] = _grade(0, 0, False, False); continue
+            cells = {k: v for k, v in ks["cells"].items() if k.split("/")[0] in sids}
+            f = [f"{k}: {v['failures']}" for k, v in cells.items() if v["FAIL"]]
+            i = [k for k, v in cells.items() if v["INCONCLUSIVE"]]
+            muts = {mn: m for mn, m in ks["mutations"].items() if any(r in sids for r in m["required"])}
+            inval = [mn for mn, m in muts.items() if not m["all_required_detected"]]
+            comp = prof.complete and ks["reps_per_order"] >= 200 and ks["race_reps"] >= 10000 and all(
+                f"{sid}/{o}" in cells for sid in sids for o in ("A", "B", "race"))
+            crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
+                                 f"{ {mn: m['all_required_detected'] for mn, m in muts.items()} }", invalid=inval and [f"mutacion no detectada: {inval}"])
+        tm = S.get("temporal")
+        label = "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1)"
+        if not tm:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            f = [f"{k}: {v['failures']}" for k, v in tm["cells"].items() if v["FAIL"]]
+            i = [k for k, v in tm["cells"].items() if v["INCONCLUSIVE"]]
+            crit[label] = _grade(f, i, prof.complete and tm["reps"] >= 200 and len(tm["cells"]) == 5, True,
+                                 "; ".join(f"{k}: {v['PASS']}/{v['n']}" for k, v in tm["cells"].items()))
+        a1 = S.get("a1reg")
+        label = "V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada)"
+        if not a1:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            crit[label] = _grade([k for k, v in a1["checks"].items() if v == "FAIL"], [k for k, v in a1["checks"].items() if v == "INCONCLUSIVE"],
+                                 prof.complete and len(a1["checks"]) == 4, True, json.dumps(a1["checks"], ensure_ascii=False))
+    # etapas con evidencia de otro commit: sus criterios quedan INCONCLUSOS (nunca aprobados), con el motivo
+    for st, why in foreign.items():
+        for cid in DEPENDS.get(st, []):
+            for k in list(crit):
+                if k.split(" ")[0] == cid and crit[k]["status"] != REJ:
+                    crit[k] = dict(status=INC, inconclusive=[f"{st}: {why}"], detail=crit[k].get("detail", "") + f" [etapa {st}: {why}]")
+                elif k.split(" ")[0] == cid:
+                    crit[k]["detail"] = crit[k].get("detail", "") + f" [ademas, etapa {st}: {why}]"
     statuses = [c["status"] for c in crit.values()]
     if not harness_ran:
         overall = "INCONCLUSA: faltan las pruebas de validez del arnes"
     elif not harness_valid:
         overall = "ARNES INVALIDO: " + ", ".join(k for k, v in validity.items() if v != "OK")
+    elif INVALID in statuses:
+        overall = "ARNES INVALIDO en: " + "; ".join(k.split(' ')[0] for k, c in crit.items() if c["status"] == INVALID)
     elif REJ in statuses:
         overall = "RECHAZADA en esta instancia local por: " + "; ".join(k.split(' ')[0] for k, c in crit.items() if c["status"] == REJ)
     elif INC in statuses or NOTRUN in statuses:
@@ -166,7 +238,8 @@ def compute(prof, S):
         overall = "SIN VEREDICTO: perfil " + prof.name + " (repeticiones insuficientes); no constituye aprobacion"
     else:
         overall = "APROBADA en PostgreSQL LOCAL con esta pasada (requiere las 2 pasadas con semillas distintas; NO valida Supabase)"
-    return dict(profile=prof.name, profile_complete=prof.complete, harness_validity=validity, criteria=crit, overall=overall)
+    return dict(profile=prof.name, profile_complete=prof.complete, harness_validity=validity, criteria=crit, overall=overall,
+                foreign_stages=foreign, tested_commit=(current_harness or {}).get("git_commit"))
 
 
 def render_md(v, env=None, summaries=None):
@@ -181,9 +254,14 @@ def render_md(v, env=None, summaries=None):
             L.append(f"| {k} | {cm}{' (sucio)' if isinstance(h, dict) and h.get('git_dirty') else ''} | "
                      f"{(ru or {}).get('seeds', {}).get('seed') if ru else s.get('seed', '?')} | {ru['dir'] if ru else '— (ejecutada aqui)'} |")
         L.append("")
+    if v.get("foreign_stages"):
+        L += ["## Etapas que NO cuentan (evidencia de otro commit o arbol sucio)", ""]
+        L += [f"- {k}: {why}" for k, why in v["foreign_stages"].items()] + [""]
+    if v.get("tested_commit"):
+        L += [f"Commit probado: `{v['tested_commit']}`", ""]
     L += ["## Validez del arnes", ""]
     for k, s in v["harness_validity"].items(): L.append(f"- {k}: **{s}**")
-    L += ["", "## Criterios de C.9", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
+    L += ["", "## Criterios (C.9 sin cambios; V-ADV, V-K, V-T y V-A1 adicionales)", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
     for k, c in v["criteria"].items():
         L.append(f"| {k} | **{c['status']}** | {c.get('detail','')} |")
     return "\n".join(L) + "\n"

@@ -12,8 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from pocg import coverage, ops as OPS   # solo lectura: SPEC y clases
 
-TABLE_RANK = {"organizations": "R1", "profiles": "R2", "memberships": "R3", "classes": "R4", "assignments": "R5",
-              "invitations": "R6", "class_join_codes": "R6", "class_enrollments": "R7", "conversations": "R8", "help_turns": "R9"}
+TABLE_RANK = {t: f"R{r}" for t, (r, sub) in OPS.TABLE_NS.items()}    # v0.3.6: (rango, subespacio) en ops.TABLE_NS
 P1P2_TABLES = set(TABLE_RANK)
 
 
@@ -32,6 +31,10 @@ def op_lock_sequences():
                     sql = sub.args[3].value if isinstance(sub.args[3], ast.Constant) else ast.unparse(sub.args[3])
                     m = re.search(r"FROM\s+(\w+)", sql)
                     seq.append(dict(rank=rank, mode=mode, table=m.group(1) if m else None, line=sub.lineno, sql=sql))
+                elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_ids":
+                    seq.append(dict(rank=sub.args[1].value, mode=sub.args[2].value, table=sub.args[3].value, line=sub.lineno, sql="L_ids"))
+                elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_slot":
+                    seq.append(dict(rank="R3S", mode="X", table="ranura(organizacion,usuario)", line=sub.lineno, sql="L_slot"))
             seq.sort(key=lambda d: d["line"])
             out[name] = seq
     return out
@@ -48,6 +51,8 @@ def compare_ops(seqs):
             disc.append(f"{opname}: sin entrada en la matriz"); continue
         if opname == "E8a":   # dos ramas: estudiante [R3,R4,R6,R7] y profesor [R3,R6]; el codigo las escribe en ese orden
             exp = [(r, m) for r, m, _ in coverage.SPEC["E8a_student"]] + [(r, m) for r, m, _ in coverage.SPEC["E8a_teacher"][1:]]
+        elif opname == "M1":  # M1 sin clase es prefijo de M1_class (R4 C solo si hay clase)
+            exp = [(r, m) for r, m, _ in coverage.SPEC["M1_class"]]
         else:
             exp = [(r, m) for r, m, _ in coverage.SPEC[keys[0]]]
         got = [(d["rank"], d["mode"]) for d in seq]
@@ -55,7 +60,7 @@ def compare_ops(seqs):
         extra = [g for g in got if g not in exp]
         order_ok = got == exp
         tbl_bad = [f"{d['rank']} sobre {d['table']} (la tabla corresponde a {TABLE_RANK.get(d['table'])})"
-                   for d in seq if TABLE_RANK.get(d["table"]) != d["rank"]]
+                   for d in seq if d["rank"] != "R3S" and TABLE_RANK.get(d["table"]) != d["rank"]]
         rows.append(dict(op=opname, matrix=exp, code=got, missing_in_code=missing, not_in_matrix=extra, same_order=order_ok,
                          table_rank_mismatch=tbl_bad, lines=[d["line"] for d in seq]))
         for x in missing: disc.append(f"{opname}: la matriz exige {x} y el codigo no lo toma")
@@ -76,8 +81,10 @@ def pgbench_scripts():
                          ("F7_dinamico", starvation._poll_script("o", dynamic=True, W=8))):
         steps = []
         for line in script.splitlines():
-            m = re.match(r"SELECT pg_advisory_xact_lock(_shared)?\((\d+),", line)
+            m = re.match(r"SELECT pg_advisory_xact_lock(_shared)?\(pocg_akey\((\d+), (\d+),", line)
             if m: steps.append((f"R{m.group(2)}", "C" if m.group(1) else "X"))
+            if re.match(r"SELECT pg_advisory_xact_lock(_shared)?\((\d+),", line):
+                steps.append(("FORMA_INT4x2", line.strip()[:60]))      # forma de 32 bits: no debe aparecer
             if "FOR SHARE" in line or "FOR UPDATE" in line: steps.append(("FILA", line.strip()[:60]))
             if "FOR NO KEY UPDATE" in line: steps.append(("FILA_X", line.strip()[:60]))
         res[name] = dict(steps=steps, script=script)
@@ -91,6 +98,8 @@ def pgbench_scripts():
         d["advisory_steps"] = adv; d["expected"] = exp; d["match"] = adv == exp
         rowlocks = [s for s in d["steps"] if s[0] == "FILA"]
         if rowlocks: disc.append(f"pgbench {name}: toma bloqueos de fila compartidos {rowlocks}")
+        old = [s for s in d["steps"] if s[0] == "FORMA_INT4x2"]
+        if old: disc.append(f"pgbench {name}: usa la forma de clave de 32 bits {old}")
         if adv != exp: disc.append(f"pgbench {name}: pasos {adv} != matriz {exp}")
     return res, disc
 
@@ -105,7 +114,8 @@ CLASSIFY = [
     (("pocg/coverage.py", None), "ARNES: datos de prueba de la auditoria / colisiones"),
     (("pocg/int19.py", None), "ARNES: corrupciones deliberadas de INT-19 y datos validos"),
     (("pocg/mix.py", "World"), "ARNES: mundo inicial de la mezcla"),
-    (("pocg/mix.py", "_one_op"), "MEZCLA auxiliar: altas de miembros/perfiles/invitaciones previas a B3/B7/NEWSTU (no crean P1/P2)"),
+    (("pocg/mix.py", "_one_op"), "MEZCLA auxiliar por la conexion SIN guardia (fx): perfiles, invitaciones y la cuenta aprovisionada de B5 (no modelada) previas a B3/B7/M1; no crean P1/P2"),
+    (("pocg/temporal.py", None), "ARNES: datos de las pruebas T-* (conexion sin guardia)"),
     (("pocg/starvation.py", "_f1_script"), "CARGA pgbench: F1 con la misma secuencia de bloqueos (comprobada aparte)"),
     (("pocg/starvation.py", None), "ARNES: preparacion de la inanicion (clases/inscripciones de prueba, cur_target)"),
     (("pocg/behaviors.py", None), "ARNES: pruebas de C.1 y J-* (semantica de PostgreSQL; guardia desactivada con SET LOCAL donde procede)"),

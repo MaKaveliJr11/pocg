@@ -6,6 +6,7 @@ from . import config, db
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASS, FAIL, INCONCLUSIVE = "PASS", "FAIL", "INCONCLUSIVE"
+INVALID_HARNESS = "INVALID_HARNESS"   # v0.3.6: precondicion del arnes incumplida (p. ej. estado inicial contaminado); nunca FAIL de una operacion
 
 
 class Jsonl:

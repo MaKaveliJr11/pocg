@@ -28,7 +28,7 @@ def cmd_run(a):
                 s0["lock_mech"] = s0.get("lock_mech", "rows")
                 s0["reused_from"] = dict(dir=a.reuse_from, harness=src_env.get("harness"), seeds=src_env.get("seeds"),
                                          datetime_utc=src_env.get("datetime_utc"),
-                                         justification="etapa conservada: los cambios de v0.3.5 no alteran sus rutas (ver docs/RESOLUCION_v035.md)")
+                                         justification="etapa conservada (v0.3.6: solo cuenta si procede del MISMO commit y arbol limpio; si no, sus criterios quedan INCONCLUSOS)")
                 summaries[st] = s0
                 for fn in os.listdir(a.reuse_from):
                     if fn in (f"{st}.jsonl", f"server_log_{st}.txt") or (st == "starvation" and fn == "starvation_scripts"):
@@ -68,7 +68,7 @@ def cmd_run(a):
             run_.teardown(keep=a.keep_schema)
         # veredicto: solo con las etapas ejecutadas con datos reales
         good = {k: v for k, v in summaries.items() if "harness_error" not in v}
-        v = verdict.compute(prof, good)
+        v = verdict.compute(prof, good, current_harness=env["harness"])
         v["lock_mech"] = a.lock_mech
         for k, s in summaries.items():
             if "harness_error" in s:

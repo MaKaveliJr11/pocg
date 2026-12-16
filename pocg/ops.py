@@ -12,12 +12,18 @@ Mecanismo de bloqueo (MECH, fijado por el arnes con --lock-mech; v0.3.1 §3.1):
   gate     : compuerta unica por organizacion: paso R0 sobre la fila de organizations de la organizacion del actor,
              COMPARTIDA (FOR SHARE) para el chat (F1, F7, TURN_END) y EXCLUSIVA (FOR NO KEY UPDATE) para todo cambio de
              estado; despues, los mismos pasos R1-R12 de `rows`.
-  advisory : bloqueos de aviso por recurso, mismo orden R1-R12: C = pg_advisory_xact_lock_shared(ns, clave),
-             X = pg_advisory_xact_lock(ns, clave) seguido de SELECT ... FOR NO KEY UPDATE (la fila se escribe despues).
-             ns = numero de rango (R1=1 ... R9=9) => no hay colisiones entre tablas; clave = pocg_akey(id) (32 bits de md5).
-             Dentro de un paso las claves se toman en orden ascendente de CLAVE (no de id), de modo que una colision de
-             hash no invierte el orden global; la funcion de prueba pocg_alock las toma en una sola llamada. Ninguna sentencia del chat toma bloqueos de fila compartidos.
+  advisory : bloqueos de aviso por recurso, mismo orden R1-R12: C = pg_advisory_xact_lock_shared(clave),
+             X = pg_advisory_xact_lock(clave) seguido de SELECT ... FOR NO KEY UPDATE (la fila se escribe despues).
+             v0.3.6: clave de 64 bits = ((rango<<3)|sub)<<56 | hash56 (sql/schema.sql, docs/DECISIONES_v036.md §4): el
+             orden numerico de la clave es el orden global (rango, sub); cada tabla tiene su (rango, sub) en TABLE_NS.
+             K-1 (v0.3.6): un paso "por id" (SELECT id FROM t WHERE id=%s) bloquea la clave del PARAMETRO, exista o no la
+             fila; un paso "por conjunto" deriva las claves de su lectura (descubrir sin bloquear, revalidar bloqueando).
+             Dentro de un paso las claves se toman en orden ascendente (pocg_alock, una llamada). Ninguna sentencia del
+             chat toma bloqueos de fila compartidos.
+Instante efectivo (T-1..T-3, v0.3.6): las comprobaciones y marcas temporales usan pocg_clock() (= clock_timestamp())
+tomado en una sentencia POSTERIOR al ultimo bloqueo de la operacion; nunca now() (inicio de la transaccion).
 """
+import re
 import time, uuid
 import psycopg
 
@@ -26,6 +32,15 @@ MODE = {"C": "FOR SHARE", "X": "FOR NO KEY UPDATE"}
 MECHS = ("rows", "gate", "advisory")
 MECH = "rows"
 CHAT_OPS = {"F1", "F7", "TURN_END"}            # toman la compuerta en modo compartido
+# (rango, subespacio) de cada tabla en la clave de 64 bits. R3 sub 0 = ranura (organizacion, usuario) de K-2.
+TABLE_NS = {"organizations": (1, 1), "profiles": (2, 1), "memberships": (3, 1), "classes": (4, 1), "assignments": (5, 1),
+            "invitations": (6, 1), "class_join_codes": (6, 2), "class_enrollments": (7, 1), "conversations": (8, 1),
+            "help_turns": (9, 1)}
+SLOT_NS = (3, 0)
+_BY_ID = re.compile(r"^SELECT id FROM (\w+) WHERE id=%s$")
+_FROM = re.compile(r"\bFROM (\w+)")
+# Solo mutaciones (stage_mutations, MUT-K1): restaura la derivacion de claves de v0.3.5 (por lectura tambien en pasos por id).
+LEGACY_BYID_FROM_READ = False
 GATE_SQL = {
     "member": "SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE m.id=%s",
     "conversation": ("SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id "
@@ -55,6 +70,7 @@ class Op:
         self.commit_ts = None
         self.t_start = self.t_end = None
         self.lock_log = []             # (rango, modo, ok) pasos de bloqueo realmente emitidos
+        self.t_effective = None        # instante efectivo usado (T-1..T-3), si la operacion lo toma
 
     # ---- utilidades de pasos ----
     def L(self, c, rank, mode, sql, params=()):
@@ -63,16 +79,59 @@ class Op:
             c.execute("SELECT set_config('application_name', %s, false)", (f"{self.name}:{rank}",))
         omitted = rank in self.skip
         if MECH == "advisory" and rank != "R0":
+            table = _FROM.search(sql).group(1)
+            r, sub = TABLE_NS[table]
+            if r != int(rank[1:]):
+                raise AssertionError(f"protocolo: {self.name} toma {table} (R{r}) en el paso {rank}")
             if not omitted:
-                ns = int(rank[1:])
-                c.execute(f"SELECT pocg_alock(%s, ARRAY(SELECT pocg_akey(id) FROM ({sql}) s), %s)",
-                          (ns, *params, mode == "C"))
+                if _BY_ID.match(sql) and not LEGACY_BYID_FROM_READ:          # K-1: clave del parametro
+                    c.execute("SELECT pocg_alock(ARRAY[pocg_akey(%s, %s, %s::uuid)], %s)", (r, sub, params[0], mode == "C"))
+                else:                                                         # conjunto: claves de la lectura
+                    c.execute(f"SELECT pocg_alock(ARRAY(SELECT pocg_akey(%s, %s, id) FROM ({sql}) s), %s)",
+                              (r, sub, *params, mode == "C"))
             tail = " FOR NO KEY UPDATE" if (mode == "X" and not omitted) else ""
             rows = c.execute(sql + tail, params).fetchall()
         else:
             rows = c.execute(sql + ("" if omitted else " " + MODE[mode]), params).fetchall()
         self.lock_log.append((rank, mode, "OMITIDO" if omitted else "ok"))
         return rows
+
+    def L_slot(self, c, org, user):
+        """K-2: ranura (organizacion, usuario) en R3 X (sub 0). Con `rows`/`gate` no hay fila que bloquear para un par que
+        aun no existe: se usa el perfil (R2 X) como sustituto (solo para que el codigo funcione; esos mecanismos estan
+        rechazados por C9-7 y no se usan en la bateria v0.3.6)."""
+        if self.label_steps:
+            c.execute("SELECT set_config('application_name', %s, false)", (f"{self.name}:R3",))
+        if "R3S" in self.skip:
+            self.lock_log.append(("R3S", "X", "OMITIDO")); return
+        if MECH == "advisory":
+            c.execute("SELECT pocg_alock(ARRAY[pocg_akey_slot(%s::uuid, %s::uuid)], false)", (org, user))
+        else:
+            c.execute("SELECT id FROM profiles WHERE id=%s FOR NO KEY UPDATE", (user,))
+        self.lock_log.append(("R3S", "X", "ok"))
+
+    def L_ids(self, c, rank, mode, table, ids):
+        """Paso de bloqueo sobre una LISTA de ids dada por parametro (existan o no): una sola llamada a pocg_alock,
+        claves en orden ascendente; despues, con X, la fila de las que existan (FOR NO KEY UPDATE)."""
+        if self.label_steps:
+            c.execute("SELECT set_config('application_name', %s, false)", (f"{self.name}:{rank}",))
+        omitted = rank in self.skip
+        r, sub = TABLE_NS[table]
+        assert r == int(rank[1:]), f"protocolo: {table} no es {rank}"
+        sql = f"SELECT id FROM {table} WHERE id = ANY(%s::uuid[]) ORDER BY id"
+        if MECH == "advisory":
+            if not omitted:
+                c.execute("SELECT pocg_alock(ARRAY(SELECT pocg_akey(%s, %s, u) FROM unnest(%s::uuid[]) u), %s)",
+                          (r, sub, list(ids), mode == "C"))
+            rows = c.execute(sql + (" FOR NO KEY UPDATE" if mode == "X" and not omitted else ""), (list(ids),)).fetchall()
+        else:
+            rows = c.execute(sql + ("" if omitted else " " + MODE[mode]), (list(ids),)).fetchall()
+        self.lock_log.append((rank, mode, "OMITIDO" if omitted else "ok"))
+        return rows
+
+    def clock(self, c):
+        """Instante efectivo: SIEMPRE en una sentencia posterior al ultimo bloqueo de la operacion."""
+        return self.RD(c, "SELECT pocg_clock()")[0][0]
 
     def _gate(self, c):
         """Paso R0 de la compuerta por organizacion (solo MECH == 'gate')."""
@@ -155,7 +214,7 @@ class Op:
     def outcome(self):
         return dict(op=self.name, result=self.result, sqlstate=self.sqlstate, error=self.error,
                     xid=self.xid, commit_ts=self.commit_ts, t_start=self.t_start, t_end=self.t_end,
-                    locks=list(self.lock_log))
+                    locks=list(self.lock_log), t_effective=(self.t_effective.isoformat() if self.t_effective else None))
 
 
 # ---------------------------------------------------------------- E8a
@@ -170,12 +229,15 @@ class E8a(Op):
         origin = self.p.get("origin", "config_express")
         rows = self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (M,))              # 1 L(R3,X,M)
         if not rows:
+            yield HOLD                       # K-1: la ruta NOT_FOUND retiene R3 X sobre el id pedido (prueba K1-NF)
             return "NOT_FOUND"
         st = self.RD(c, "SELECT status, role, anonymized_at IS NOT NULL FROM memberships WHERE id=%s", (M,))[0]  # 2 RD
         status, role, anon = st
         if role == "org_admin":
+            yield HOLD
             return "NOT_ELIGIBLE"                                                                   # K-8
         if anon:
+            yield HOLD
             return "ALREADY_ANONYMIZED"
         if role == "student":
             enr = self.RD(c, "SELECT id, class_id FROM class_enrollments WHERE student_membership_id=%s "
@@ -187,13 +249,14 @@ class E8a(Op):
             self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id = ANY(%s::uuid[]) ORDER BY id",
                    (enr_ids,))                                                                       # 6
             yield HOLD
+            t = self.clock(c)                                                                        # T-1: instante efectivo
             p1a, p1p = self.RD(c,                                                                    # 7 RD P1
                 "SELECT count(*) FILTER (WHERE e.status='active'), count(*) FILTER (WHERE e.status='pending') "
                 "FROM class_enrollments e JOIN classes k ON k.id=e.class_id "
                 "WHERE e.student_membership_id=%s AND e.status IN ('active','pending') AND k.status='active'", (M,))[0]
             p2 = self.RD(c,                                                                           # 7 RD P2
                 "SELECT count(*) FROM help_turns h JOIN conversations v ON v.id=h.conversation_id "
-                "WHERE v.student_membership_id=%s AND h.status='reserved' AND h.expires_at > now()", (M,))[0][0]
+                "WHERE v.student_membership_id=%s AND h.status='reserved' AND h.expires_at > %s", (M, t))[0][0]
             if p1a > 0:
                 return "DEFERRED(active_enrollment)"                                                # 8
             if p1p > 0:
@@ -203,20 +266,23 @@ class E8a(Op):
             if auth is None:
                 return "DEFERRED(not_authorized)"
             c.execute("UPDATE class_enrollments SET status='removed', removal_reason='anonymization_residual', "
-                      "removed_at=now() WHERE id = ANY(%s::uuid[]) AND status <> 'removed'", (enr_ids,))   # 9 K-7
-            c.execute("UPDATE memberships SET status='removed', anonymized_at=now(), anonymize_origin=%s "
-                      "WHERE id=%s", (origin, M))
+                      "removed_at=%s WHERE id = ANY(%s::uuid[]) AND status <> 'removed'", (t, enr_ids))   # 9 K-7
+            c.execute("UPDATE memberships SET status='removed', anonymized_at=%s, anonymize_origin=%s "
+                      "WHERE id=%s", (t, origin, M))
+            self.t_effective = t
             return "ANONYMIZED"
         # profesor
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE membership_id=%s ORDER BY id", (M,))  # 3
         yield HOLD
+        t = self.clock(c)                                                                            # T-1 (profesor)
         p1 = self.RD(c, "SELECT count(*) FROM classes WHERE teacher_membership_id=%s AND status='active'", (M,))[0][0]  # 4
         if p1 > 0:
             return "DEFERRED(active_class)"
         if auth is None:
             return "DEFERRED(not_authorized)"
-        c.execute("UPDATE memberships SET status='removed', anonymized_at=now(), anonymize_origin=%s WHERE id=%s",
-                  (origin, M))
+        c.execute("UPDATE memberships SET status='removed', anonymized_at=%s, anonymize_origin=%s WHERE id=%s",
+                  (t, origin, M))
+        self.t_effective = t
         return "ANONYMIZED"
 
 
@@ -284,7 +350,9 @@ class C6(Op):
         yield HOLD
         s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
         k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
-        cd = self.RD(c, "SELECT status, expires_at > now() FROM class_join_codes WHERE id=%s", (code,))
+        t = self.clock(c)                                                                            # T-2
+        self.t_effective = t
+        cd = self.RD(c, "SELECT status, expires_at > %s FROM class_join_codes WHERE id=%s", (t, code))
         if not s or s[0] != ("active", "student") or not k or k[0][0] != "active" or not cd or cd[0] != ("active", True):
             return "CODE_INVALID"
         n = c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
@@ -401,10 +469,66 @@ class F1(Op):
                   "ON CONFLICT (assignment_id, student_membership_id) DO NOTHING", (uuid.uuid4(), T, S))
         conv = self.L(c, "R8", "X", "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                       (T, S))[0][0]
+        t = self.clock(c)                                                    # T-3: despues de R8, su ultimo bloqueo
+        self.t_effective = t
         c.execute("INSERT INTO help_turns (id, conversation_id, status, expires_at) "
-                  "VALUES (%s,%s,'reserved', now() + interval '10 minutes')", (uuid.uuid4(), conv))
+                  "VALUES (%s,%s,'reserved', %s + interval '10 minutes')", (uuid.uuid4(), conv, t))
         yield HOLD
         return "OK"
+
+
+class M1(Op):
+    """K-2 (v0.3.6): alta o reactivacion de membresia, nucleo comun de B3/C6 (crear o reactivar), A4 (reactivar) y B5.
+    docs/DECISIONES_v036.md §2.2:
+      L(R1,C,org)  L(R3,X,RANURA(org,usuario))  RD descubrir membresia viva  L(R3,X,{descubierta, id nuevo})  HOLD
+      RD releer: viva+active -> ALREADY_MEMBER; viva+removed/suspended -> REACTIVATED; ninguna o ya anonimizada -> CREATED
+      [klass] L(R4,C,K) RD clase activa -> INSERT inscripcion `enroll_status` (B3 / C6 de clase)
+    Anonimizar es terminal: nunca se reactiva una membresia con anonymized_at."""
+    name = "M1"
+    gate_param = "org_member"
+    def gate_key(self):
+        return "member", self.p.get("org_member") or self.p["new_id"]
+    def body(self, c):
+        org, user, new_id = self.p["org"], self.p["profile"], self.p["new_id"]
+        role, target = self.p.get("role", "student"), self.p.get("target_status", "active")
+        K = self.p.get("klass")
+        self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
+        self.L_slot(c, org, user)
+        found = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
+                        (org, user))
+        ids = sorted({str(new_id)} | {str(r[0]) for r in found})
+        self.L_ids(c, "R3", "X", "memberships", ids)   # descubierta + id nuevo, por parametro (K-1), en UNA llamada
+        if K is not None:
+            self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        yield HOLD
+        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
+        if not o or o[0][0] != "active":
+            return "ORG_UNAVAILABLE"
+        if K is not None:
+            k = self.RD(c, "SELECT status FROM classes WHERE id=%s AND organization_id=%s", (K, org))
+            if not k or k[0][0] != "active":
+                return "CLASS_INVALID"
+        cur = self.RD(c, "SELECT id, status, anonymized_at IS NOT NULL FROM memberships WHERE id = ANY(%s::uuid[]) "
+                         "AND organization_id=%s AND user_id=%s ORDER BY anonymized_at IS NOT NULL, id", (ids, org, user))
+        live = [r for r in cur if not r[2] or self.p.get("_mut_reactivate_anonymized")]
+        if live:
+            mid, st = live[0][0], live[0][1]
+            if st == "active" and not live[0][2]:
+                res = "ALREADY_MEMBER"
+            else:
+                c.execute("UPDATE memberships SET status=%s WHERE id=%s", (target, mid))
+                res = "REACTIVATED"
+        else:
+            mid = new_id
+            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,%s,%s)",
+                      (mid, org, user, role, target))
+            res = "CREATED"
+        self.member_id = mid
+        if K is not None and res != "ALREADY_MEMBER":
+            c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s) "
+                      "ON CONFLICT (class_id, student_membership_id) DO NOTHING",
+                      (uuid.uuid4(), K, mid, self.p.get("enroll_status", "active")))
+        return res
 
 
 # ---------------------------------------------------------------- auxiliares (no son operaciones del plan)
@@ -444,8 +568,9 @@ class Unenroll(Op):
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id=%s", (E,))
         yield HOLD
-        c.execute("UPDATE class_enrollments SET status='removed', removal_reason='manual', removed_at=now() "
-                  "WHERE id=%s AND status <> 'removed'", (E,))
+        t = self.clock(c)
+        c.execute("UPDATE class_enrollments SET status='removed', removal_reason='manual', removed_at=%s "
+                  "WHERE id=%s AND status <> 'removed'", (t, E))
         return "OK"
 
 
@@ -484,6 +609,19 @@ def j_expire_batch(c, limit=1000, commit=True):
     return ids
 
 
+def j_expire_batch_ref(c, limit=1000):
+    """Como j_expire_batch, devolviendo tambien el instante de referencia del lote (now() de SU transaccion, el mismo que
+    usa el predicado): (t_ref, ids). A-2: la comprobacion final se hace contra este instante, no contra uno posterior."""
+    c.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
+    try:
+        t_ref = c.execute("SELECT now()").fetchone()[0]
+        ids = [r[0] for r in c.execute(J_EXPIRE_SQL, (limit,)).fetchall()]
+    except Exception:
+        c.execute("ROLLBACK"); raise
+    c.execute("COMMIT")
+    return t_ref, ids
+
+
 def j_expire_all(c, limit=1000):
     total = 0
     while True:
@@ -491,3 +629,13 @@ def j_expire_all(c, limit=1000):
         total += n
         if n < limit:
             return total
+
+
+def j_expire_all_ref(c, limit=1000):
+    """Pasada completa; devuelve [(t_ref, ids)] de cada lote. El ultimo lote es el que devolvio menos de `limit`."""
+    out = []
+    while True:
+        t_ref, ids = j_expire_batch_ref(c, limit)
+        out.append((t_ref, ids))
+        if len(ids) < limit:
+            return out

@@ -17,7 +17,7 @@ import array, hashlib, os, random, re, threading, time, traceback, uuid
 import psycopg
 from . import config, db, det, fixtures as F, verify, ops as OPS
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS
 from .scenarios import Scn, p39, BY_ID
 
 # ------------------------------------------------------------------ 1. matriz (de C.5)
@@ -40,21 +40,44 @@ SPEC = {
     "ARCHIVE": [("R3", "C", "teacher"), ("R4", "X", "klass")],
     "UNENROLL": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],
     "TURN_END": [("R8", "X", "conversation"), ("R9", "X", "turn")],
+    # K-2 (v0.3.6): alta/reactivacion de membresia (docs/DECISIONES_v036.md §2.2). R3S = ranura (organizacion, usuario), R3 sub 0.
+    "M1": [("R1", "C", "org"), ("R3S", "X", "slot"), ("R3", "X", "m1_members")],
+    "M1_class": [("R1", "C", "org"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass")],
     "F7": [("R3", "C", "student"), ("R4", "C", "klass")],
 }
 OP_CLASS = {"E8a_student": E8a, "E8a_teacher": E8a, "C1": C1, "C3": C3, "C4": C4, "C6": C6, "C7": C7, "C8": C8, "B3": B3,
-            "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll}
-EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED"}   # resto: OK
+            "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll,
+            "M1": M1, "M1_class": M1}
+EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED"}   # resto: OK
 # (operacion, rango) cuya omision DEBE detectar la guardia de escritura (el rango protege una escritura de esa operacion).
 # El resto de rangos protegen lecturas/orden (p. ej. E8a R4 C frente a C3); su omision la detecta la auditoria.
 GUARD_EXPECTED = {
     ("E8a_student", "R3"), ("E8a_student", "R7"), ("E8a_teacher", "R3"),
-    ("C1", "R3"), ("C3", "R3"), ("C3", "R4"), ("C4", "R3"), ("C4", "R4"),
+    ("C1", "R1"), ("C1", "R3"), ("C3", "R3"), ("C3", "R4"), ("C4", "R3"), ("C4", "R4"),
     ("C6", "R3"), ("C6", "R4"), ("C6", "R6"), ("C7", "R3"), ("C7", "R4"), ("C8", "R3"), ("C8", "R7"),
     ("B3", "R3"), ("B3", "R4"), ("B3", "R6"), ("B7", "R2"), ("B7", "R3"), ("B7", "R4"), ("B7", "R6"),
     ("F1", "R3"), ("F1", "R8"), ("ARCHIVE", "R3"), ("ARCHIVE", "R4"), ("UNENROLL", "R3"), ("UNENROLL", "R7"),
     ("TURN_END", "R9"),
+    ("M1", "R1"), ("M1", "R3S"), ("M1", "R3"), ("M1_class", "R1"), ("M1_class", "R3S"), ("M1_class", "R3"), ("M1_class", "R4"),
 }
+# Escrituras DECLARADAS por operacion (tabla, operacion). v0.3.6: la auditoria D6 (tools/xaudit_dynamic.py) las contrasta con las
+# escrituras REGISTRADAS por un disparador instalado desde el catalogo (fuente independiente de SPEC).
+WRITES = {
+    "E8a_student": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")}, "E8a_teacher": {("memberships", "UPDATE")},
+    "C1": {("classes", "INSERT")}, "C3": {("classes", "UPDATE")}, "C4": {("classes", "UPDATE")},
+    "C6": {("class_enrollments", "INSERT"), ("class_join_codes", "UPDATE")}, "C7": {("class_enrollments", "INSERT")},
+    "C8": {("class_enrollments", "UPDATE")}, "B3": {("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
+    "B7": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
+    "F1": {("conversations", "INSERT"), ("help_turns", "INSERT")}, "ARCHIVE": {("classes", "UPDATE")},
+    "UNENROLL": {("class_enrollments", "UPDATE")}, "TURN_END": {("help_turns", "UPDATE")}, "F7": set(),
+    "M1": {("memberships", "INSERT"), ("memberships", "UPDATE")},
+    "M1_class": {("memberships", "INSERT"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT")},
+}
+# (rango, subespacio) de la clave de cada recurso de SPEC: la tabla del recurso decide el subespacio (R6: invitacion 1, codigo 2).
+RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1), "new_teacher": (3, 1), "student": (3, 1),
+          "m1_members": (3, 1), "slot": SLOT_NS, "klass": (4, 1), "classes_of_member": (4, 1), "assignment": (5, 1),
+          "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
+          "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1)}
 
 
 def _ids(c, sql, *a):
@@ -72,6 +95,9 @@ RESOLVE = {
     "invitations_of_member": lambda c, p: _ids(c, "SELECT id FROM invitations WHERE membership_id=%s", p["member"]),
     "conversation_of": lambda c, p: _ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                                          p["assignment"], p["student"]),   # el fixture de F1 la crea antes (F1: ON CONFLICT DO NOTHING)
+    "slot": lambda c, p: [("slot", p["org"], p["profile"])],
+    "m1_members": lambda c, p: sorted({str(p["new_id"])} | {str(u) for u in _ids(
+        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", p["org"], p["profile"])}),
 }
 
 
@@ -106,23 +132,37 @@ def _fixture(c, opname):
     if opname == "TURN_END":
         cv = F.add_conversation(c, x, x.S1); return dict(conversation=cv, turn=F.add_turn(c, cv, "reserved"))
     if opname == "F7": return dict(student=x.S1, klass=x.K1)
+    if opname in ("M1", "M1_class"):       # usuario nuevo sin membresia en la organizacion: ruta CREATED
+        prof = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (prof,))
+        p = dict(org=x.org, profile=prof, new_id=F.U())
+        if opname == "M1_class": p["klass"] = x.K1
+        return p
     raise ValueError(opname)
 
 
 def _held(fx, pid):
-    """Bloqueos de aviso concedidos a `pid`: {(ns, clave_con_signo): modo}."""
+    """Bloqueos de aviso concedidos a `pid`: {clave_64: modo}. Clave int8 en pg_locks: classid = 32 bits altos, objid = bajos,
+    objsubid = 1. Cualquier bloqueo con la forma int4x2 (objsubid = 2) se devuelve como ('int4x2', classid, objid): no deberia haber."""
     out = {}
-    for ns, objid, mode in fx.execute("SELECT classid::int, objid::bigint, mode FROM pg_locks WHERE pid=%s AND locktype='advisory' "
-                                      "AND granted AND objsubid=2", (pid,)).fetchall():
-        k = objid - (1 << 32) if objid >= (1 << 31) else objid
-        prev = out.get((ns, k))
-        out[(ns, k)] = "ExclusiveLock" if "ExclusiveLock" in (mode, prev) else mode
+    for hi, lo, sub, mode in fx.execute("SELECT classid::bigint, objid::bigint, objsubid, mode FROM pg_locks WHERE pid=%s "
+                                        "AND locktype='advisory' AND granted", (pid,)).fetchall():
+        k = (hi << 32) | lo if sub == 1 else ("int4x2", hi, lo)
+        prev = out.get(k)
+        out[k] = "ExclusiveLock" if "ExclusiveLock" in (mode, prev) else mode
     return out
 
 
-def _akeys(fx, ids):
-    if not ids: return {}
-    return {str(u): k for u, k in fx.execute("SELECT u, pocg_akey(u) FROM unnest(%s::uuid[]) AS u", (list(ids),)).fetchall()}
+def key_of(fx, res, u):
+    """Clave de 64 bits de un recurso de SPEC calculada en el SERVIDOR (pocg_akey / pocg_akey_slot)."""
+    if isinstance(u, tuple) and u[0] == "slot":
+        return fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid)", (u[1], u[2])).fetchone()[0]
+    r, sub = RES_NS[res]
+    return fx.execute("SELECT pocg_akey(%s, %s, %s::uuid)", (r, sub, u)).fetchone()[0]
+
+
+def decode(k):
+    """(rango, sub, hash56) de una clave de 64 bits."""
+    return (k >> 59) & 0xF, (k >> 56) & 0x7, k & ((1 << 56) - 1)
 
 
 def audit_once(rig, opname, skip=()):
@@ -139,18 +179,18 @@ def audit_once(rig, opname, skip=()):
     out = rig.s1.submit(op.run_rest).result(config.OP_TIMEOUT)
     after = _held(rig.fx, rig.s1.pid)
     resolved = pre
-    keys = _akeys(rig.fx, [u for v in resolved.values() for u in v])
     missing, empty = [], []
     for rank, mode, res in spec:
         ids = resolved.get(res) or []
         if not ids: empty.append(f"{rank}:{res}")
         for u in ids:
-            got = held.get((int(rank[1:]), keys[str(u)]))
+            got = held.get(key_of(rig.fx, res, u))
             ok = got == "ExclusiveLock" or (mode == "C" and got == "ShareLock")
             if not ok:
                 missing.append(f"{rank} {mode} {res}={u} (tenia {got})")
     rec.update(op=opname, hold_state=h["state"], result=out["result"], sqlstate=out["sqlstate"], error=out["error"],
-               held=sorted(f"{ns}:{k}:{m}" for (ns, k), m in held.items()), missing=missing, held_after_end=len(after))
+               held=sorted(f"R{decode(k)[0]}.{decode(k)[1]}:{k}:{m}" if isinstance(k, int) else f"{k}:{m}" for k, m in held.items()),
+               missing=missing, held_after_end=len(after))
     if empty:
         rec["inconclusive"].append(f"fixture sin recursos para {empty} (la auditoria no puede comprobarlos)")
     if after:
@@ -192,6 +232,21 @@ def static_checks():
     rec["session_level_calls"] = hits
     if hits:
         rec["failures"].append(f"coverage:bloqueos de aviso de SESION en {hits} (solo se permiten los _xact_)")
+    # v0.3.6: ninguna funcion plpgsql que tome bloqueos de aviso tiene bloque EXCEPTION (TX-5: se liberarian al capturar un error);
+    # ninguna operacion usa SAVEPOINT ni transacciones anidadas.
+    exc = []
+    for fn in sorted(os.listdir(os.path.join(ROOT, "sql"))):
+        if not fn.endswith(".sql"): continue
+        txt = open(os.path.join(ROOT, "sql", fn), encoding="utf-8").read()
+        for m in re.finditer(r"CREATE FUNCTION (\w+)\(.*?\$\$(.*?)\$\$", txt, re.S):
+            body = m.group(2)
+            if re.search(r"advisory|pocg_alock", body) and re.search(r"\bEXCEPTION\b", body):
+                exc.append(f"{fn}:{m.group(1)}")
+    ops_src = open(os.path.join(ROOT, "pocg", "ops.py"), encoding="utf-8").read()
+    sp = [w for w in ("SAVEPOINT", ".transaction(") if w in ops_src]
+    rec["lock_functions_with_exception_block"] = exc; rec["ops_subtransactions"] = sp
+    if exc: rec["failures"].append(f"coverage:funciones que toman bloqueos dentro de un bloque EXCEPTION: {exc}")
+    if sp: rec["failures"].append(f"coverage:operaciones con subtransacciones: {sp}")
     xact_used = OPS.MECH == "advisory"
     rec["note"] = "coverage.py usa bloqueos de sesion SOLO en TX-9 (contraste deliberado)"
     rec["status"] = FAIL if rec["failures"] else PASS
@@ -199,19 +254,23 @@ def static_checks():
 
 
 # ------------------------------------------------------------------ 3. naturaleza transaccional
-def _try(c, ns, k):
-    """Intenta el bloqueo exclusivo en una transaccion corta; True si se concede (y lo suelta al terminar)."""
-    c.execute("BEGIN"); r = c.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", (ns, k)).fetchone()[0]; c.execute("ROLLBACK")
+def _try(c, k):
+    """Intenta el bloqueo exclusivo (clave int8) en una transaccion corta; True si se concede (y lo suelta al terminar)."""
+    c.execute("BEGIN"); r = c.execute("SELECT pg_try_advisory_xact_lock(%s::bigint)", (k,)).fetchone()[0]; c.execute("ROLLBACK")
     return r
 
 
-def _lockx(c, ns, k):
-    c.execute("SELECT pocg_alock(%s, ARRAY[%s]::int[], false)", (ns, k))
+def _lockx(c, k):
+    c.execute("SELECT pocg_alock(ARRAY[%s]::bigint[], false)", (k,))
+
+
+def mk(rank, sub, h):
+    return (((rank << 3) | sub) << 56) | h
 
 
 def tx_tests(rig):
     out = []
-    K = 123456789
+    K = mk(3, 1, 123456789)
 
     def case(name, fn):
         rec = dict(kind="coverage", scenario=name, order="-", status=PASS, failures=[], inconclusive=[], sqlstates=[])
@@ -229,32 +288,32 @@ def tx_tests(rig):
         if not cond: rec["failures"].append("tx:" + msg)
 
     def tx1(rec):   # COMMIT
-        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, K))).result(30)
-        held = rig.s2.submit(_try, 3, K).result(30)
+        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K))).result(30)
+        held = rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("COMMIT")).result(30)
-        free = rig.s2.submit(_try, 3, K).result(30)
+        free = rig.s2.submit(_try, K).result(30)
         rec.update(held_during=not held, free_after=free, left=len(_held(rig.fx, rig.s1.pid)))
         chk(rec, not held, "el bloqueo no excluia antes del COMMIT"); chk(rec, free and rec["left"] == 0, "sigue tomado tras COMMIT")
     case("TX-1 liberacion tras COMMIT", tx1)
 
     def tx2(rec):   # ROLLBACK
-        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, K))).result(30)
-        held = rig.s2.submit(_try, 3, K).result(30)
+        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K))).result(30)
+        held = rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
-        free = rig.s2.submit(_try, 3, K).result(30)
+        free = rig.s2.submit(_try, K).result(30)
         rec.update(held_during=not held, free_after=free)
         chk(rec, not held, "no excluia"); chk(rec, free, "sigue tomado tras ROLLBACK")
     case("TX-2 liberacion tras ROLLBACK", tx2)
 
     def tx3(rec):   # error SQL: la transaccion abortada conserva el bloqueo hasta ROLLBACK
         def f(c):
-            c.execute("BEGIN"); _lockx(c, 3, K)
+            c.execute("BEGIN"); _lockx(c, K)
             try: c.execute("SELECT 1/0")
             except psycopg.Error as e: return e.sqlstate
         st = rig.s1.submit(f).result(30)
-        held_aborted = not rig.s2.submit(_try, 3, K).result(30)
+        held_aborted = not rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
-        free = rig.s2.submit(_try, 3, K).result(30)
+        free = rig.s2.submit(_try, K).result(30)
         rec.update(error_sqlstate=st, held_while_aborted=held_aborted, free_after_rollback=free)
         chk(rec, st == "22012", f"error inesperado {st}"); chk(rec, free, "sigue tomado tras ROLLBACK del error")
     case("TX-3 error dentro de la transaccion", tx3)
@@ -272,21 +331,21 @@ def tx_tests(rig):
 
     def tx5(rec):   # subtransacciones: ROLLBACK TO SAVEPOINT y bloque EXCEPTION de plpgsql
         def f(c):
-            c.execute("BEGIN"); c.execute("SAVEPOINT a"); _lockx(c, 3, K); c.execute("ROLLBACK TO SAVEPOINT a")
+            c.execute("BEGIN"); c.execute("SAVEPOINT a"); _lockx(c, K); c.execute("ROLLBACK TO SAVEPOINT a")
         rig.s1.submit(f).result(30)
-        free_sp = rig.s2.submit(_try, 3, K).result(30)
+        free_sp = rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
         def g(c):
             c.execute("BEGIN")
-            c.execute("DO $$ BEGIN BEGIN PERFORM pocg_alock(3, ARRAY[123456789], false); PERFORM 1/0; "
+            c.execute(f"DO $$ BEGIN BEGIN PERFORM pocg_alock(ARRAY[{int(K)}::bigint], false); PERFORM 1/0; "
                       "EXCEPTION WHEN division_by_zero THEN NULL; END; END $$")
         rig.s1.submit(g).result(30)
-        free_exc = rig.s2.submit(_try, 3, K).result(30)
+        free_exc = rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
         def h(c):   # bloqueo tomado en subtransaccion que se CONFIRMA (RELEASE): pasa a la transaccion padre
-            c.execute("BEGIN"); c.execute("SAVEPOINT a"); _lockx(c, 3, K); c.execute("RELEASE SAVEPOINT a")
+            c.execute("BEGIN"); c.execute("SAVEPOINT a"); _lockx(c, K); c.execute("RELEASE SAVEPOINT a")
         rig.s1.submit(h).result(30)
-        held_rel = not rig.s2.submit(_try, 3, K).result(30)
+        held_rel = not rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
         rec.update(released_by_rollback_to_savepoint=free_sp, released_by_plpgsql_exception=free_exc, kept_after_release_savepoint=held_rel)
         # comportamiento observado que se DOCUMENTA (implicacion: tomar los bloqueos fuera de bloques EXCEPTION)
@@ -299,22 +358,22 @@ def tx_tests(rig):
     def tx6(rec):   # cancelacion mientras espera
         s0 = db.Session(rig.schema, "T0", 30000, guard=False)
         try:
-            s0.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, K))).result(30)
+            s0.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K))).result(30)
             K2 = K + 1
             def waiter(c):
-                c.execute("BEGIN"); _lockx(c, 3, K2)
-                try: _lockx(c, 3, K); return "concedido"
+                c.execute("BEGIN"); _lockx(c, K2)
+                try: _lockx(c, K); return "concedido"
                 except psycopg.Error as e: return e.sqlstate
             f = rig.s1.submit(waiter)
             obs = rig.obs.wait_blocked(rig.s1.pid, s0.pid, f, None, config.T_MAX_HARNESS)
             rig.fx.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
             st = f.result(30)
-            k2_held = not rig.s2.submit(_try, 3, K2).result(30)
+            k2_held = not rig.s2.submit(_try, K2).result(30)
             rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
-            k2_free = rig.s2.submit(_try, 3, K2).result(30)
+            k2_free = rig.s2.submit(_try, K2).result(30)
             waiting_left = rig.fx.execute("SELECT count(*) FROM pg_locks WHERE pid=%s AND NOT granted", (rig.s1.pid,)).fetchone()[0]
             s0.submit(lambda c: c.execute("COMMIT")).result(30)
-            k_free = rig.s2.submit(_try, 3, K).result(30)
+            k_free = rig.s2.submit(_try, K).result(30)
             rec.update(observed=obs["status"], sqlstate=st, k2_held_after_cancel=k2_held, k2_free_after_rollback=k2_free,
                        waiting_entries_left=waiting_left, k_free_after_holder_commit=k_free)
             chk(rec, obs["status"] == "blocked", "no se observo la espera"); chk(rec, st == "57014", f"cancelacion dio {st}")
@@ -324,7 +383,7 @@ def tx_tests(rig):
     case("TX-6 cancelacion en espera", tx6)
 
     def tx7(rec):   # cancelacion mientras ejecuta con el bloqueo tomado
-        f = rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, K), _sleep(c))[2])
+        f = rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K), _sleep(c))[2])
         t0 = time.monotonic()
         while time.monotonic() - t0 < 5:
             r = rig.fx.execute("SELECT state, left(query, 40) FROM pg_stat_activity WHERE pid=%s", (rig.s1.pid,)).fetchone()
@@ -332,20 +391,20 @@ def tx_tests(rig):
             time.sleep(0.005)
         rig.fx.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
         st = f.result(30)
-        held = not rig.s2.submit(_try, 3, K).result(30)
+        held = not rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
-        free = rig.s2.submit(_try, 3, K).result(30)
+        free = rig.s2.submit(_try, K).result(30)
         rec.update(sqlstate=st, held_until_rollback=held, free_after_rollback=free)
         chk(rec, st == "57014", f"cancelacion dio {st}"); chk(rec, free, "sigue tomado tras ROLLBACK")
     case("TX-7 cancelacion en ejecucion", tx7)
 
     def tx8(rec):   # terminacion de la conexion
-        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, K))).result(30)
+        rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K))).result(30)
         pid = rig.s1.pid
         rig.fx.execute("SELECT pg_terminate_backend(%s)", (pid,))
         t0 = time.monotonic(); free = False
         while time.monotonic() - t0 < 10 and not free:
-            free = rig.s2.submit(_try, 3, K).result(30)
+            free = rig.s2.submit(_try, K).result(30)
             if not free: time.sleep(0.01)
         rec.update(free_after_terminate=free, seconds=time.monotonic() - t0)
         chk(rec, free, "el bloqueo sobrevivio a la terminacion de la sesion")
@@ -354,11 +413,11 @@ def tx_tests(rig):
 
     def tx9(rec):   # contraste: un bloqueo de SESION sobrevive al COMMIT (por eso el protocolo solo usa _xact_)
         def f(c):
-            c.execute("SELECT pg_advisory_lock(3, %s)", (K,))   # deliberado: contraste
+            c.execute("SELECT pg_advisory_lock(%s::bigint)", (K,))   # deliberado: contraste
             c.execute("BEGIN"); c.execute("COMMIT")
         rig.s1.submit(f).result(30)
-        held = not rig.s2.submit(_try, 3, K).result(30)
-        rig.s1.submit(lambda c: c.execute("SELECT pg_advisory_unlock(3, %s)", (K,))).result(30)
+        held = not rig.s2.submit(_try, K).result(30)
+        rig.s1.submit(lambda c: c.execute("SELECT pg_advisory_unlock(%s::bigint)", (K,))).result(30)
         rec.update(session_lock_survives_commit=held)
         chk(rec, held, "comportamiento inesperado del bloqueo de sesion")
     case("TX-9 contraste: bloqueo de sesion", tx9)
@@ -373,39 +432,62 @@ def _sleep(c):
 
 
 # ------------------------------------------------------------------ 4. colisiones
-def akey_py(u):
-    v = int(hashlib.md5(str(u).encode()).hexdigest()[:8], 16)
-    return v - (1 << 32) if v >= (1 << 31) else v
+# v0.3.6: con 56 bits de hash no se pueden encontrar colisiones reales (~2^28 uuids por par y memoria proporcional).
+# Las pruebas de colision se ejecutan en un ESQUEMA AUXILIAR identico (schema.sql + guardia) en el que SOLO pocg_h56 se
+# sustituye por su version truncada a COL_BITS bits; pocg_akey, pocg_alock, la guardia y las operaciones son las mismas.
+# Lo que se prueba (deduplicar, ordenar por clave, que una colision solo ANADA contencion) no depende del ancho del hash.
+COL_BITS = 20
+
+
+def h56_py(text, bits=56):
+    return int(hashlib.md5(text.encode()).hexdigest()[:14], 16) & ((1 << bits) - 1)
+
+
+def akey_py(rank, sub, u, bits=56):
+    return mk(rank, sub, h56_py(str(u), bits))
+
+
+def akey_slot_py(org, usr, bits=56):
+    return mk(3, 0, h56_py(f"{org}/{usr}", bits))
+
+
+def col_schema_setup(run_):
+    """Crea <esquema>_col: mismo esquema y guardia; pocg_h56 truncada a COL_BITS bits. Devuelve su nombre."""
+    aux = run_.schema + "_col"
+    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE"); a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
+    with db.connect(aux, "col-setup") as c:
+        c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
+        c.execute(open(os.path.join(ROOT, "sql", "guard_advisory.sql")).read())
+        c.execute(f"CREATE OR REPLACE FUNCTION pocg_h56(t text) RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE "
+                  f"AS $$ SELECT ('x' || substr(md5(t), 1, 14))::bit(56)::bigint & {(1 << COL_BITS) - 1} $$")
+    return aux
+
+
+def col_schema_drop(aux):
+    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
 
 
 class CollisionPool:
-    """Pares de uuid v4 DISTINTOS con la misma pocg_akey, por busqueda determinista (semilla). Cada par se usa una sola vez
-    (ids nuevos por iteracion, C.4)."""
+    """Pares de uuid v4 DISTINTOS con el mismo hash truncado a COL_BITS bits (misma clave en el esquema de colisiones),
+    por busqueda determinista (semilla). Cada par se usa una sola vez (ids nuevos por iteracion, C.4)."""
 
-    def __init__(self, seed, need):
-        rng = random.Random(f"{seed}:collisions")
+    def __init__(self, seed, need, bits=COL_BITS):
+        rng = random.Random(f"{seed}:collisions:{bits}")
+        self.bits = bits
+        buckets = {}
         self.pairs = []
         n = 0
-        raw = bytearray(); keys = array.array("I")
-        target = int(((need * 2.0 ** 33) ** 0.5) * 1.15) + 100_000      # pares esperados ~ n^2 / 2^33
         while len(self.pairs) < need:
-            for _ in range(target - n):
-                u = uuid.UUID(int=rng.getrandbits(128), version=4)
-                raw += u.bytes
-                keys.append(int(hashlib.md5(str(u).encode()).hexdigest()[:8], 16))
-            n = target
-            order = sorted(range(len(keys)), key=keys.__getitem__)
-            self.pairs = []
-            i = 0
-            while i < len(order) - 1:
-                a, b = order[i], order[i + 1]
-                if keys[a] == keys[b]:
-                    self.pairs.append((uuid.UUID(bytes=bytes(raw[16 * a:16 * a + 16])), uuid.UUID(bytes=bytes(raw[16 * b:16 * b + 16]))))
-                    i += 2
-                else:
-                    i += 1
-            del order
-            target = int(target * 1.2)
+            u = uuid.UUID(int=rng.getrandbits(128), version=4)
+            n += 1
+            h = h56_py(str(u), bits)
+            other = buckets.pop(h, None)
+            if other is None:
+                buckets[h] = u
+            else:
+                self.pairs.append((other, u))
         self.generated = n
         self.i = 0
         self.lock = threading.Lock()
@@ -448,25 +530,43 @@ def col_scenarios(pool):
     ]
 
 
-def col_static(rig, pool):
-    """COL-0: la clave de Python coincide con pocg_akey en el servidor; COL-2: espacios de nombres por tabla aislados."""
+def col_static(rig_main, rig, pool):
+    """COL-0: la clave de Python coincide con pocg_akey en el servidor (esquema principal, 56 bits; y esquema de colisiones,
+    COL_BITS bits) y los pares colisionan en el servidor; COL-2: misma parte de hash en rangos/subespacios distintos no se
+    bloquea (el rango y el subespacio forman parte de la clave)."""
     out = []
     rec = dict(kind="coverage", scenario="COL-0 claves", order="-", status=PASS, failures=[], inconclusive=[], sqlstates=[])
     sample = [p for pr in pool.pairs[:50] for p in pr] + [uuid.uuid4() for _ in range(200)]
-    srv = _akeys(rig.fx, sample)
-    bad = [str(u) for u in sample if srv[str(u)] != akey_py(u)]
-    same = all(srv[str(a)] == srv[str(b)] for a, b in pool.pairs[:50])
-    rec.update(checked=len(sample), mismatches=bad[:5], pairs_collide_in_server=same, uuids_generated=pool.generated, pairs_found=len(pool.pairs))
+    bad = []
+    for rg, bits in ((rig_main, 56), (rig, pool.bits)):
+        for r_, s_ in ((3, 1), (4, 1), (6, 1), (6, 2)):
+            srv = dict(rg.fx.execute("SELECT u::text, pocg_akey(%s, %s, u) FROM unnest(%s::uuid[]) u", (r_, s_, sample)).fetchall())
+            bad += [f"{bits}b R{r_}.{s_} {u}" for u in sample if srv[str(u)] != akey_py(r_, s_, u, bits)]
+        org, usr = uuid.uuid4(), uuid.uuid4()
+        if rg.fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid)", (org, usr)).fetchone()[0] != akey_slot_py(org, usr, bits):
+            bad.append(f"{bits}b ranura")
+    same = all(rig.fx.execute("SELECT pocg_akey(3,1,%s::uuid) = pocg_akey(3,1,%s::uuid)", (a_, b_)).fetchone()[0] for a_, b_ in pool.pairs[:50])
+    distinct_main = all(not rig_main.fx.execute("SELECT pocg_akey(3,1,%s::uuid) = pocg_akey(3,1,%s::uuid)", (a_, b_)).fetchone()[0]
+                        for a_, b_ in pool.pairs[:50])
+    rec.update(checked=len(sample), mismatches=bad[:5], pairs_collide_in_collision_schema=same,
+               pairs_distinct_with_56_bits=distinct_main, uuids_generated=pool.generated, pairs_found=len(pool.pairs), bits=pool.bits)
     if bad or not same: rec["failures"].append("collision:la clave de Python no coincide con pocg_akey o los pares no colisionan")
     rec["status"] = FAIL if rec["failures"] else PASS
     out.append(rec)
     rec = dict(kind="coverage", scenario="COL-2 espacios de nombres", order="-", status=PASS, failures=[], inconclusive=[], sqlstates=[])
-    rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, 3, 777))).result(30)
-    other_ns = rig.s2.submit(_try, 4, 777).result(30)
-    same_ns = rig.s2.submit(_try, 3, 777).result(30)
+    h = 777
+    rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, mk(3, 1, h)))).result(30)
+    other_rank = rig.s2.submit(_try, mk(4, 1, h)).result(30)
+    other_sub = rig.s2.submit(_try, mk(3, 0, h)).result(30)
+    same_ns = rig.s2.submit(_try, mk(3, 1, h)).result(30)
     rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
-    rec.update(other_namespace_free=other_ns, same_namespace_blocked=not same_ns)
-    if not other_ns or same_ns: rec["failures"].append("collision:los espacios de nombres no aislan como se espera")
+    rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, mk(6, 1, h)))).result(30)
+    r6_other_table = rig.s2.submit(_try, mk(6, 2, h)).result(30)
+    rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
+    rec.update(other_rank_free=other_rank, other_sub_free=other_sub, r6_invitation_vs_code_free=r6_other_table,
+               same_namespace_blocked=not same_ns)
+    if not (other_rank and other_sub and r6_other_table) or same_ns:
+        rec["failures"].append("collision:los espacios de nombres no aislan como se espera")
     rec["status"] = FAIL if rec["failures"] else PASS
     out.append(rec)
     return out
@@ -477,7 +577,7 @@ def col_deadlock(rig, pool, reps, seed):
     ({c, a} frente a {b, c}, a y b con la misma clave). Con pocg_alock (orden por clave) no debe haber 40P01."""
     rec = dict(kind="coverage", scenario="COL-4 orden por clave", order="-", status=PASS, failures=[], inconclusive=[], sqlstates=[])
     a, b = pool.take(); cid = uuid.uuid4()
-    ka, kb, kc = akey_py(a), akey_py(b), akey_py(cid)
+    ka, kb, kc = akey_py(4, 1, a, pool.bits), akey_py(4, 1, b, pool.bits), akey_py(4, 1, cid, pool.bits)
     rng = random.Random(f"{seed}:col4")
     n40 = 0; done = 0
     try:
@@ -487,7 +587,7 @@ def col_deadlock(rig, pool, reps, seed):
                 def f(c):
                     c.execute("BEGIN"); bar.wait(10); time.sleep(d)
                     try:
-                        c.execute("SELECT pocg_alock(4, %s::int[], false)", (keys,)); time.sleep(0.001); c.execute("COMMIT"); return None
+                        c.execute("SELECT pocg_alock(%s::bigint[], false)", (keys,)); time.sleep(0.001); c.execute("COMMIT"); return None
                     except psycopg.Error as e:
                         c.execute("ROLLBACK"); return e.sqlstate
                 return f
@@ -524,18 +624,22 @@ def run_stage(run_, prof, seed, writer):
         recs += tx_tests(rig)
         need = 2 * prof.col_det_reps * 2 + 2 * prof.col_race_reps + 60
         t0 = time.monotonic(); pool = CollisionPool(seed, need)
-        recs += col_static(rig, pool)
-        recs[-1]["pool_seconds"] = time.monotonic() - t0
-        col = {}
-        for scn in col_scenarios(pool):
-            cells = {"A": [], "B": [], "race": []}
-            for order in "AB":
-                for it in range(prof.col_det_reps):
-                    r = det.run_det_iteration(rig, scn, order, it); r["kind"] = "coverage-col"; writer.write(r); cells[order].append(r["status"])
-            for it in range(prof.col_race_reps):
-                r = det.run_race_iteration(rig, scn, it, seed); r["kind"] = "coverage-col"; writer.write(r); cells["race"].append(r["status"])
-            col[scn.id] = {k: {s: v.count(s) for s in (PASS, FAIL, INCONCLUSIVE)} for k, v in cells.items()}
-        recs.append(col_deadlock(rig, pool, prof.col_dl_reps, seed))
+        aux = col_schema_setup(run_); crig = db.Rig(aux)
+        try:
+            recs += col_static(rig, crig, pool)
+            recs[-1]["pool_seconds"] = time.monotonic() - t0
+            col = {}
+            for scn in col_scenarios(pool):
+                cells = {"A": [], "B": [], "race": []}
+                for order in "AB":
+                    for it in range(prof.col_det_reps):
+                        r = det.run_det_iteration(crig, scn, order, it); r["kind"] = "coverage-col"; writer.write(r); cells[order].append(r["status"])
+                for it in range(prof.col_race_reps):
+                    r = det.run_race_iteration(crig, scn, it, seed); r["kind"] = "coverage-col"; writer.write(r); cells["race"].append(r["status"])
+                col[scn.id] = {k: {s: v.count(s) for s in (PASS, FAIL, INCONCLUSIVE)} for k, v in cells.items()}
+            recs.append(col_deadlock(crig, pool, prof.col_dl_reps, seed))
+        finally:
+            crig.close(); col_schema_drop(aux)
     finally:
         rig.close()
     for r in recs: writer.write(r)

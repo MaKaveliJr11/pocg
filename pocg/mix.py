@@ -1,20 +1,25 @@
 """Mezcla de operaciones: N horas/minutos con todas las operaciones sobre 200 clases y 2.000 estudiantes,
-W sesiones concurrentes. Invariantes V1-V4,V6 comprobadas cada 10 s y al final; 40P01 / 55P03 = fallo."""
+W sesiones concurrentes. Invariantes V1-V4,V6,V7 comprobadas cada 10 s y al final; 40P01 / 55P03 = fallo.
+v0.3.6: altas y reactivaciones de membresia con M1 (K-2), nunca INSERT directos desde la sesion con guardia; los datos
+auxiliares de cada operacion (invitaciones, perfiles) se crean por una conexion de datos SIN guardia. A-1: precondicion de
+estado limpio antes de lanzar los trabajadores (si no, INVALID_HARNESS). A-2: comprobacion final contra el instante de
+referencia de la pasada final de J-expire, con evidencia por turno."""
 import random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
 J_EXPIRE_EVERY_S = 5.0     # O-1: el job de caducidad corre en su propio hilo/conexion cada 5 s durante la mezcla
-from .harness import PASS, FAIL, INCONCLUSIVE
+from .harness import PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS
 
 WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 12), ("C7", 12), ("C8", 8), ("B3", 6),
-           ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("NEWSTU", 3), ("NEWTEA", 1)]
+           ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("M1_new", 3), ("M1_rejoin", 3), ("M1_class", 2)]
 ALLOWED = {
     "E8a": {"ANONYMIZED", "ALREADY_ANONYMIZED", "NOT_FOUND", "NOT_ELIGIBLE"},   # + DEFERRED(*)
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
     "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED"}, "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED"},
     "C8": {"OK", "NOT_FOUND", "ENROLLMENT_INVALID"}, "B3": {"OK", "INVITATION_INVALID"}, "B7": {"OK", "INVITATION_INVALID"},
     "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK"}, "TURN_END": {"OK", "NOT_RESERVED"},
+    "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID"},
 }
 
 
@@ -49,6 +54,19 @@ class World:
                     (self.actives if st == "active" else self.pendings).append((k, s))
             cur.executemany("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s)", enr)
         self.idle_students = [s for s in self.students[:200]]
+        # K-2: usuarios con perfil para M1 (altas, reingresos, reactivaciones): 300 alumnos activos con perfil y 100
+        # membresias retiradas SIN anonimizar (reactivables). (organizacion, perfil) -> se elige al azar en M1_rejoin.
+        self.profiled = []
+        with c.transaction(), c.cursor() as cur:
+            for s in self.students[200:500]:
+                pf = F.U(); cur.execute("INSERT INTO profiles VALUES (%s,'active')", (pf,))
+                cur.execute("UPDATE memberships SET user_id=%s WHERE id=%s", (pf, s)); self.profiled.append(pf)
+            for _ in range(100):
+                pf, m = F.U(), F.U()
+                cur.execute("INSERT INTO profiles VALUES (%s,'active')", (pf,))
+                cur.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','removed')",
+                            (m, self.org, pf))
+                self.profiled.append(pf)
 
 
 def _pick(w, lst, rng):
@@ -56,9 +74,12 @@ def _pick(w, lst, rng):
         return rng.choice(lst) if lst else None
 
 
-def _one_op(w, conn, rng, kind, stats):
-    """Ejecuta una operacion de la mezcla. Devuelve (nombre_op, resultado, sqlstate, error)."""
+def _one_op(w, conn, rng, kind, stats, fx=None):
+    """Ejecuta una operacion de la mezcla. Devuelve (nombre_op, resultado, sqlstate, error).
+    `conn`: sesion de operaciones (con guardia en advisory). `fx`: conexion de datos auxiliares SIN guardia (invitaciones,
+    perfiles); lecturas auxiliares por `conn`."""
     c = conn
+    fx = fx or conn
     def run(op):
         out = op.run_all(c)
         return out
@@ -84,7 +105,7 @@ def _one_op(w, conn, rng, kind, stats):
         elif kind == "C7": o = C7(student=s, klass=k, label_steps=False)
         else:
             inv = F.U()
-            c.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
+            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
             o = B3(org=w.org, student=s, klass=k, invitation=inv, label_steps=False)
         out = run(o)
         if out["result"] == "OK":
@@ -104,10 +125,10 @@ def _one_op(w, conn, rng, kind, stats):
         return o.name, out
     if kind == "B7":
         s, prof, inv = F.U(), F.U(), F.U(); k = _pick(w, w.classes, rng)
-        with c.transaction():
-            c.execute("INSERT INTO profiles VALUES (%s,'pending')", (prof,))
-            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','suspended')", (s, w.org, prof))
-            c.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
+        with fx.transaction():   # B5 (no modelada) crea la cuenta aprovisionada: datos auxiliares
+            fx.execute("INSERT INTO profiles VALUES (%s,'pending')", (prof,))
+            fx.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','suspended')", (s, w.org, prof))
+            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
         o = B7(profile=prof, student=s, klass=k, invitation=inv, label_steps=False); out = run(o)
         if out["result"] == "OK":
             with w.lock: w.actives.append((k, s)); w.students.append(s)
@@ -133,37 +154,65 @@ def _one_op(w, conn, rng, kind, stats):
                       "WHERE v.assignment_id=%s AND v.student_membership_id=%s AND h.status='reserved' LIMIT 1", pr).fetchone()
         if not r: return "TURN_END", dict(result="SKIP", sqlstate=None, error=None)
         o = TurnTerminator(conversation=r[1], turn=r[0], label_steps=False); return o.name, run(o)
-    if kind in ("NEWSTU", "NEWTEA"):
-        m = F.U()
-        c.execute("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,%s,'active')",
-                  (m, w.org, "student" if kind == "NEWSTU" else "teacher"))
-        with w.lock:
-            (w.students if kind == "NEWSTU" else w.teachers).append(m)
-            if kind == "NEWSTU": w.idle_students.append(m)
-        return kind, dict(result="OK", sqlstate=None, error=None)
+    if kind in ("M1_new", "M1_rejoin", "M1_class"):
+        if kind == "M1_rejoin":
+            pf = _pick(w, w.profiled, rng)
+            if not pf: return "M1", dict(result="SKIP", sqlstate=None, error=None)
+            role = "student"
+        else:
+            pf = F.U(); fx.execute("INSERT INTO profiles VALUES (%s,'active')", (pf,))
+            role = "teacher" if (kind == "M1_new" and rng.random() < 0.25) else "student"
+        kw = dict(org=w.org, profile=pf, new_id=F.U(), role=role, label_steps=False)
+        if kind == "M1_class":
+            kw["klass"] = _pick(w, w.classes, rng)
+        o = M1(**kw); out = run(o)
+        if out["result"] in ("CREATED", "REACTIVATED", "ALREADY_MEMBER"):
+            mid = o.member_id
+            with w.lock:
+                if role == "teacher": w.teachers.append(mid)
+                else:
+                    w.students.append(mid); w.idle_students.append(mid)
+                    if kind != "M1_rejoin": w.profiled.append(pf)
+                    if kind == "M1_class" and out["result"] != "ALREADY_MEMBER": w.actives.append((kw["klass"], mid))
+        return o.name, out
     raise ValueError(kind)
 
 
 def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
     rng0 = random.Random(f"{seed}:mix:{run_idx}")
     out = dict(kind="mix", run_index=run_idx, seed=seed, seconds=seconds, workers=workers, status=PASS, failures=[],
-               inconclusive=[], counts={}, sqlstates={}, errors=[], v_checks=[])
+               inconclusive=[], invalid_harness=[], counts={}, sqlstates={}, errors=[], v_checks=[])
     admin = db.connect(rig_schema, "mix-admin", 60000)
     stop = threading.Event()
     counts = collections.Counter(); sqls = collections.Counter(); errs = []; lock = threading.Lock()
     try:
+        # A-1: precondicion. El esquema debe estar VACIO antes de sembrar (stage_mix trunca antes de cada ejecucion) y las
+        # invariantes limpias despues de sembrar. Si no, la ejecucion es INVALID_HARNESS: nunca se atribuye a las operaciones.
+        pre_rows = {t: admin.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in
+                    ("organizations", "profiles", "memberships", "classes", "assignments", "class_enrollments",
+                     "class_join_codes", "invitations", "conversations", "help_turns")}
+        out["precondition_rows_before_seed"] = pre_rows
+        if any(pre_rows.values()):
+            out["invalid_harness"].append(f"estado inicial contaminado antes de sembrar: {({k: v for k, v in pre_rows.items() if v})}")
         w = World(admin, rng0)
+        v0 = verify.run_v(admin, org=None)
+        out["precondition_v_after_seed"] = verify.v_summary(v0)
+        if not verify.v_clean(v0):
+            out["invalid_harness"].append(f"invariantes no limpias tras sembrar: {verify.v_summary(v0)}")
+        if out["invalid_harness"]:
+            raise _InvalidHarness()
         names, wts = zip(*WEIGHTS)
 
         def worker(i):
             rng = random.Random(f"{seed}:mix:{run_idx}:{i}")
             from . import ops as OPS
             conn = db.connect(rig_schema, f"mix-w{i}", config.LOCK_TIMEOUT_DET_MS, guard=(OPS.MECH == "advisory"))
+            aux = db.connect(rig_schema, f"mix-aux{i}", config.LOCK_TIMEOUT_DET_MS, guard=False)
             try:
                 while not stop.is_set():
                     kind = rng.choices(names, wts)[0]
                     try:
-                        name, o = _one_op(w, conn, rng, kind, None)
+                        name, o = _one_op(w, conn, rng, kind, None, fx=aux)
                     except psycopg.Error as e:       # error fuera de Op (fixtures/lecturas auxiliares)
                         with lock:
                             sqls[e.sqlstate] += 1; errs.append(f"aux {kind}: {e.sqlstate} {str(e)[:120]}")
@@ -183,7 +232,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             except Exception as e:
                 with lock: errs.append("HARNESS " + traceback.format_exc()[-600:]); counts[("HARNESS_ERROR", type(e).__name__)] += 1
             finally:
-                conn.close()
+                conn.close(); aux.close()
 
         def jworker():
             conn = db.connect(rig_schema, "mix-j-expire", config.LOCK_TIMEOUT_DET_MS)
@@ -221,18 +270,50 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         # conexiones colgadas?
         if any(t.is_alive() for t in threads):
             out["inconclusive"].append("hilos de la mezcla no terminaron (posible bloqueo prolongado)")
-        # J-expire: pendientes al parar (vencidos aun 'reserved', p. ej. saltados por SKIP LOCKED) y recuperacion con una pasada final
-        out["j_backlog_at_stop"] = monitor.execute("SELECT count(*) FROM help_turns WHERE status='reserved' AND expires_at <= now()").fetchone()[0]
-        out["j_final_run"] = j_expire_all(monitor)
-        out["j_backlog_after_final_run"] = monitor.execute("SELECT count(*) FROM help_turns WHERE status='reserved' AND expires_at <= now()").fetchone()[0]
-        if out["j_backlog_after_final_run"]:
-            out["failures"].append(f"j_expire:quedan {out['j_backlog_after_final_run']} turnos vencidos sin expirar tras la pasada final")
+        # A-2 (v0.3.6): comprobacion final de J-expire con un criterio temporal coherente.
+        #  - Instantanea al parar: turnos reserved con expires_at <= clock_timestamp() (id, expires_at, estado).
+        #  - Pasada final: cada lote devuelve su instante de referencia t_ref (now() de SU transaccion).
+        #  - Criterio: tras la pasada final NO puede quedar ningun turno reserved con expires_at <= t_ref del ULTIMO lote
+        #    (ese lote vio todos los vencidos hasta t_ref y no salto ninguno: los trabajadores ya terminaron). Los que
+        #    vencen entre t_ref y la comprobacion (t_chk) se registran como "vencidos despues de la referencia": no son fallo.
+        snap = monitor.execute("SELECT id, expires_at, status, clock_timestamp() FROM help_turns WHERE status='reserved' "
+                               "AND expires_at <= clock_timestamp() ORDER BY id").fetchall()
+        out["j_backlog_at_stop"] = len(snap)
+        t_snap = snap[0][3] if snap else monitor.execute("SELECT clock_timestamp()").fetchone()[0]
+        batches = j_expire_all_ref(monitor)
+        out["j_final_run"] = sum(len(ids) for _, ids in batches)
+        t_ref = batches[-1][0]
+        rows = monitor.execute(
+            "SELECT h.id, h.expires_at, h.status, clock_timestamp() FROM help_turns h WHERE h.status='reserved' "
+            "AND h.expires_at <= clock_timestamp() ORDER BY h.id").fetchall()
+        t_chk = rows[0][3] if rows else monitor.execute("SELECT clock_timestamp()").fetchone()[0]
+        real = [r for r in rows if r[1] <= t_ref]
+        late = [r for r in rows if r[1] > t_ref]
+        after = {str(i): st for i, st in monitor.execute("SELECT id, status FROM help_turns WHERE id = ANY(%s::uuid[])",
+                                                        ([r[0] for r in snap],)).fetchall()} if snap else {}
+        out["j_final_check"] = dict(
+            criterion="ningun turno reserved con expires_at <= t_ref del ultimo lote de la pasada final",
+            t_snapshot=t_snap.isoformat(), t_ref_last_batch=t_ref.isoformat(), t_check=t_chk.isoformat(),
+            batches=[dict(t_ref=t.isoformat(), n=len(ids)) for t, ids in batches],
+            pending_violating=[dict(id=str(i), expires_at=e.isoformat(), status=st) for i, e, st, _ in real],
+            expired_after_reference=[dict(id=str(i), expires_at=e.isoformat(), status=st) for i, e, st, _ in late],
+            snapshot_turns=[dict(id=str(i), expires_at=e.isoformat(), status_before=st, status_after=after.get(str(i)))
+                            for i, e, st, _ in snap])
+        out["j_backlog_after_final_run"] = len(real)
+        out["j_expired_after_reference"] = len(late)
+        if real:
+            out["failures"].append(f"j_expire:quedan {len(real)} turnos con expires_at <= t_ref de la pasada final sin expirar")
+        not_closed = [t for t in out["j_final_check"]["snapshot_turns"] if t["status_after"] == "reserved"]
+        if not_closed:
+            out["failures"].append(f"j_expire:{len(not_closed)} turnos vencidos al parar siguen reserved tras la pasada final")
         v = verify.run_v(monitor, org=None)
         out["v_final"] = verify.v_summary(v)
         out["v3_split_final"] = verify.v3_split(monitor)
         if not verify.v_clean(v): out["failures"].append(f"invariant:V final {out['v_final']}")
         monitor.close()
         out["elapsed_s"] = time.monotonic() - t0
+    except _InvalidHarness:
+        pass
     except Exception as e:
         out["inconclusive"].append(f"{type(e).__name__}: {e}"); out["traceback"] = traceback.format_exc()[-1500:]
     finally:
@@ -249,6 +330,11 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         if k[0] == "HARNESS_ERROR": out["inconclusive"].append(f"{k[1]} x{v}")
     other = {k: v for k, v in sqls.items() if k not in ("40P01", "55P03")}
     if other: out["failures"].append(f"unexpected_sqlstate:{other}")
-    out["status"] = INCONCLUSIVE if out["inconclusive"] else (FAIL if out["failures"] else PASS)
+    out["status"] = (INVALID_HARNESS if out["invalid_harness"] else
+                     INCONCLUSIVE if out["inconclusive"] else (FAIL if out["failures"] else PASS))
     writer.write(out)
     return out
+
+
+class _InvalidHarness(Exception):
+    pass

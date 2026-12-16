@@ -79,16 +79,35 @@ CREATE INDEX ON conversations (student_membership_id);
 CREATE INDEX ON help_turns (conversation_id);
 -- O-1 (aprobado): indice parcial para el job de caducidad J-expire (turnos reserved por vencimiento)
 CREATE INDEX help_turns_reserved_expiry ON help_turns (expires_at) WHERE status = 'reserved';
--- Mecanismo 'advisory' (v0.3.1 §3.1, solo PoC): clave de 32 bits de un uuid para pg_advisory_xact_lock(ns, clave).
--- Es una funcion de PRUEBA del entorno aislado; no es una funcion de produccion.
-CREATE FUNCTION pocg_akey(u uuid) RETURNS int LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-  AS $$ SELECT ('x' || substr(md5(u::text), 1, 8))::bit(32)::int $$;
--- Mecanismo 'advisory' (solo PoC): toma en UNA llamada los bloqueos de aviso de un paso, en orden ascendente de clave.
-CREATE FUNCTION pocg_alock(ns int, keys int[], shared boolean) RETURNS int LANGUAGE plpgsql AS $$
-DECLARE k int; n int := 0;
+-- K-2 (v0.3.6): como mucho UNA membresia viva por (organizacion, usuario). Red de seguridad del protocolo de la ranura
+-- (docs/DECISIONES_v036.md §2): con la ranura R3 sub 0 nunca debe dispararse; si salta (23505) es un defecto.
+-- Permite que un usuario anonimizado vuelva con una membresia NUEVA (la anonimizada queda fuera del indice).
+CREATE UNIQUE INDEX memberships_live_org_user ON memberships (organization_id, user_id)
+  WHERE anonymized_at IS NULL AND user_id IS NOT NULL;
+
+-- T-1..T-3 (v0.3.6): instante efectivo. Las operaciones lo toman con una sentencia POSTERIOR a su ultimo bloqueo.
+-- En toda la bateria es clock_timestamp(). `pocg.fixed_clock` SOLO lo fija la prueba de frontera T-P2-3 en su sesion.
+CREATE FUNCTION pocg_clock() RETURNS timestamptz LANGUAGE sql VOLATILE
+  AS $$ SELECT coalesce(nullif(current_setting('pocg.fixed_clock', true), '')::timestamptz, clock_timestamp()) $$;
+
+-- Mecanismo 'advisory' (solo PoC), claves de 64 bits (v0.3.6, docs/DECISIONES_v036.md §4):
+--   clave = ((rango << 3) | sub) << 56  |  hash56
+--   byte alto = rango (1..9) y subespacio (0..7): el orden numerico de la clave ES el orden global R1..R9 (y sub dentro
+--   del rango); hash56 = 56 bits de md5 del texto del recurso. Tablas que comparten rango usan sub distinto (R6:
+--   invitations sub 1, class_join_codes sub 2). R3 sub 0 = ranura (organizacion, usuario) de K-2; R3 sub 1 = membresias.
+CREATE FUNCTION pocg_h56(t text) RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  AS $$ SELECT ('x' || substr(md5(t), 1, 14))::bit(56)::bigint $$;
+CREATE FUNCTION pocg_akey(rnk int, sub int, u uuid) RETURNS bigint LANGUAGE sql STABLE STRICT PARALLEL SAFE
+  AS $$ SELECT ((((rnk << 3) | sub)::bigint) << 56) | pocg_h56(u::text) $$;
+CREATE FUNCTION pocg_akey_slot(org uuid, usr uuid) RETURNS bigint LANGUAGE sql STABLE STRICT PARALLEL SAFE
+  AS $$ SELECT ((((3 << 3) | 0)::bigint) << 56) | pocg_h56(org::text || '/' || usr::text) $$;
+-- Toma en UNA llamada los bloqueos de un paso, sin duplicados y en orden ascendente de clave. Sin bloque EXCEPTION
+-- (TX-5: un bloqueo tomado en una subtransaccion que se deshace se libera); lo comprueba COV-static.
+CREATE FUNCTION pocg_alock(keys bigint[], shared boolean) RETURNS int LANGUAGE plpgsql AS $$
+DECLARE k bigint; n int := 0;
 BEGIN
   FOREACH k IN ARRAY (SELECT coalesce(array_agg(DISTINCT x ORDER BY x), '{}') FROM unnest(keys) AS x) LOOP
-    IF shared THEN PERFORM pg_advisory_xact_lock_shared(ns, k); ELSE PERFORM pg_advisory_xact_lock(ns, k); END IF;
+    IF shared THEN PERFORM pg_advisory_xact_lock_shared(k); ELSE PERFORM pg_advisory_xact_lock(k); END IF;
     n := n + 1;
   END LOOP;
   RETURN n;

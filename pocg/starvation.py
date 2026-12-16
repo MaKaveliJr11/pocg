@@ -90,12 +90,12 @@ def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
     o = f"'{org}'"
     conv = f"(SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s})"
     if OPS.MECH == "advisory":
-        locks = (f"SELECT pg_advisory_xact_lock_shared(1, pocg_akey({o}::uuid));\n"
-                 f"SELECT pg_advisory_xact_lock_shared(3, pocg_akey({s}::uuid));\n"
-                 f"SELECT pg_advisory_xact_lock_shared(4, pocg_akey({k}::uuid));\n"
-                 f"SELECT pg_advisory_xact_lock_shared(5, pocg_akey({t}::uuid));\n"
-                 f"SELECT pg_advisory_xact_lock_shared(7, pocg_akey({e}::uuid));\n")
-        r8 = (f"SELECT pg_advisory_xact_lock(8, pocg_akey({conv}));\n"
+        locks = (f"SELECT pg_advisory_xact_lock_shared(pocg_akey(1, 1, {o}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(pocg_akey(3, 1, {s}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(pocg_akey(4, 1, {k}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(pocg_akey(5, 1, {t}::uuid));\n"
+                 f"SELECT pg_advisory_xact_lock_shared(pocg_akey(7, 1, {e}::uuid));\n")
+        r8 = (f"SELECT pg_advisory_xact_lock(pocg_akey(8, 1, {conv}));\n"
               f"SELECT id FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s} FOR NO KEY UPDATE;\n")
     else:   # rows y gate (en gate, la primera sentencia ES la compuerta R0 compartida: fila de organizations FOR SHARE)
         locks = (f"SELECT id FROM organizations WHERE id = {o} FOR SHARE;\n"
@@ -108,7 +108,7 @@ def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
         f"SELECT 1 FROM memberships m JOIN class_enrollments en ON en.student_membership_id = m.id WHERE m.id = {s} AND en.id = {e} AND m.status='active' AND en.status='active';\n"
         f"INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (gen_random_uuid(), {t}, {s}) ON CONFLICT (assignment_id, student_membership_id) DO NOTHING;\n"
         + r8 +
-        f"INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', now() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s};\n"
+        f"INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', pocg_clock() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s};\n"
         "COMMIT;\n")
 
 
@@ -121,8 +121,8 @@ def _poll_script(org, S=None, K=None, dynamic=False, W=0):
     else:
         head, s, k = "", f"'{S}'", f"'{K}'"
     if OPS.MECH == "advisory":
-        body = (f"SELECT pg_advisory_xact_lock_shared(3, pocg_akey({s}::uuid));\n"
-                f"SELECT pg_advisory_xact_lock_shared(4, pocg_akey({k}::uuid));\n")
+        body = (f"SELECT pg_advisory_xact_lock_shared(pocg_akey(3, 1, {s}::uuid));\n"
+                f"SELECT pg_advisory_xact_lock_shared(pocg_akey(4, 1, {k}::uuid));\n")
     else:
         body = ((f"SELECT id FROM organizations WHERE id = '{org}' FOR SHARE;\n" if OPS.MECH == "gate" else "") +
                 f"SELECT id FROM memberships WHERE id = {s} FOR SHARE;\nSELECT id FROM classes WHERE id = {k} FOR SHARE;\n")

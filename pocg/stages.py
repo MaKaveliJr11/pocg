@@ -1,8 +1,8 @@
 """Etapas de la bateria. Cada etapa escribe sus lineas JSON y devuelve un resumen (dict) que alimenta el veredicto."""
 import os, sys, time, threading, json
 from concurrent.futures import ThreadPoolExecutor
-from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost, coverage
-from .harness import Agg, PASS, FAIL, INCONCLUSIVE, Run
+from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost, coverage, temporal, verify
+from .harness import Agg, PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS, Run, ROOT
 
 
 def _p(msg):
@@ -146,14 +146,16 @@ def stage_race(run_, prof, seed, workers=2):
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off), workers=workers)
 
 
-def stage_mix(run_, prof, seed):
-    w = run_.writer("mix"); off = run_.log.offset(); runs = []
-    for i in range(prof.mix_runs):
-        _p(f"mezcla {i+1}/{prof.mix_runs} ({prof.mix_seconds}s)")
-        runs.append(mix.run_mix(run_, run_.schema, seed + i, i, prof.mix_seconds, w))
-        run_.truncate()
-    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s", "j_backlog_at_stop", "j_final_run", "j_backlog_after_final_run") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
-                seconds_each=prof.mix_seconds, log_window=(off, run_.log.offset()),
+def stage_mix(run_, prof, seed, wname="mix", n_runs=None, seconds=None):
+    w = run_.writer(wname); off = run_.log.offset(); runs = []
+    n_runs = n_runs or prof.mix_runs; seconds = seconds or prof.mix_seconds
+    for i in range(n_runs):
+        _p(f"mezcla {i+1}/{n_runs} ({seconds}s) [{wname}]")
+        run_.truncate()            # A-1: SIEMPRE antes (ninguna etapa anterior puede dejar datos) ...
+        runs.append(mix.run_mix(run_, run_.schema, seed + i, i, seconds, w))
+        run_.truncate()            # ... y despues
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "invalid_harness", "precondition_rows_before_seed", "precondition_v_after_seed", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s", "j_backlog_at_stop", "j_final_run", "j_backlog_after_final_run", "j_expired_after_reference") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
+                seconds_each=seconds, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
 
@@ -172,15 +174,16 @@ def stage_starvation(run_, prof, seed):
                 log_window=(off, run_.log.offset()), server_log_deadlocks=run_.log.count_deadlocks(off))
 
 
-def stage_int19(run_, prof, seed):
-    rig = db.Rig(run_.schema); w = run_.writer("int19")
+def stage_int19(run_, prof, seed, wname="int19"):
+    rig = db.Rig(run_.schema); w = run_.writer(wname)
     try:
         res = int19.run(rig, run_, seed, prof.int19_valid, w)
     finally:
         rig.close()
+        run_.truncate()            # A-1: INT-19 siembra corrupciones a proposito; no deben llegar a ninguna etapa posterior
     valid = [r for r in res if r["scenario"] == "INT-19-valid"]
     corr = [r for r in res if r["scenario"].startswith("INT-19-corruption")]
-    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V5-selftest", "INT-19-O1-frontera")]
+    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V7-sanity", "INT-19-V5-selftest", "INT-19-O1-frontera")]
     st = lambda rs: dict(n=len(rs), PASS=sum(r["status"] == PASS for r in rs), FAIL=sum(r["status"] == FAIL for r in rs),
                          INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in rs))
     return dict(stage="int19", valid_sets=st(valid), corruptions=st(corr), extra_checks=st(extra),
@@ -196,6 +199,160 @@ def stage_cost(run_, prof, seed):
                 note="solo registro; sin umbral [PENDIENTE]")
 
 
+def stage_kscen(run_, prof, seed, workers=2):
+    """v0.3.6 K-1/K-2 (docs/DECISIONES_v036.md): escenarios EXTRA con ordenes A/B forzados (det_reps por orden), carrera libre
+    (race_reps por escenario) y mutaciones MUT_K (mut_reps por orden), que deben ser detectadas."""
+    from . import ops as OPS
+    w = run_.writer("kscen"); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    rig = db.Rig(run_.schema)
+    try:
+        for scn in scenarios.EXTRA:
+            for order in "AB":
+                for it in range(prof.det_reps):
+                    rec = det.run_det_iteration(rig, scn, order, it, t_max=config.T_MAX_HARNESS); rec["seed"] = seed; rec["kind"] = "kscen-det"
+                    w.write(rec); agg.add((scn.id, order), rec)
+            run_.truncate()
+            _p(f"kscen {scn.id} det: " + json.dumps({o: agg.summary().get(f"{scn.id}/{o}") for o in "AB"}))
+    finally:
+        rig.close()
+    rigs = [db.Rig(run_.schema) for _ in range(workers)]; lk = threading.Lock()
+    try:
+        for scn in scenarios.EXTRA:
+            def work(wi):
+                for it in range(wi, prof.race_reps, workers):
+                    rec = det.run_race_iteration(rigs[wi], scn, it, seed); rec["kind"] = "kscen-race"
+                    w.write(rec)
+                    with lk: agg.add((scn.id, "race"), rec)
+            with ThreadPoolExecutor(workers) as ex:
+                list(ex.map(work, range(workers)))
+            run_.truncate()
+            _p(f"kscen {scn.id} race: {agg.summary().get(scn.id + '/race')}")
+    finally:
+        for r in rigs: r.close()
+    rig = db.Rig(run_.schema); muts = {}
+    try:
+        for mname, m in scenarios.MUT_K.items():
+            res = {}
+            OPS.LEGACY_BYID_FROM_READ = bool(m.get("legacy_byid"))
+            try:
+                for sid in m["required"]:
+                    scn = scenarios.EXTRA_BY_ID[sid]
+                    for order in "AB":
+                        cell = dict(n=0, detected=0, PASS=0, FAIL=0, INCONCLUSIVE=0, kinds={})
+                        for it in range(prof.mut_reps):
+                            rec = det.run_det_iteration(rig, scn, order, it, mut=m, t_max=config.T_MAX_HARNESS); rec["kind"] = "kscen-mut"
+                            w.write(rec); cell["n"] += 1; cell[rec["status"]] += 1
+                            if rec["status"] == FAIL:
+                                cell["detected"] += 1
+                                for f in rec["failures"]:
+                                    k = f.split(":")[0]; cell["kinds"][k] = cell["kinds"].get(k, 0) + 1
+                        res[f"{sid}/{order}"] = cell
+            finally:
+                OPS.LEGACY_BYID_FROM_READ = False
+            req = {sid: any(res[f"{sid}/{o}"]["detected"] > 0 for o in "AB") for sid in m["required"]}
+            muts[mname] = dict(required=req, cells=res, all_required_detected=all(req.values()))
+            _p(f"kscen mutacion {mname}: " + " ".join(f"{k}={v['detected']}/{v['n']}" for k, v in res.items()))
+        run_.truncate()
+    finally:
+        rig.close()
+    return dict(stage="kscen", reps_per_order=prof.det_reps, race_reps=prof.race_reps, mut_reps=prof.mut_reps,
+                cells=agg.summary(), totals=_count_status(agg.cells), mutations=muts,
+                elapsed_s=time.monotonic() - t0, log_window=(off, run_.log.offset()),
+                server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
+
+
+def stage_temporal(run_, prof, seed):
+    """T-1..T-3 (v0.3.6): T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, det_reps iteraciones cada una."""
+    rig = db.Rig(run_.schema); w = run_.writer("temporal"); off = run_.log.offset(); res = {}
+    try:
+        for fn in temporal.TESTS:
+            cell = dict(n=0, PASS=0, FAIL=0, INCONCLUSIVE=0, failures={})
+            name = None
+            for it in range(prof.det_reps):
+                r = fn(rig, it); r["seed"] = seed; w.write(r); name = r["scenario"]
+                cell["n"] += 1; cell[r["status"]] += 1
+                for f in r["failures"]:
+                    k = f.split(":")[0]; cell["failures"][k] = cell["failures"].get(k, 0) + 1
+                if it % 50 == 0: run_.truncate()
+            res[name] = cell
+            _p(f"temporal {name}: {cell}")
+            run_.truncate()
+    finally:
+        rig.close()
+    return dict(stage="temporal", reps=prof.det_reps, cells=res, log_window=(off, run_.log.offset()),
+                server_log_deadlocks=run_.log.count_deadlocks(off))
+
+
+def stage_a1reg(run_, prof, seed):
+    """A-1 (v0.3.6): regresion de aislamiento de la mezcla.
+    R1 stage_int19 real -> stage_mix real (1 ejecucion corta): el primer tick debe estar limpio y la precondicion cumplida.
+    R2 corrupciones de INT-19 DEJADAS a proposito -> stage_mix real: stage_mix debe truncar antes; primer tick limpio.
+    R3 control negativo: corrupciones dejadas y run_mix SIN truncar -> INVALID_HARNESS (nunca FAIL atribuido a operaciones).
+    R4 linea de ordenes: `--stages int19 mix` con `race` REUTILIZADA de una ejecucion del MISMO commit (perfil smoke en
+       subprocesos): la mezcla debe partir de invariantes limpias."""
+    import subprocess
+    w = run_.writer("a1reg"); off = run_.log.offset(); out = {}
+    secs = 30 if prof.complete else 10
+
+    def first_tick(wname):
+        ticks = [json.loads(l) for l in open(os.path.join(run_.out_dir, f"{wname}.jsonl")) if '"mix_tick"' in l]
+        return ticks[0]["v"] if ticks else None
+
+    def chk(name, ok, detail):
+        rec = dict(kind="a1reg", scenario=name, order="-", status=PASS if ok else FAIL, failures=[] if ok else [f"a1reg:{detail}"],
+                   inconclusive=[], detail=detail)
+        w.write(rec); out[name] = rec
+    # R1
+    stage_int19(run_, prof, seed, wname="a1reg_int19")
+    m = stage_mix(run_, prof, seed, wname="a1reg_mix_R1", n_runs=1, seconds=secs)
+    r = m["runs"][0]; ft = first_tick("a1reg_mix_R1")
+    chk("A1-R1 int19 -> mix", r["status"] in (PASS, FAIL) and not r.get("invalid_harness") and ft and not any(ft.values()),
+        dict(status=r["status"], first_tick=ft, precondition=r.get("precondition_rows_before_seed"), failures=r.get("failures")))
+    # R2: dejar las corrupciones de INT-19 (sin el truncado de stage_int19) y llamar a stage_mix
+    rig = db.Rig(run_.schema)
+    try:
+        int19.run(rig, run_, seed, 2, run_.writer("a1reg_int19_left"))
+    finally:
+        rig.close()
+    left = verify.v_summary(verify.run_v(db.connect(run_.schema, "a1-chk"), org=None))
+    m = stage_mix(run_, prof, seed, wname="a1reg_mix_R2", n_runs=1, seconds=secs)
+    r = m["runs"][0]; ft = first_tick("a1reg_mix_R2")
+    chk("A1-R2 corrupciones dejadas -> stage_mix trunca", any(left.values()) and not r.get("invalid_harness") and ft and not any(ft.values()),
+        dict(v_left_by_int19=left, status=r["status"], first_tick=ft))
+    # R3: control negativo
+    rig = db.Rig(run_.schema)
+    try:
+        int19.run(rig, run_, seed, 2, run_.writer("a1reg_int19_left"))
+    finally:
+        rig.close()
+    r = mix.run_mix(run_, run_.schema, seed, 0, secs, run_.writer("a1reg_mix_R3"))
+    run_.truncate()
+    chk("A1-R3 control negativo sin truncar -> INVALID_HARNESS", r["status"] == INVALID_HARNESS and not r.get("failures"),
+        dict(status=r["status"], invalid_harness=r.get("invalid_harness"), failures=r.get("failures")))
+    # R4: linea de ordenes con race reutilizada del mismo commit
+    base = os.path.join(run_.out_dir, "a1reg_cli")
+    from . import ops as OPS
+    cmd = [sys.executable, "-m", "pocg", "run", "--profile", "smoke", "--pass", "1", "--lock-mech", OPS.MECH]
+    p1 = subprocess.run(cmd + ["--out", os.path.join(base, "src"), "--stages", "race"], cwd=ROOT, capture_output=True, text=True)
+    p2 = subprocess.run(cmd + ["--out", os.path.join(base, "dst"), "--stages", "int19", "mix", "--reuse-from", os.path.join(base, "src"),
+                               "--reuse-stages", "race"], cwd=ROOT, capture_output=True, text=True)
+    try:
+        ticks = [json.loads(l) for l in open(os.path.join(base, "dst", "mix.jsonl")) if '"mix_tick"' in l]
+        firsts = {}
+        for t in ticks: firsts.setdefault(t["run_index"], t["v"])
+        runs = [json.loads(l) for l in open(os.path.join(base, "dst", "mix.jsonl")) if '"kind": "mix"' in l]
+        ok = p1.returncode == 0 and p2.returncode == 0 and firsts and all(not any(v.values()) for v in firsts.values())             and all(not x.get("invalid_harness") for x in runs)
+        chk("A1-R4 CLI int19 mix con race reutilizada (mismo commit)", ok,
+            dict(first_ticks=firsts, statuses=[x["status"] for x in runs], rc=[p1.returncode, p2.returncode]))
+    except Exception as e:
+        rec = dict(kind="a1reg", scenario="A1-R4 CLI int19 mix con race reutilizada (mismo commit)", order="-", status=INCONCLUSIVE,
+                   failures=[], inconclusive=[f"{type(e).__name__}: {e}", p1.stderr[-500:], p2.stderr[-500:]])
+        w.write(rec); out[rec["scenario"]] = rec
+    run_.truncate()
+    return dict(stage="a1reg", checks={k: v["status"] for k, v in out.items()}, detail={k: v.get("detail") for k, v in out.items()},
+                log_window=(off, run_.log.offset()))
+
+
 def stage_coverage(run_, prof, seed):
     w = run_.writer("coverage"); off = run_.log.offset()
     s = coverage.run_stage(run_, prof, seed, w)
@@ -204,5 +361,6 @@ def stage_coverage(run_, prof, seed):
 
 
 STAGES = [("behaviors", stage_behaviors), ("coverage", stage_coverage), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
-          ("deterministic", stage_deterministic), ("int19", stage_int19), ("race", stage_race),
+          ("deterministic", stage_deterministic), ("kscen", stage_kscen), ("temporal", stage_temporal),
+          ("int19", stage_int19), ("a1reg", stage_a1reg), ("race", stage_race),
           ("mix", stage_mix), ("starvation", stage_starvation), ("cost", stage_cost)]
