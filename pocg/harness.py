@@ -76,7 +76,7 @@ def harness_version():
     commit = None
     try:
         commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
-        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"], capture_output=True, text=True).stdout.strip() != ""
+        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain", "--", "pocg", "sql", "scripts", "run.sh", "requirements.txt"], capture_output=True, text=True).stdout.strip() != ""
     except Exception:
         dirty = None
     return {"source_tree_sha256": h.hexdigest(), "git_commit": commit, "git_dirty": dirty}

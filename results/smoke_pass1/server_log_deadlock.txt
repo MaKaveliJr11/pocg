@@ -1,5 +1,0 @@
-2026-12-15 23:49:02.895 CST [1569] xid=264850 app=DL:T1.2 ERROR:  deadlock detected
-2026-12-15 23:49:03.909 CST [1569] xid=264856 app=DL:T1.2 ERROR:  deadlock detected
-2026-12-15 23:49:04.919 CST [1569] xid=264862 app=DL:T1.2 ERROR:  deadlock detected
-2026-12-15 23:49:05.930 CST [1569] xid=264868 app=DL:T1.2 ERROR:  deadlock detected
-2026-12-15 23:49:06.942 CST [1569] xid=264874 app=DL:T1.2 ERROR:  deadlock detected
