@@ -274,5 +274,7 @@ No hubo cambios destructivos: no se eliminaron pruebas, evidencia ni historial.
 
 ## 10. Commit final y estado del repositorio
 
-Ver la respuesta de entrega: el commit de cierre contiene solo la documentación y la salida regenerada del análisis estático. El
-código probado es exactamente `9f20376`, y el árbol queda limpio.
+- Código probado: `9f20376`. Commit del informe: `1bced01`; este apartado se completa en el commit siguiente, que solo toca este
+  fichero.
+- El código no cambia después de `9f20376`. Comprobación: `git diff 9f20376 HEAD -- pocg sql scripts tools/*.py` no muestra nada.
+- El árbol queda limpio.
