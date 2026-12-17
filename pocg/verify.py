@@ -22,6 +22,13 @@ _Q = {
  # V7 (v0.3.6, K-2): como mucho UNA membresia viva (sin anonimizar) por (organizacion, usuario).
  "V7": ("SELECT m.organization_id, m.user_id, count(*) FROM memberships m "
         "WHERE m.anonymized_at IS NULL AND m.user_id IS NOT NULL{w} GROUP BY 1, 2 HAVING count(*) > 1"),
+ # V8 (v0.3.7, H7-H11): ninguna inscripcion mezcla organizaciones ni es de una membresia que no sea de estudiante.
+ "V8": ("SELECT e.id FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
+        "JOIN classes k ON k.id = e.class_id WHERE (k.organization_id <> m.organization_id OR m.role <> 'student'){w}"),
+ # V9 (v0.3.7, H18): ninguna conversacion mezcla la organizacion del estudiante con la de la clase de la actividad.
+ "V9": ("SELECT v.id FROM conversations v JOIN memberships m ON m.id = v.student_membership_id "
+        "JOIN assignments a ON a.id = v.assignment_id JOIN classes k ON k.id = a.class_id "
+        "WHERE k.organization_id <> m.organization_id{w}"),
 }
 
 

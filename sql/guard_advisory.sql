@@ -32,6 +32,8 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'memberships' THEN
     IF TG_OP = 'INSERT' THEN                                  -- M1 (alta): R1 org, ranura (org, usuario) X, id nuevo X
       IF NOT pocg_has_alock(1, 1, NEW.organization_id, false) THEN miss := array_append(miss, 'R1 C/X organizacion'::text); END IF;
+      IF NEW.user_id IS NOT NULL AND NOT pocg_has_alock(2, 1, NEW.user_id, false) THEN    -- v0.3.7 D5: estado del perfil
+        miss := array_append(miss, 'R2 C/X perfil'::text); END IF;
       IF NEW.user_id IS NOT NULL AND NOT pocg_has_key(pocg_akey_slot(NEW.organization_id, NEW.user_id), true) THEN
         miss := array_append(miss, 'R3 X ranura (organizacion, usuario)'::text); END IF;
       IF NOT pocg_has_alock(3, 1, NEW.id, true) THEN miss := array_append(miss, 'R3 X membresia nueva'::text); END IF;
@@ -45,9 +47,11 @@ BEGIN
     IF TG_OP = 'INSERT' THEN                                  -- C6, C7, B3, B7, M1(clase): P1 nueva
       IF NOT pocg_has_alock(3, 1, NEW.student_membership_id, false) THEN miss := array_append(miss, 'R3 C/X estudiante'::text); END IF;
       IF NOT pocg_has_alock(4, 1, NEW.class_id, false)              THEN miss := array_append(miss, 'R4 C/X clase'::text); END IF;
-    ELSE                                                      -- C8, UNENROLL, E8a (K-7): cambio de P1
+    ELSE                                                      -- C8, UNENROLL, E8a (K-7), v0.3.7 reactivaciones: cambio de P1
       IF NOT pocg_has_alock(7, 1, NEW.id, true)                     THEN miss := array_append(miss, 'R7 X inscripcion'::text); END IF;
       IF NOT pocg_has_alock(3, 1, NEW.student_membership_id, false) THEN miss := array_append(miss, 'R3 C/X estudiante'::text); END IF;
+      IF OLD.status = 'removed' AND NEW.status <> 'removed'         -- v0.3.7: reactivar crea una relacion P1 nueva, como un INSERT
+         AND NOT pocg_has_alock(4, 1, NEW.class_id, false)          THEN miss := array_append(miss, 'R4 C/X clase (reactivacion)'::text); END IF;
       IF NEW.id <> OLD.id OR NEW.class_id <> OLD.class_id OR NEW.student_membership_id <> OLD.student_membership_id THEN
         miss := array_append(miss, 'cambio de identidad de la inscripcion no previsto'::text); END IF;
     END IF;

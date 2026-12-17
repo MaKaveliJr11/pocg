@@ -40,12 +40,20 @@ class Trace:
 
 
 def spec_key(op, fx):
+    """Entrada de la matriz que corresponde a ESTA ejecucion. v0.3.7: si la inscripcion (clase, estudiante) ya existe al empezar,
+    C6/C7/B3/B7/M1 con klass siguen la ruta de reactivacion (`*_re`, con R7 X de esa fila)."""
     if op.name == "E8a":
         r = fx.execute("SELECT role FROM memberships WHERE id=%s", (op.p["member"],)).fetchone()
         return "E8a_teacher" if r and r[0] == "teacher" else "E8a_student"
     if op.name == "M1":
-        return "M1_class" if op.p.get("klass") is not None else "M1"
-    return {c.name: k for k, c in COV.OP_CLASS.items() if k not in ("E8a_student", "E8a_teacher", "M1", "M1_class")}[op.name]
+        if op.p.get("klass") is None:
+            return "M1"
+        return "M1_class_re" if COV.RESOLVE["m1_pair_enrollments"](fx, op.p) else "M1_class"
+    base = {c.name: k for k, c in COV.OP_CLASS.items()
+            if k not in ("E8a_student", "E8a_teacher", "M1", "M1_class") and not k.endswith("_re")}[op.name]
+    if base + "_re" in COV.SPEC and COV.RESOLVE["pair_enrollment"](fx, op.p):
+        return base + "_re"
+    return base
 
 
 def _install_audit(fx, stats, disc, executed=None):
@@ -125,23 +133,70 @@ def d1_all_paths(run_, n_ops, seed, out, executed=None):
 
 # ------------------------------------------------------------------ D1b
 def enumerate_routes():
-    """Resultados posibles de cada operacion leidos del CODIGO (AST de pocg/ops.py): literales devueltos por `return` (tambien en
-    expresiones condicionales) y asignados a `res`. Fuente independiente de SPEC y de las recetas."""
+    """Resultados posibles de cada operacion leidos del CODIGO (AST de pocg/ops.py), sin ejecutar nada.
+    v0.3.7: ademas de los literales devueltos por `return` y asignados a variables, resuelve
+      - las tablas de transicion de inscripcion del modulo (T_*: el 2.o elemento de cada valor es un resultado) que se pasan a
+        `ensure_enrollment`, cuyo resultado de alta es 'CREATED';
+      - `"OK" if res == "CREATED" else res`  -> {"OK"} U (valores de res - {"CREATED"});
+      - f"{res}/{eres}" (M1 con klass)       -> producto de los valores de ambas variables.
+    Las combinaciones del producto que el codigo no puede producir se declaran en INFEASIBLE con su justificacion."""
     tree = ast.parse(open(os.path.join(ROOT, "pocg", "ops.py"), encoding="utf-8").read())
+    tables = {}
+    def _tab_strs(d, acc):
+        for v in d.values:
+            if isinstance(v, ast.Dict): _tab_strs(v, acc)
+            elif isinstance(v, ast.Tuple) and len(v.elts) == 2 and isinstance(v.elts[1], ast.Constant): acc.add(v.elts[1].value)
+        return acc
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and getattr(node.targets[0], "id", "").startswith("T_"):
+            tables[node.targets[0].id] = _tab_strs(node.value, set())
+    def ens_vals(call):
+        a = call.args[4] if len(call.args) > 4 else None
+        name = a.id if isinstance(a, ast.Name) else (a.value.id if isinstance(a, ast.Subscript) else None)
+        return {"CREATED"} | tables.get(name, set())
     out = {}
     for node in tree.body:
         if not (isinstance(node, ast.ClassDef) and any(getattr(b, "id", None) == "Op" for b in node.bases)): continue
         name = next((st.value.value for st in node.body if isinstance(st, ast.Assign) and getattr(st.targets[0], "id", None) == "name"), node.name)
         lits = set()
-        def strs(e):
-            if isinstance(e, ast.Constant) and isinstance(e.value, str): lits.add(e.value)
-            elif isinstance(e, ast.IfExp): strs(e.body); strs(e.orelse)
         for fn in (n for n in node.body if isinstance(n, ast.FunctionDef) and n.name == "body"):
+            vals = {}
             for sub in ast.walk(fn):
-                if isinstance(sub, ast.Return) and sub.value is not None: strs(sub.value)
-                if isinstance(sub, ast.Assign) and any(getattr(t, "id", None) == "res" for t in sub.targets): strs(sub.value)
-        out[name] = lits
+                if isinstance(sub, ast.Assign):
+                    t = sub.targets[0]
+                    if isinstance(t, ast.Name) and isinstance(sub.value, ast.Constant) and isinstance(sub.value.value, str):
+                        vals.setdefault(t.id, set()).add(sub.value.value)
+                    if (isinstance(t, ast.Tuple) and isinstance(t.elts[0], ast.Name) and isinstance(sub.value, ast.Call)
+                            and getattr(sub.value.func, "attr", None) == "ensure_enrollment"):
+                        vals.setdefault(t.elts[0].id, set()).update(ens_vals(sub.value))
+            def ev(e):
+                if isinstance(e, ast.Constant) and isinstance(e.value, str): return {e.value}
+                if isinstance(e, ast.Name): return set(vals.get(e.id, set()))
+                if isinstance(e, ast.IfExp):
+                    body, orelse = ev(e.body), ev(e.orelse)
+                    t = e.test
+                    if (isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and isinstance(t.ops[0], ast.Eq)
+                            and isinstance(t.comparators[0], ast.Constant) and isinstance(e.orelse, ast.Name) and e.orelse.id == t.left.id):
+                        orelse -= {t.comparators[0].value}
+                    return body | orelse
+                if isinstance(e, ast.JoinedStr):
+                    acc = {""}
+                    for part in e.values:
+                        opts = ({part.value} if isinstance(part, ast.Constant) else ev(part.value) if isinstance(part, ast.FormattedValue) else set())
+                        acc = {a + o for a in acc for o in opts}
+                    return acc
+                return set()
+            for sub in ast.walk(fn):
+                if isinstance(sub, ast.Return) and sub.value is not None: lits |= ev(sub.value)
+            lits |= vals.get("res", set()) if name not in ("C6", "C7", "B3", "B7") and not any(
+                isinstance(s_, ast.Return) and isinstance(s_.value, ast.JoinedStr) for s_ in ast.walk(fn)) else set()
+        out[name] = lits - INFEASIBLE.get(name, {}).keys()
     return out
+
+
+# Rutas del producto que el codigo NO puede producir (justificacion revisable). Membresia recien creada: id nuevo, sin inscripciones.
+INFEASIBLE = {"M1": {f"CREATED/{e}": "una membresia CREATED tiene un id nuevo, sin ninguna inscripcion previa"
+                     for e in ("REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING")}}
 
 
 def _recipes():
@@ -247,13 +302,66 @@ def _recipes():
     @reg("M1", "REACTIVATED")
     def _(c):
         x = F.base(c); c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (x.S1,))
-        return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), klass=x.K1, **nl)
+        return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), **nl)
     @reg("M1", "ORG_UNAVAILABLE")
     def _(c):
         x = F.base(c); c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,))
         return M1(org=x.org, profile=_pf(c), new_id=F.U(), **nl)
     @reg("M1", "CLASS_INVALID")
     def _(c): x = F.base(c); return M1(org=x.org, profile=_pf(c), new_id=F.U(), klass=x.K2, **nl)
+    # ---- v0.3.7: reinscripcion (D1-D4), relaciones (H15-H18), D5, D7, H12
+    def _e(c, x, st, who=None, k=None):
+        e = F.add_enrollment(c, x, who or x.S1, k or x.K1, st)
+        if st == "removed": c.execute("UPDATE class_enrollments SET removed_at=now(), removal_reason='manual' WHERE id=%s", (e,))
+        return e
+    @reg("C6", "ALREADY_PENDING")
+    def _(c): x = F.base(c); F.add_code(c, x); _e(c, x, "pending"); return C6(student=x.S1, klass=x.K1, code=x.code, **nl)
+    @reg("C6", "REACTIVATED_PENDING")
+    def _(c): x = F.base(c); F.add_code(c, x); _e(c, x, "removed"); return C6(student=x.S1, klass=x.K1, code=x.code, **nl)
+    @reg("C7", "ALREADY_PENDING")
+    def _(c): x = F.base(c); _e(c, x, "pending"); return C7(student=x.S1, klass=x.K1, **nl)
+    @reg("C7", "REACTIVATED")
+    def _(c): x = F.base(c); _e(c, x, "removed"); return C7(student=x.S1, klass=x.K1, **nl)
+    for st, res in (("active", "ALREADY_ENROLLED"), ("pending", "PROMOTED"), ("removed", "REACTIVATED")):
+        @reg("B3", res)
+        def _(c, st=st): x = F.base(c); F.add_invitation(c, x); _e(c, x, st); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+        @reg("B7", res)
+        def _(c, st=st):
+            x = F.base(c); F.add_invitation(c, x); _e(c, x, st)
+            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)); c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+            return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("UNENROLL", "NOT_FOUND")
+    def _(c): x = F.base(c); return Unenroll(student=x.S1, klass=x.K1, enrollment=_e(c, x, "active", who=x.S2), **nl)
+    @reg("UNENROLL", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return Unenroll(student=x.S1, klass=x.K1, enrollment=_e(c, x, "removed"), **nl)
+    @reg("TURN_END", "TURN_EXPIRED")
+    def _(c):
+        x = F.base(c); cv = F.add_conversation(c, x, x.S1)
+        return TurnTerminator(conversation=cv, turn=F.add_turn(c, cv, "reserved", "now() - interval '1 minute'"), **nl)
+    @reg("TURN_END", "NOT_FOUND")
+    def _(c):
+        x = F.base(c); cv = F.add_conversation(c, x, x.S1); cv2 = F.add_conversation(c, x, x.S2)
+        return TurnTerminator(conversation=cv2, turn=F.add_turn(c, cv, "reserved"), **nl)
+    @reg("M1", "VALIDATION_FAILED")
+    def _(c): x = F.base(c); return M1(org=x.org, profile=_pf(c), new_id=F.U(), target_status="removed", **nl)
+    @reg("M1", "PROFILE_INVALID")
+    def _(c):
+        x = F.base(c); pf = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'pending')", (pf,))
+        return M1(org=x.org, profile=pf, new_id=F.U(), **nl)
+    @reg("M1", "ROLE_MISMATCH")
+    def _(c): x = F.base(c); return M1(org=x.org, profile=x.prof_P1, new_id=F.U(), role="student", **nl)
+    @reg("M1", "CREATED/CREATED")
+    def _(c): x = F.base(c); return M1(org=x.org, profile=_pf(c), new_id=F.U(), klass=x.K1, **nl)
+    # membresia: ALREADY_MEMBER (S1 activa) o REACTIVATED (S1 retirada); inscripcion de S1 en K1 segun el estado previo
+    for mst, mres in (("active", "ALREADY_MEMBER"), ("removed", "REACTIVATED")):
+        for est, eres, es in ((None, "CREATED", "active"), ("removed", "REACTIVATED", "active"), ("pending", "PROMOTED", "active"),
+                              ("active", "ALREADY_ENROLLED", "active"), ("pending", "ALREADY_PENDING", "pending")):
+            @reg("M1", f"{mres}/{eres}")
+            def _(c, mst=mst, est=est, es=es):
+                x = F.base(c)
+                if mst != "active": c.execute("UPDATE memberships SET status=%s WHERE id=%s", (mst, x.S1))
+                if est: _e(c, x, est)
+                return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), klass=x.K1, enroll_status=es, **nl)
     return R
 
 

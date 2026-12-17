@@ -35,6 +35,8 @@ def op_lock_sequences():
                     seq.append(dict(rank=sub.args[1].value, mode=sub.args[2].value, table=sub.args[3].value, line=sub.lineno, sql="L_ids"))
                 elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_slot":
                     seq.append(dict(rank="R3S", mode="X", table="ranura(organizacion,usuario)", line=sub.lineno, sql="L_slot"))
+                elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_enr":   # v0.3.7
+                    seq.append(dict(rank="R7", mode="X", table="class_enrollments", line=sub.lineno, sql="L_enr"))
             seq.sort(key=lambda d: d["line"])
             out[name] = seq
     return out
@@ -51,8 +53,10 @@ def compare_ops(seqs):
             disc.append(f"{opname}: sin entrada en la matriz"); continue
         if opname == "E8a":   # dos ramas: estudiante [R3,R4,R6,R7] y profesor [R3,R6]; el codigo las escribe en ese orden
             exp = [(r, m) for r, m, _ in coverage.SPEC["E8a_student"]] + [(r, m) for r, m, _ in coverage.SPEC["E8a_teacher"][1:]]
-        elif opname == "M1":  # M1 sin clase es prefijo de M1_class (R4 C solo si hay clase)
-            exp = [(r, m) for r, m, _ in coverage.SPEC["M1_class"]]
+        elif opname == "M1":  # M1 sin clase es prefijo de M1_class_re (R4 C y R7 X solo si hay clase)
+            exp = [(r, m) for r, m, _ in coverage.SPEC["M1_class_re"]]
+        elif any(k.endswith("_re") for k in keys):   # v0.3.7: la ruta de alta es prefijo de la de reactivacion (+R7 X por L_enr)
+            exp = [(r, m) for r, m, _ in coverage.SPEC[next(k for k in keys if k.endswith("_re"))]]
         else:
             exp = [(r, m) for r, m, _ in coverage.SPEC[keys[0]]]
         got = [(d["rank"], d["mode"]) for d in seq]
@@ -116,6 +120,7 @@ CLASSIFY = [
     (("pocg/mix.py", "World"), "ARNES: mundo inicial de la mezcla"),
     (("pocg/mix.py", "_one_op"), "MEZCLA auxiliar por la conexion SIN guardia (fx): perfiles, invitaciones y la cuenta aprovisionada de B5 (no modelada) previas a B3/B7/M1; no crean P1/P2"),
     (("pocg/temporal.py", None), "ARNES: datos de las pruebas T-* (conexion sin guardia)"),
+    (("pocg/integrity.py", None), "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"),
     (("pocg/starvation.py", "_f1_script"), "CARGA pgbench: F1 con la misma secuencia de bloqueos (comprobada aparte)"),
     (("pocg/starvation.py", None), "ARNES: preparacion de la inanicion (clases/inscripciones de prueba, cur_target)"),
     (("pocg/behaviors.py", None), "ARNES: pruebas de C.1 y J-* (semantica de PostgreSQL; guardia desactivada con SET LOCAL donde procede)"),

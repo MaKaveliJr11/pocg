@@ -30,6 +30,7 @@ DEPENDS = {
     "deterministic": ["C9-1", "C9-2", "C9-3", "C9-4", "C9-5"], "race": ["C9-1", "C9-3"], "mix": ["C9-3", "Mezcla"],
     "starvation": ["C9-3", "C9-7"], "int19": ["C9-6"], "coverage": ["V-ADV-1", "V-ADV-2", "V-ADV-3"],
     "kscen": ["V-K1", "V-K2"], "temporal": ["V-T"], "a1reg": ["V-A1"],
+    "rscen": ["V-R"], "integrity": ["V-I"],
 }
 
 
@@ -146,7 +147,7 @@ def compute(prof, S, current_harness=None):
         mv = [r for r in mix["runs"] if r["status"] == "INVALID_HARNESS"]
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade([f"run{r['run_index']}: {r.get('failures')}" for r in mf], [r["run_index"] for r in mi],
                                                                     prof.complete and mix["seconds_each"] >= 1800 and len(mix["runs"]) == 2, True,
-                                                                    "; ".join(f"run{r['run_index']}: ops={r.get('total_ops')} V={r.get('v_final')} J-expire={r.get('j_expired_turns', 'n/d')} turnos en {r.get('j_expire_runs', 'n/d')} pasadas; A-2 pendientes<=t_ref={r.get('j_backlog_after_final_run')} vencidos tras t_ref={r.get('j_expired_after_reference')}; precondicion A-1 filas={sum((r.get('precondition_rows_before_seed') or {}).values())} V={r.get('precondition_v_after_seed')}" for r in mix["runs"]),
+                                                                    "; ".join(f"run{r['run_index']}: operaciones de aplicacion={r.get('app_ops', 'n/d')} (omitidas SKIP={r.get('app_skips', 'n/d')}) V={r.get('v_final')} J-expire: {r.get('j_expire_runs', 'n/d')} ejecuciones del job, {r.get('j_expired_turns', 'n/d')} turnos expirados; A-2 pendientes<=t_ref={r.get('j_backlog_after_final_run')} vencidos tras t_ref={r.get('j_expired_after_reference')}; precondicion A-1 filas={sum((r.get('precondition_rows_before_seed') or {}).values())} V={r.get('precondition_v_after_seed')}" for r in mix["runs"]),
                                                                     invalid=[f"run{r['run_index']}: {r.get('invalid_harness')}" for r in mv])
     else:
         crit["Mezcla de operaciones (C.10): 2 ejecuciones"] = _grade(0, 0, False, False)
@@ -199,6 +200,36 @@ def compute(prof, S, current_harness=None):
                 f"{sid}/{o}" in cells for sid in sids for o in ("A", "B", "race"))
             crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
                                  f"{ {mn: m['all_required_detected'] for mn, m in muts.items()} }", invalid=inval and [f"mutacion no detectada: {inval}"])
+        # ---- v0.3.7: reinscripcion bajo concurrencia (V-R) y casos secuenciales de integridad (V-I)
+        rs = S.get("rscen")
+        label = "V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion)"
+        if not rs:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            from . import scenarios as _SC
+            sids = [x.id for x in _SC.EXTRA_R]
+            cells = {k: v for k, v in rs["cells"].items() if k.split("/")[0] in sids}
+            f = [f"{k}: {v['failures']}" for k, v in cells.items() if v["FAIL"]]
+            i = [k for k, v in cells.items() if v["INCONCLUSIVE"]]
+            inval = [mn for mn, m in rs["mutations"].items() if not m["all_required_detected"]]
+            need = [f"{x.id}/{o}" for x in _SC.EXTRA_R for o in (("race",) if x.race_only else ("A", "B", "race"))]
+            comp = (prof.complete and rs["reps_per_order"] >= 200 and rs["race_reps"] >= 10000 and all(k in cells for k in need)
+                    and set(rs["mutations"]) == set(_SC.MUT_R))
+            crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
+                                 f"{ {mn: m['all_required_detected'] for mn, m in rs['mutations'].items()} }",
+                                 invalid=inval and [f"mutacion no detectada: {inval}"])
+        it_ = S.get("integrity")
+        label = "V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales)"
+        if not it_:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            from . import integrity as _IN
+            f = [f"{k}: {v['failures']}" for k, v in it_["cells"].items() if v["FAIL"]]
+            i = [k for k, v in it_["cells"].items() if v["INCONCLUSIVE"]]
+            comp = (prof.complete and it_["reps"] >= 200 and it_["n_cases"] == len(_IN.CASES)
+                    and all(f"{c['id']}/-" in it_["cells"] for c in _IN.CASES))
+            crit[label] = _grade(f, i, comp, True, f"{it_['n_cases']} casos x {it_['reps']}; "
+                                 + ("; ".join(f"{k}: {v['PASS']}/{v['n']}" for k, v in it_["cells"].items() if v["PASS"] != v["n"]) or "todos PASS"))
         tm = S.get("temporal")
         label = "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1)"
         if not tm:
@@ -261,7 +292,7 @@ def render_md(v, env=None, summaries=None):
         L += [f"Commit probado: `{v['tested_commit']}`", ""]
     L += ["## Validez del arnes", ""]
     for k, s in v["harness_validity"].items(): L.append(f"- {k}: **{s}**")
-    L += ["", "## Criterios (C.9 sin cambios; V-ADV, V-K, V-T y V-A1 adicionales)", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
+    L += ["", "## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-I, V-T y V-A1 adicionales)", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
     for k, c in v["criteria"].items():
         L.append(f"| {k} | **{c['status']}** | {c.get('detail','')} |")
     return "\n".join(L) + "\n"

@@ -16,11 +16,27 @@ WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 1
 ALLOWED = {
     "E8a": {"ANONYMIZED", "ALREADY_ANONYMIZED", "NOT_FOUND", "NOT_ELIGIBLE"},   # + DEFERRED(*)
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
-    "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED"}, "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED"},
-    "C8": {"OK", "NOT_FOUND", "ENROLLMENT_INVALID"}, "B3": {"OK", "INVITATION_INVALID"}, "B7": {"OK", "INVITATION_INVALID"},
-    "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK"}, "TURN_END": {"OK", "NOT_RESERVED"},
-    "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID"},
+    # v0.3.7 (docs/DECISIONES_v037.md D1-D4, D7, H12): resultados explicitos de reinscripcion; UNENROLL nunca OK sin transicion.
+    # NOT_FOUND no se admite en UNENROLL ni en TURN_END: la mezcla solo les pasa pares coherentes (seria un defecto).
+    "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED_PENDING"},
+    "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED"},
+    "C8": {"OK", "NOT_FOUND", "ENROLLMENT_INVALID"},
+    "B3": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED"},
+    "B7": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED"},
+    "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK", "INVALID_STATE_TRANSITION"},
+    "TURN_END": {"OK", "NOT_RESERVED", "TURN_EXPIRED"},
+    "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ROLE_MISMATCH"},
 }
+M1_ENROLL = {"CREATED", "REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING"}
+
+
+def _allowed(name, res):
+    if name == "E8a" and res.startswith("DEFERRED("):
+        return True
+    if name == "M1" and "/" in res:                    # D4: "MEMBRESIA/INSCRIPCION"
+        m, e = res.split("/", 1)
+        return m in ALLOWED["M1"] and e in M1_ENROLL
+    return res in ALLOWED.get(name, ())
 
 
 class World:
@@ -54,6 +70,7 @@ class World:
                     (self.actives if st == "active" else self.pendings).append((k, s))
             cur.executemany("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s)", enr)
         self.idle_students = [s for s in self.students[:200]]
+        self.removed = []          # v0.3.7: pares (clase, estudiante) retirados por UNENROLL (candidatos a reinscripcion)
         # K-2: usuarios con perfil para M1 (altas, reingresos, reactivaciones): 300 alumnos activos con perfil y 100
         # membresias retiradas SIN anonimizar (reactivables). (organizacion, perfil) -> se elige al azar en M1_rejoin.
         self.profiled = []
@@ -100,7 +117,8 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         else: o = ArchiveClass(teacher=t, klass=k, label_steps=False)
         return o.name, run(o)
     if kind in ("C6", "C7", "B3"):
-        k, s = _pick(w, w.classes, rng), _pick(w, w.students, rng)
+        pr = _pick(w, w.removed, rng) if rng.random() < 0.3 else None      # v0.3.7: reinscripcion de pares retirados
+        k, s = pr if pr else (_pick(w, w.classes, rng), _pick(w, w.students, rng))
         if kind == "C6": o = C6(student=s, klass=k, code=w.code[k], label_steps=False)
         elif kind == "C7": o = C7(student=s, klass=k, label_steps=False)
         else:
@@ -108,7 +126,7 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
             fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
             o = B3(org=w.org, student=s, klass=k, invitation=inv, label_steps=False)
         out = run(o)
-        if out["result"] == "OK":
+        if out["result"] in ("OK", "REACTIVATED", "REACTIVATED_PENDING", "PROMOTED"):
             with w.lock:
                 (w.pendings if kind == "C6" else w.actives).append((k, s))
         return o.name, out
@@ -146,6 +164,8 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         out = run(o)
         if kind == "F1" and out["result"] == "OK":
             with w.lock: w.turn_pairs.append((w.asg[k], s))
+        if kind == "UNENROLL" and out["result"] == "OK":
+            with w.lock: w.removed.append((k, s))
         return o.name, out
     if kind == "TURN_END":
         pr = _pick(w, w.turn_pairs, rng)
@@ -166,16 +186,31 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         if kind == "M1_class":
             kw["klass"] = _pick(w, w.classes, rng)
         o = M1(**kw); out = run(o)
-        if out["result"] in ("CREATED", "REACTIVATED", "ALREADY_MEMBER"):
+        if out["result"].split("/")[0] in ("CREATED", "REACTIVATED", "ALREADY_MEMBER"):
             mid = o.member_id
             with w.lock:
                 if role == "teacher": w.teachers.append(mid)
                 else:
                     w.students.append(mid); w.idle_students.append(mid)
                     if kind != "M1_rejoin": w.profiled.append(pf)
-                    if kind == "M1_class" and out["result"] != "ALREADY_MEMBER": w.actives.append((kw["klass"], mid))
+                    if kind == "M1_class" and o.enrollment_result in ("CREATED", "REACTIVATED", "PROMOTED"): w.actives.append((kw["klass"], mid))
         return o.name, out
     raise ValueError(kind)
+
+
+_NOT_APP = ("J_EXPIRE", "UNEXPECTED", "HARNESS_ERROR")
+
+
+def _units(counts):
+    """H13: magnitudes del contador de la mezcla por unidad. `counts` usa claves (nombre, resultado)."""
+    app = sum(v for k, v in counts.items() if k[0] not in _NOT_APP and k[1] != "SKIP")
+    skips = sum(v for k, v in counts.items() if k[0] not in _NOT_APP and k[1] == "SKIP")
+    jr = counts.get(("J_EXPIRE", "runs"), 0); jt = counts.get(("J_EXPIRE", "expired_turns"), 0)
+    unexp = sum(v for k, v in counts.items() if k[0] == "UNEXPECTED"); herr = sum(v for k, v in counts.items() if k[0] == "HARNESS_ERROR")
+    raw = sum(counts.values())
+    return dict(app_ops=app, app_skips=skips, j_expire_runs=jr, j_expired_turns=jt, unexpected_results=unexp, harness_errors=herr,
+                counter_reconciliation=dict(sum_of_all_counter_entries=raw, app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors=
+                                            app + skips + jr + jt + unexp + herr, reconciles=(raw == app + skips + jr + jt + unexp + herr)))
 
 
 def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
@@ -226,7 +261,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
                             sqls[o["sqlstate"]] += 1
                             if len(errs) < 50: errs.append(f"{name}: {o['sqlstate']} {o.get('error')}")
                         if res not in ("SKIP",) and name in ALLOWED and not o.get("sqlstate"):
-                            if not (res in ALLOWED[name] or (name == "E8a" and res.startswith("DEFERRED("))):
+                            if not _allowed(name, res):
                                 errs.append(f"resultado inesperado {name}: {res}")
                                 counts[("UNEXPECTED", f"{name}:{res}")] += 1
             except Exception as e:
@@ -261,8 +296,9 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             if time.monotonic() >= next_check:
                 next_check += 10
                 v = verify.run_v(monitor, org=None)
+                with lock: u = _units(counts)
                 rec = dict(kind="mix_tick", run_index=run_idx, t=time.monotonic() - t0, v=verify.v_summary(v), v3_split=verify.v3_split(monitor),
-                           ops=sum(counts.values()), sqlstates=dict(sqls))
+                           app_ops=u["app_ops"], j_expire_runs=u["j_expire_runs"], j_expired_turns=u["j_expired_turns"], sqlstates=dict(sqls))
                 writer.write(rec); out["v_checks"].append(rec["v"])
                 if not verify.v_clean(v): out["failures"].append(f"invariant:V durante la mezcla {rec['v']}")
         stop.set()
@@ -322,7 +358,12 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         except Exception: pass
     out["counts"] = {f"{k[0]}|{k[1]}": v for k, v in sorted(counts.items(), key=lambda kv: str(kv[0]))}
     out["sqlstates"] = dict(sqls); out["errors"] = errs[:50]
-    out["total_ops"] = sum(counts.values())
+    # H13 (v0.3.7): unidades separadas. Antes `total_ops` sumaba TODAS las entradas del contador: operaciones de aplicacion,
+    # SKIP (operacion no ejecutada por falta de candidato), ejecuciones del job J-expire y TURNOS expirados (filas), y ademas los
+    # avisos UNEXPECTED (que duplican una operacion ya contada). Ahora cada magnitud va por separado y se reconcilia.
+    out.update(_units(counts))
+    if not out["counter_reconciliation"]["reconciles"]:
+        out["invalid_harness"].append(f"contador de la mezcla no reconcilia: {out['counter_reconciliation']}")
     if sqls.get("40P01"): out["failures"].append(f"deadlock:{sqls['40P01']} x 40P01")
     if sqls.get("55P03"): out["failures"].append(f"lock_timeout:{sqls['55P03']} x 55P03")
     for k, v in counts.items():

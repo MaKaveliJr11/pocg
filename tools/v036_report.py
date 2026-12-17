@@ -1,137 +1,220 @@
-"""Veredicto consolidado de v0.3.6 por mecanismo (dos pasadas) y tablas de comparacion de inanicion/coste.
-Lee results/v036/<mecanismo>_pass<n>/{verdict.json,summaries.json,starvation.jsonl,environment.json}.
-Escribe results/v036/VERDICT.md y results/v036/comparison.json. Solo resume evidencia ya escrita: no ejecuta pruebas.
-Regla de combinacion por criterio: RECHAZADO si alguna pasada lo rechaza; INCONCLUSO si alguna es inconclusa, no ejecutada
-o falta una pasada; SIN FALLOS EN LA MUESTRA si alguna es muestra; APROBADO (local) solo si las dos pasadas lo aprueban."""
-import json, os, sys
+"""Consolidado de DOS pasadas de la bateria formal (un mecanismo). Endurecido en v0.3.7 (hallazgos H13 y H14 de la auditoria
+independiente). Solo resume evidencia ya escrita: no ejecuta pruebas. No modifica ninguna evidencia: escribe un archivo NUEVO.
 
-R = sys.argv[1] if len(sys.argv) > 1 else "results/v036"
-MECHS = ["advisory"]  # v0.3.6: solo el candidato; rows y gate siguen RECHAZADOS (v0.3.5)
+Uso:  tools/v036_report.py <dir_resultados> [--mech advisory] [--expect-commit SHA] [--out-name VERDICT.md] [--no-write]
+      <dir_resultados>/<mech>_pass1 y <mech>_pass2 deben contener verdict.json, summaries.json y environment.json.
+
+Antes de combinar criterios comprueba la COHERENCIA de la evidencia (si algo falla, el consolidado es EVIDENCIA INVALIDA o
+INCOMPLETA y nunca APROBADO):
+  E1 las dos pasadas existen y tienen verdict.json, summaries.json y environment.json;
+  E2 las dos pasadas declaran el MISMO commit probado (verdict.tested_commit == environment.harness.git_commit) y, si se
+     indica, es el esperado (--expect-commit); toda etapa de summaries.json viene de ese commit con git_dirty=false;
+     ninguna pasada tiene etapas ajenas (foreign_stages);
+  E3 las dos pasadas usan el mecanismo esperado (verdict.lock_mech y environment.lock_mech);
+  E4 perfil `full` completo en las dos; E5 semillas distintas; E6 el mismo conjunto de criterios en las dos.
+Despues, regla por criterio: APROBADO (local) solo si lo aprueban las DOS pasadas; un rechazo -> RECHAZADO; cualquier otro estado
+-> INCONCLUSO. Y regla global: el consolidado solo puede ser APROBADO si el veredicto GLOBAL de cada pasada es APROBADA (una pasada
+no aprobada nunca produce un consolidado aprobado) y la validez del arnes es OK en las dos.
+Salida: codigo 0 = consolidado aprobado en local; 1 = no aprobado (rechazado o inconcluso); 2 = evidencia invalida o incompleta.
+Las cifras de la mezcla se dan por UNIDADES separadas (H13): operaciones de aplicacion, operaciones omitidas (SKIP), ejecuciones
+del job J-expire y turnos expirados; para la evidencia de v0.3.6 (que solo tenia `total_ops`) se recalculan desde mix.jsonl."""
+import argparse, json, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OK, REJ, INC, SAMPLE, NOTRUN = "APROBADO (local)", "RECHAZADO", "INCONCLUSO", "SIN FALLOS EN LA MUESTRA (no es aprobacion)", "NO EJECUTADO"
+CONS_OK, CONS_NO, CONS_INVALID = "APROBADO (local)", "NO APROBADO", "EVIDENCIA INVALIDA O INCOMPLETA"
 
 
-def load(m, p):
+def load(R, m, p):
     d = os.path.join(R, f"{m}_pass{p}")
-    if not os.path.exists(os.path.join(d, "verdict.json")):
-        return None
+    need = ("verdict.json", "summaries.json", "environment.json")
+    missing = [f for f in need if not os.path.exists(os.path.join(d, f))]
+    if missing:
+        return None, f"pasada {p}: faltan {missing} en {d}"
     J = lambda f: json.load(open(os.path.join(d, f)))
-    st = []
-    if os.path.exists(os.path.join(d, "starvation.jsonl")):
-        st = [json.loads(l) for l in open(os.path.join(d, "starvation.jsonl"))]
-    return dict(dir=d, verdict=J("verdict.json"), summaries=J("summaries.json"), env=J("environment.json"), starv=st)
+    st = [json.loads(l) for l in open(os.path.join(d, "starvation.jsonl"))] if os.path.exists(os.path.join(d, "starvation.jsonl")) else []
+    mixrecs = [r for r in (json.loads(l) for l in open(os.path.join(d, "mix.jsonl"))) if r.get("kind") == "mix"] \
+        if os.path.exists(os.path.join(d, "mix.jsonl")) else []
+    return dict(dir=d, verdict=J("verdict.json"), summaries=J("summaries.json"), env=J("environment.json"), starv=st, mixrecs=mixrecs), None
 
 
 def combine(sts):
-    if len(sts) < 2 or any(s is None for s in sts): return INC if not any(s == REJ for s in sts if s) else REJ
+    if len(sts) < 2 or any(s is None for s in sts):
+        return REJ if REJ in sts else INC
     if REJ in sts: return REJ
-    if INC in sts or NOTRUN in sts: return INC
-    if SAMPLE in sts: return SAMPLE
     return OK if all(s == OK for s in sts) else INC
 
 
-def main():
-    out, comp = [], {}
-    out += ["# Veredicto PoC-G v0.3.6 (consolidado por mecanismo)", "",
-            "_PostgreSQL 16.15 **local**. No es una validacion de Supabase. Generado por `tools/v036_report.py` a partir de "
-            "`results/v036/*/verdict.json`; cada pasada tiene su propio `VERDICT.md` con el detalle y la procedencia de cada etapa._", "",
-            "Regla: un criterio es APROBADO (local) solo si lo aprueban las **dos** pasadas (semillas 1001 y 2002); basta un rechazo "
-            "para RECHAZADO; cualquier pasada inconclusa, no ejecutada o ausente da INCONCLUSO.", ""]
-    for m in MECHS:
-        P = [load(m, 1), load(m, 2)]
-        if not any(P):
-            continue
-        crit_names = []
-        for p in P:
-            if p:
-                for k in p["verdict"]["criteria"]:
-                    if k not in crit_names: crit_names.append(k)
-        val_names = []
-        for p in P:
-            if p:
-                for k in p["verdict"]["harness_validity"]:
-                    if k not in val_names: val_names.append(k)
-        out += [f"## Mecanismo `{m}`", ""]
-        out += ["| Criterio | Pasada 1 | Pasada 2 | **Consolidado** |", "|---|---|---|---|"]
-        cons = {}
-        for k in crit_names:
-            sts = [(p["verdict"]["criteria"].get(k, {}).get("status") if p else None) for p in P]
-            c = combine(sts); cons[k] = c
-            out.append(f"| {k} | {sts[0] or 'sin pasada'} | {sts[1] or 'sin pasada'} | **{c}** |")
-        out += ["", "| Validez del arnes | Pasada 1 | Pasada 2 |", "|---|---|---|"]
-        for k in val_names:
-            out.append(f"| {k} | {(P[0] or {}).get('verdict', {}).get('harness_validity', {}).get(k, 'sin pasada')} | "
-                       f"{(P[1] or {}).get('verdict', {}).get('harness_validity', {}).get(k, 'sin pasada')} |")
-        vals = [v for p in P if p for v in p["verdict"]["harness_validity"].values()]
-        statuses = list(cons.values())
-        if not all(P):
-            g = "INCONCLUSA: falta una pasada"
-        elif any(v != "OK" for v in vals):
-            g = "ARNES NO VALIDO O INCOMPLETO para este mecanismo: " + ", ".join(sorted({k for p in P for k, v in p['verdict']['harness_validity'].items() if v != 'OK'}))
-        elif REJ in statuses:
-            g = "RECHAZADA por: " + "; ".join(k.split(" ")[0] for k, v in cons.items() if v == REJ)
-        elif INC in statuses or NOTRUN in statuses:
-            g = "INCONCLUSA por: " + "; ".join(k.split(" ")[0] for k, v in cons.items() if v in (INC, NOTRUN))
-        elif SAMPLE in statuses:
-            g = "SIN VEREDICTO (muestra)"
+def check_evidence(P, mech, expect_commit):
+    """Devuelve lista de motivos de evidencia invalida (vacia si es coherente)."""
+    bad = []
+    commits = []
+    for i, p in enumerate(P, 1):
+        v, e, S = p["verdict"], p["env"], p["summaries"]
+        tc, ec = v.get("tested_commit"), (e.get("harness") or {}).get("git_commit")
+        commits.append(tc)
+        if not tc or tc != ec:
+            bad.append(f"E2 pasada {i}: commit del veredicto {tc} != commit del entorno {ec}")
+        if (e.get("harness") or {}).get("git_dirty"):
+            bad.append(f"E2 pasada {i}: environment.json declara un arbol sucio")
+        for st, s in S.items():
+            h = (s or {}).get("harness") or ((s or {}).get("reused_from") or {}).get("harness") or {}
+            if h.get("git_commit") != tc:
+                bad.append(f"E2 pasada {i}: la etapa {st} viene del commit {h.get('git_commit')}, no de {tc}")
+            if h.get("git_dirty"):
+                bad.append(f"E2 pasada {i}: la etapa {st} viene de un arbol sucio")
+        if v.get("foreign_stages"):
+            bad.append(f"E2 pasada {i}: etapas ajenas {sorted(v['foreign_stages'])}")
+        if v.get("lock_mech") != mech or e.get("lock_mech") != mech:
+            bad.append(f"E3 pasada {i}: mecanismo {v.get('lock_mech')}/{e.get('lock_mech')} != {mech}")
+        if v.get("profile") != "full" or not v.get("profile_complete"):
+            bad.append(f"E4 pasada {i}: perfil {v.get('profile')} completo={v.get('profile_complete')}")
+    if len(set(commits)) != 1:
+        bad.append(f"E2: las pasadas son de commits distintos {commits}")
+    if expect_commit and any(not (c or "").startswith(expect_commit) for c in commits):
+        bad.append(f"E2: commit probado {commits} distinto del esperado {expect_commit}")
+    seeds = [(p["env"].get("seeds") or {}).get("seed") for p in P]
+    if None in seeds or len(set(seeds)) != 2:
+        bad.append(f"E5: semillas de las pasadas {seeds} (deben existir y ser distintas)")
+    crit = [set(p["verdict"]["criteria"]) for p in P]
+    if crit[0] != crit[1]:
+        bad.append(f"E6: conjuntos de criterios distintos (solo en 1: {sorted(crit[0] - crit[1])}; solo en 2: {sorted(crit[1] - crit[0])})")
+    return bad
+
+
+def mix_units(p):
+    """H13: unidades separadas por ejecucion de mezcla. Usa los campos nuevos si existen; si no, recalcula desde mix.jsonl."""
+    sys.path.insert(0, ROOT)
+    from pocg.mix import _units
+    rows = []
+    recs = {r["run_index"]: r for r in p["mixrecs"]}
+    for r in (p["summaries"].get("mix") or {}).get("runs", []):
+        if "app_ops" in r:
+            u = {k: r.get(k) for k in ("app_ops", "app_skips", "j_expire_runs", "j_expired_turns", "unexpected_results", "harness_errors")}
+            u["reconciles"] = (r.get("counter_reconciliation") or {}).get("reconciles"); u["source"] = "summaries.json"
         else:
-            g = "TODOS LOS CRITERIOS APROBADOS EN POSTGRESQL LOCAL (2 pasadas). No valida Supabase."
-        out += ["", f"**Consolidado `{m}`:** {g}", ""]
-        # tabla de inanicion
-        rows = []
-        for pi, p in enumerate(P, 1):
-            if not p: continue
-            for c in p["starv"]:
-                mo = c.get("monitor") or {}
-                pr = (mo.get("f1_probe") or {}).get("latency_s") or {}
-                d = c.get("durations_s") or []
-                rows.append(dict(mech=m, pass_=pi, cell=f"{c['scenario']} {c['order']}", status=c["status"],
-                                 attempts=f"{c.get('attempts')}/{c.get('attempts_planned')}",
-                                 pct=c.get("pct_under_tmax"), p50=(c.get("wait_s") or {}).get("p50"), p99=(c.get("wait_s") or {}).get("p99"),
-                                 max=c.get("max_s"), early=bool(c.get("early_stop")),
-                                 f1_p50=pr.get("p50"), f1_p99=pr.get("p99"), f1_max=pr.get("max"), f1_n=pr.get("n"),
-                                 f1_over5=(mo.get("f1_probe") or {}).get("over_5s"),
-                                 tps=mo.get("load_f1_tps"), waits=(mo.get("lock_wait_samples") or {}).get("by_wait_event"),
-                                 measured=(mo.get("lock_wait_samples") or {}).get("measured_session"),
-                                 deadlocks=c.get("server_deadlocks"), sqlstates=c.get("sqlstates")))
-        comp.setdefault(m, {})["starvation"] = rows
-        if rows:
-            f = lambda x, n=3: "—" if x is None else (f"{x:.{n}f}" if isinstance(x, float) else str(x))
-            out += [f"### Inanicion (C9-7) con `{m}`", "",
-                    "| Pasada | Celda | Estado | Intentos | % < T_max | p50 s | p99 s | max s | F1 sonda p50 / p99 / max s (n) | F1 carga turnos/s | Esperas muestreadas (Lock) |",
-                    "|---|---|---|---|---|---|---|---|---|---|---|"]
+            full = recs.get(r["run_index"]) or {}
+            counts = {tuple(k.split("|", 1)): v for k, v in (full.get("counts") or {}).items()}
+            u = _units(counts) if counts else {}
+            u = {k: u.get(k) for k in ("app_ops", "app_skips", "j_expire_runs", "j_expired_turns", "unexpected_results", "harness_errors")} | {
+                "reconciles": (u.get("counter_reconciliation") or {}).get("reconciles"),
+                "legacy_total_ops_mixed_units": r.get("total_ops"), "source": "recalculado de mix.jsonl (v0.3.6 solo tenia total_ops)"}
+        rows.append(dict(run_index=r["run_index"], seed=r.get("seed"), status=r["status"], v_final=r.get("v_final"),
+                         a2_pending=r.get("j_backlog_after_final_run"), a2_late=r.get("j_expired_after_reference"), sqlstates=r.get("sqlstates"), **u))
+    return rows
+
+
+def consolidate(R, mech="advisory", expect_commit=None):
+    """Devuelve dict(status, reasons, per_pass, criteria, validity, mix, P). No escribe nada."""
+    P, errs = [], []
+    for i in (1, 2):
+        p, err = load(R, mech, i)
+        P.append(p)
+        if err: errs.append("E1 " + err)
+    res = dict(mech=mech, results_dir=R, expect_commit=expect_commit, reasons=[], per_pass={}, criteria={}, validity={}, mix={})
+    if errs:
+        res.update(status=CONS_INVALID, reasons=errs); return res
+    bad = check_evidence(P, mech, expect_commit)
+    for i, p in enumerate(P, 1):
+        res["per_pass"][i] = dict(overall=p["verdict"].get("overall"), tested_commit=p["verdict"].get("tested_commit"),
+                                  lock_mech=p["verdict"].get("lock_mech"), seed=(p["env"].get("seeds") or {}).get("seed"),
+                                  profile=p["verdict"].get("profile"), approved=str(p["verdict"].get("overall", "")).startswith("APROBADA"))
+        res["mix"][i] = mix_units(p)
+    names = []
+    for p in P:
+        for k in p["verdict"]["criteria"]:
+            if k not in names: names.append(k)
+    for k in names:
+        sts = [p["verdict"]["criteria"].get(k, {}).get("status") for p in P]
+        res["criteria"][k] = dict(pass1=sts[0], pass2=sts[1], consolidated=combine(sts))
+    for p_i, p in enumerate(P, 1):
+        for k, v in p["verdict"]["harness_validity"].items():
+            res["validity"].setdefault(k, {})[p_i] = v
+    if bad:
+        res.update(status=CONS_INVALID, reasons=bad); return res
+    reasons = []
+    for i, pp in res["per_pass"].items():
+        if not pp["approved"]: reasons.append(f"la pasada {i} no esta aprobada globalmente: {pp['overall']}")
+    for k, v in res["validity"].items():
+        if any(x != "OK" for x in v.values()) or len(v) != 2: reasons.append(f"validez del arnes {k}: {v}")
+    for k, c in res["criteria"].items():
+        if c["consolidated"] != OK: reasons.append(f"{k.split(' ')[0]}: {c['consolidated']} ({c['pass1']} / {c['pass2']})")
+    for i, rows in res["mix"].items():
+        for r in rows:
+            if r.get("reconciles") is False: reasons.append(f"mezcla pasada {i} run{r['run_index']}: el contador no reconcilia")
+    res.update(status=CONS_OK if not reasons else CONS_NO, reasons=reasons, P=P)
+    return res
+
+
+def render(res):
+    f = lambda x, n=3: "—" if x is None else (f"{x:.{n}f}" if isinstance(x, float) else str(x))
+    m = res["mech"]
+    out = [f"# Veredicto consolidado (2 pasadas) — mecanismo `{m}`", "",
+           f"_Generado por `tools/v036_report.py {res['results_dir']}`. PostgreSQL **local**: no valida Supabase, RLS, Edge Functions ni "
+           "produccion. Primero se comprueba la coherencia de la evidencia (E1-E6); despues, por criterio, APROBADO solo si lo aprueban las "
+           "dos pasadas; y el consolidado global solo es APROBADO si cada pasada esta aprobada globalmente._", "",
+           f"## Consolidado: **{res['status']}**", ""]
+    if res["reasons"]:
+        out += ["Motivos:", ""] + [f"- {r}" for r in res["reasons"]] + [""]
+    out += ["## Resultado de CADA pasada (no es el consolidado)", "", "| Pasada | Commit probado | Mecanismo | Semilla | Perfil | Veredicto global de la pasada |",
+            "|---|---|---|---|---|---|"]
+    for i, pp in res["per_pass"].items():
+        out.append(f"| {i} | `{str(pp['tested_commit'])[:12]}` | {pp['lock_mech']} | {pp['seed']} | {pp['profile']} | {pp['overall']} |")
+    if res["criteria"]:
+        out += ["", "## Criterios: pasada 1, pasada 2 y consolidado", "", "| Criterio | Pasada 1 | Pasada 2 | **Consolidado** |", "|---|---|---|---|"]
+        for k, c in res["criteria"].items():
+            out.append(f"| {k} | {c['pass1'] or 'sin pasada'} | {c['pass2'] or 'sin pasada'} | **{c['consolidated']}** |")
+        out += ["", "| Validez del arnes | Pasada 1 | Pasada 2 |", "|---|---|---|"]
+        for k, v in res["validity"].items():
+            out.append(f"| {k} | {v.get(1, 'sin pasada')} | {v.get(2, 'sin pasada')} |")
+    if res["mix"]:
+        out += ["", "## Mezcla: magnitudes por unidad (H13)", "",
+                "Operaciones de aplicacion = operaciones ejecutadas por los trabajadores (sin SKIP). Las ejecuciones del job y los turnos "
+                "expirados son otras unidades y NO se suman a las operaciones.", "",
+                "| Pasada | Ejecucion | Semilla | Estado | Operaciones de aplicacion | Omitidas (SKIP) | Ejecuciones de J-expire | Turnos expirados por J | "
+                "Resultados inesperados | V final | A-2 pendientes (falla si >0) | A-2 vencidos tras t_ref | Reconcilia | Fuente |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        tot = dict(app=0, skip=0, jr=0, jt=0)
+        for i, rows in res["mix"].items():
             for r in rows:
-                out.append(f"| {r['pass_']} | {r['cell']} | {r['status']}{' (parada anticipada)' if r['early'] else ''} | {r['attempts']} | "
-                           f"{f(r['pct'], 2)} | {f(r['p50'])} | {f(r['p99'])} | {f(r['max'], 2)} | "
-                           f"{f(r['f1_p50'])} / {f(r['f1_p99'])} / {f(r['f1_max'])} ({r['f1_n'] or 0}) | {f(r['tps'], 0)} | "
-                           f"{json.dumps(r['waits'] or {}, ensure_ascii=False)} |")
-            out.append("")
-        cost = [(pi, p["summaries"].get("cost")) for pi, p in enumerate(P, 1) if p and p["summaries"].get("cost")]
-        comp[m]["cost"] = {pi: c for pi, c in cost}
-        if cost:
-            out += [f"### Coste (sin umbral [PENDIENTE]) con `{m}`", "",
-                    "| Pasada | E8a n=1 p50 s | n=10 | n=50 | n=200 | F1 sin E8a p50 / p99 s | F1 con E8a concurrente p50 / p99 s |", "|---|---|---|---|---|---|---|"]
-            for pi, c in cost:
-                lc = c["lock_cost"]; fl = c["f1_latency"]
-                out.append(f"| {pi} | {lc['n=1']['p50']:.4f} | {lc['n=10']['p50']:.4f} | {lc['n=50']['p50']:.4f} | {lc['n=200']['p50']:.4f} | "
-                           f"{fl['sin_E8a']['p50']:.4f} / {fl['sin_E8a']['p99']:.4f} | {fl['con_E8a_concurrente']['p50']:.4f} / {fl['con_E8a_concurrente']['p99']:.4f} |")
-            out.append("")
-        mixes = [(pi, p["summaries"].get("mix")) for pi, p in enumerate(P, 1) if p and p["summaries"].get("mix")]
-        if mixes:
-            out += [f"### Mezcla 2 x 30 min con `{m}`", "", "| Pasada | Ejecucion | Semilla | Estado | Operaciones | V1..V7 | J-expire (turnos / pasadas) | A-2: pendientes con expires_at <= t_ref (FALLA si >0) | A-2: vencidos tras t_ref (registro) | Precondicion A-1 | SQLSTATE |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-            for pi, mx in mixes:
-                for r in mx["runs"]:
-                    out.append(f"| {pi} | {r['run_index']} | {r.get('seed', 'n/d')} | {r['status']} | {r.get('total_ops')} | {r.get('v_final')} | "
-                               f"{r.get('j_expired_turns', 'n/d')} / {r.get('j_expire_runs', 'n/d')} | {r.get('j_backlog_after_final_run', 'n/d')} | "
-                               f"{r.get('j_expired_after_reference', 'n/d')} | filas={r.get('precondition_rows_before_seed')} V={r.get('precondition_v_after_seed')} | {r.get('sqlstates')} |")
-            out.append("")
-    out += ["## Global PoC-G", "",
-            "PoC-G **no esta aprobada** mientras algun criterio obligatorio siga RECHAZADO o INCONCLUSO para el mecanismo que se adopte. "
-            "Un mecanismo con todos los criterios aprobados en local pasaria a la siguiente fase de validacion (Supabase, funciones reales); "
-            "eso no equivale a aprobar PoC-G en Supabase.", ""]
-    open(os.path.join(R, "VERDICT.md"), "w").write("\n".join(out) + "\n")
-    json.dump(comp, open(os.path.join(R, "comparison.json"), "w"), indent=1, ensure_ascii=False, default=str)
-    print("\n".join(out))
+                out.append(f"| {i} | {r['run_index']} | {r['seed']} | {r['status']} | {f(r.get('app_ops'))} | {f(r.get('app_skips'))} | "
+                           f"{f(r.get('j_expire_runs'))} | {f(r.get('j_expired_turns'))} | {f(r.get('unexpected_results'))} | {r.get('v_final')} | "
+                           f"{f(r.get('a2_pending'))} | {f(r.get('a2_late'))} | {r.get('reconciles')} | {r.get('source')} |")
+                for k, kk in (("app", "app_ops"), ("skip", "app_skips"), ("jr", "j_expire_runs"), ("jt", "j_expired_turns")):
+                    tot[k] += r.get(kk) or 0
+        out += ["", f"Totales: {tot['app']:,} operaciones de aplicacion; {tot['skip']:,} omitidas; {tot['jr']:,} ejecuciones de J-expire; "
+                f"{tot['jt']:,} turnos expirados.".replace(",", "."), ""]
+    for pi, p in enumerate(res.get("P") or [], 1):
+        if p["starv"] and pi == 1:
+            out += ["## Inanicion (C9-7)", "", "| Pasada | Celda | Estado | Intentos | % < T_max | p50 s | p99 s | max s |", "|---|---|---|---|---|---|---|---|"]
+        for c in p["starv"]:
+            out.append(f"| {pi} | {c['scenario']} {c['order']} | {c['status']} | {c.get('attempts')}/{c.get('attempts_planned')} | "
+                       f"{f(c.get('pct_under_tmax'), 2)} | {f((c.get('wait_s') or {}).get('p50'))} | {f((c.get('wait_s') or {}).get('p99'))} | {f(c.get('max_s'), 2)} |")
+    out += ["", "## Alcance", "", "Un consolidado APROBADO (local) significa: los criterios definidos se cumplen en una instancia PostgreSQL 16 local "
+            "con el codigo de prueba de ese commit. No es una validacion en Supabase ni de las funciones de produccion.", ""]
+    return "\n".join(out) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("results", nargs="?", default="results/v036")
+    ap.add_argument("--mech", default="advisory")
+    ap.add_argument("--expect-commit")
+    ap.add_argument("--out-name", default="VERDICT.md")
+    ap.add_argument("--no-write", action="store_true")
+    a = ap.parse_args(argv)
+    res = consolidate(a.results, a.mech, a.expect_commit)
+    md = render(res)
+    if not a.no_write:
+        out = os.path.join(a.results, a.out_name)
+        if os.path.exists(out) and a.out_name == "VERDICT.md" and not os.environ.get("POCG_OVERWRITE_VERDICT"):
+            print(f"[v036_report] {out} ya existe: no se sobrescribe (evidencia historica). Usa --out-name.", file=sys.stderr)
+        else:
+            open(out, "w").write(md)
+            json.dump({k: v for k, v in res.items() if k != "P"}, open(os.path.splitext(out)[0] + ".json", "w"), indent=1, ensure_ascii=False, default=str)
+    print(md)
+    return 0 if res["status"] == CONS_OK else (2 if res["status"] == CONS_INVALID else 1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -33,3 +33,13 @@ modelado declaradas, sin decision explicita. Detalle en `docs/RESOLUCION_v035.md
 | O-6 | `TURN_END` (auxiliar) | Devuelve `NOT_RESERVED` si el turno ya no estaba `reserved` (antes devolvia `OK` siempre). | Permite comprobar que J-expire y el cierre del turno no transicionan los dos. No es una operacion del plan. |
 | O-7 | Mecanismos alternativos | `--lock-mech gate|advisory` (v0.3.1 §3.1). `gate`: CON-38v `pre` no aplica (TURN_END toma R0 compartido y debe esperar a E8a). `advisory`: funciones de prueba `pocg_akey` y `pocg_alock` en `sql/schema.sql`. | Ver `docs/MECANISMOS.md`. No son funciones de produccion. |
 | O-8 | Veredicto C9-3 | Corregido: ahora exige que TODAS las ejecuciones normales esten completas (antes bastaba con que existiera la etapa de inanicion). | Los `VERDICT.md` de v0.3.4 mostraban C9-3 «APROBADO (local)» por error. |
+
+## v0.3.7 (docs/DECISIONES_v037.md)
+
+| Id | Elemento | Desviacion o cambio | Motivo |
+|---|---|---|---|
+| O-6b | `TURN_END` | Devuelve `TURN_EXPIRED` sin confirmar si el turno ya vencio (instante tras R9) y `NOT_FOUND` si el turno no es de la conversacion. | Regla de F5 del maestro v0.3 ("reserved y vigente; si no, TURN_EXPIRED"). Corrige `RESOLUCION_v035.md` §1.2, que la marco PENDIENTE por error. |
+| O-8 | Reinscripcion (C6, C7, B3, B7, M1) | Estados de la inscripcion distinguidos (inexistente / active / pending / removed) con resultados explicitos; R7 X de la fila existente. | Hallazgos H1-H6; decisiones D1-D4. |
+| O-9 | Relaciones entre entidades | C6, C7, B3, B7, C8, UNENROLL, F1 y M1 validan la correspondencia de ids y organizacion; `NOT_FOUND` / `CODE_INVALID` / `INVITATION_INVALID` segun la operacion. | Hallazgos H7-H11, H15-H18. |
+| O-10 | M1 | Toma R2 C del perfil (no estaba en C.5 ni en la aprobacion explicita); valida rol, estado y perfil (D5). | El estado del perfil decide active/suspended; B7 lo cambia con R2 X. |
+| O-11 | UNENROLL | `NOT_FOUND` / `INVALID_STATE_TRANSITION` en vez de `OK` sin transicion. | D7, contrato de C8 en el maestro v0.3. |

@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -14,10 +14,11 @@ def _one(c, sql, *a):
 
 
 class Scn:
-    def __init__(self, id, setup, t2, member, expect, block, post, note="", t1=None):
+    def __init__(self, id, setup, t2, member, expect, block, post, note="", t1=None, race_only=False):
         self.id, self.setup, self.t2, self.member = id, setup, t2, member
         self.expect, self.block, self.post, self.note = expect, block, post, note
         self.t1 = t1                   # v0.3.6: T1 distinto de E8a (K2-2: M1 frente a M1)
+        self.race_only = race_only     # v0.3.7: sin bloqueo observable en orden forzado (dos altas con R3 compartido)
 
     def ops(self, x, mut=None):
         mut = mut or {}
@@ -249,9 +250,10 @@ EXTRA = [
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, pk1,
         note="K-1: E8a sobre un id que un alta concurrente esta creando; en B, M1 debe ESPERAR a E8a (bloqueo por parametro)"),
     Scn("K2-1", s_k2, lambda x: M1(org=x.org, profile=x.pf, new_id=x.NEW, klass=x.K1), lambda x: x.S_old,
-        {"A": A("DEFERRED(active_enrollment)", "REACTIVATED"), "B": A("ANONYMIZED", "CREATED")},
+        {"A": A("DEFERRED(active_enrollment)", "REACTIVATED/CREATED"), "B": A("ANONYMIZED", "CREATED/CREATED")},
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, pk21,
-        note="K-2: reactivar + inscribir frente a E8a; anonimizar es terminal (en B, M1 crea una membresia NUEVA)"),
+        note="K-2: reactivar + inscribir frente a E8a; anonimizar es terminal (en B, M1 crea una membresia NUEVA). "
+             "v0.3.7 D4: con klass, M1 devuelve 'MEMBRESIA/INSCRIPCION' (cambio de contrato documentado; antes solo la membresia)"),
     Scn("K2-1b", s_k2, lambda x: M1(org=x.org, profile=x.pf, new_id=x.NEW), lambda x: x.S_old,
         {"A": A("ANONYMIZED", "REACTIVATED"), "B": A("ANONYMIZED", "CREATED")},
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, pk21b, note="K-2: reactivar (sin clase) frente a E8a"),
@@ -270,3 +272,125 @@ MUT_K = {
                                         required=["K2-1", "K2-1b"]),
 }
 
+
+
+# ------------------------------------------------------------------ v0.3.7: reinscripcion y relaciones (docs/DECISIONES_v037.md)
+# Criterio nuevo V-R (no forma parte de la tabla de C.6). Mismo metodo que V-K: ordenes A/B forzados con el bloqueo esperado
+# observado, carrera libre, invariantes V1-V9 y comprobacion del ESTADO FINAL de la fila (no solo de la ausencia de errores).
+def _enr_row(c, x, eid=None):
+    return c.execute("SELECT id, status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (x.K1, x.S1)).fetchone()
+
+
+def s_r(state, code=False, inv=False, b7=False, other_org=False):
+    """Base + inscripcion (S1, K1) en `state` (None = sin fila). removed lleva removed_at y removal_reason (D6)."""
+    def f(c):
+        x = F.base(c)
+        x.E = None
+        if state:
+            x.E = F.add_enrollment(c, x, x.S1, x.K1, state)
+            if state == "removed":
+                c.execute("UPDATE class_enrollments SET removed_at=now() - interval '1 day', removal_reason='manual' WHERE id=%s", (x.E,))
+        if code: F.add_code(c, x)
+        if inv: F.add_invitation(c, x)
+        if b7:
+            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
+            c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+        x.NEW = F.U()
+        if other_org:          # estudiante SB de OTRA organizacion
+            x.orgB, x.SB = F.U(), F.U()
+            c.execute("INSERT INTO organizations VALUES (%s,'active')", (x.orgB,))
+            c.execute("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'student','active')", (x.SB, x.orgB))
+        return x
+    return f
+
+
+def pr(final_by_order, use=None, inv=None):
+    """Post: estado final de la inscripcion (S1, K1) por orden; opcionalmente use_count del codigo y estado de la invitacion."""
+    def f(c, x, order, o1, o2):
+        r = _enr_row(c, x)
+        got = [r[1] if r else None]
+        want = [final_by_order[order]]
+        if use is not None:
+            got.append(_cnt(c, "SELECT use_count FROM class_join_codes WHERE id=%s", x.code)); want.append(use[order])
+        if inv is not None:
+            got.append(_one(c, "SELECT status FROM invitations WHERE id=%s", x.inv)); want.append(inv[order])
+        n = _cnt(c, "SELECT count(*) FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K1, x.S1)
+        errs = [] if got == want else [f"post: (inscripcion, uso, invitacion)={got}, esperado {want}"]
+        if n > 1: errs.append(f"post: {n} filas para (K1, S1)")
+        if r and r[1] != "removed" and x.E and str(r[0]) != str(x.E):
+            errs.append("post: la reactivacion creo otra fila en lugar de reutilizar la historica")
+        return errs
+    return f
+
+
+def pr_m1(order_member):
+    def f(c, x, order, o1, o2):
+        mem = x.S1 if order_member[order] == "S1" else x.NEW
+        st = _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K1, mem)
+        old = _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K1, x.S1)
+        want = ("active", "active") if order == "A" else ("active", "removed")
+        return [] if (st, old) == want else [f"post: (inscripcion de la membresia final, inscripcion de S1)={(st, old)}, esperado {want}"]
+    return f
+
+
+def px(c, x, order, o1, o2):
+    n = _cnt(c, "SELECT count(*) FROM class_enrollments WHERE student_membership_id=%s", x.SB)
+    return [] if n == 0 else [f"post: inscripcion cruzada creada ({n})"]
+
+
+_UN = lambda x, skip=(): Unenroll(student=x.S1, klass=x.K1, enrollment=x.E, skip=skip)
+_C7 = lambda x, skip=(): C7(student=x.S1, klass=x.K1, skip=skip)
+_C6 = lambda x, skip=(): C6(student=x.S1, klass=x.K1, code=x.code, skip=skip)
+_B3 = lambda x, skip=(): B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, skip=skip)
+_B7 = lambda x, skip=(): B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, skip=skip)
+_S1 = lambda x: x.S1
+
+EXTRA_R = [
+    # UNENROLL frente a reinscripcion (T1 = UNENROLL)
+    Scn("R-UN-C7", s_r("active"), _C7, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED")},
+        {"A": ("T1", "R7"), "B": ("T2", "R7")}, pr({"A": "removed", "B": "active"}), t1=_UN,
+        note="R3 y R4 compartidos: serializa R7 X; en B, C7 relee la fila retirada bajo R7 y la reactiva"),
+    Scn("R-UN-C6", s_r("active", code=True), _C6, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED_PENDING")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "pending"}, use={"A": 0, "B": 1}), t1=_UN,
+        note="D1: activa -> exito idempotente sin gastar uso; retirada -> pending gastando un uso"),
+    Scn("R-UN-B3", s_r("active", inv=True), _B3, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "active"}, inv={"A": "accepted", "B": "accepted"}), t1=_UN),
+    Scn("R-UN-B7", s_r("active", inv=True, b7=True), _B7, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "active"}, inv={"A": "accepted", "B": "accepted"}), t1=_UN),
+    # dos reinscripciones simultaneas de la misma fila retirada
+    Scn("R-RE-C7C7", s_r("removed"), _C7, _S1, {"A": A("ALREADY_ENROLLED", "REACTIVATED"), "B": A("REACTIVATED", "ALREADY_ENROLLED")},
+        {"A": ("T1", "R7"), "B": ("T2", "R7")}, pr({"A": "active", "B": "active"}), t1=_C7,
+        note="las dos comparten R3/R4: R7 X decide; la segunda ve la fila ya activa"),
+    Scn("R-RE-C6B3", s_r("removed", code=True, inv=True), _B3, _S1,
+        {"A": A("ALREADY_ENROLLED", "REACTIVATED"), "B": A("REACTIVATED_PENDING", "PROMOTED")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")},
+        pr({"A": "active", "B": "active"}, use={"A": 0, "B": 1}, inv={"A": "accepted", "B": "accepted"}), t1=_C6),
+    # dos altas simultaneas sin fila previa (solo carrera: con R3 compartido no hay espera observable antes del INSERT)
+    Scn("R-CR-C7C7", s_r(None), _C7, _S1, {"A": A("ALREADY_ENROLLED", "OK"), "B": A("OK", "ALREADY_ENROLLED")},
+        {"A": ("T1", "R7"), "B": ("T2", "R7")}, pr({"A": "active", "B": "active"}), t1=_C7, race_only=True,
+        note="el perdedor espera al INSERT del ganador (indice unico), relee y bloquea la fila con R7 X"),
+    # E8a frente a la reactivacion de una inscripcion (T1 = E8a sobre S1)
+    Scn("R-E8a-C7", s_r("removed"), _C7, _S1, {"A": A("DEFERRED(active_enrollment)", "REACTIVATED"), "B": A("ANONYMIZED", "NOT_FOUND")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "active", "B": "removed"})),
+    Scn("R-E8a-C6", s_r("removed", code=True), _C6, _S1,
+        {"A": A("DEFERRED(pending_enrollment)", "REACTIVATED_PENDING"), "B": A("ANONYMIZED", "CODE_INVALID")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "pending", "B": "removed"}, use={"A": 1, "B": 0})),
+    Scn("R-E8a-B3", s_r("removed", inv=True), _B3, _S1,
+        {"A": A("DEFERRED(active_enrollment)", "REACTIVATED"), "B": A("ANONYMIZED", "INVITATION_INVALID")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "active", "B": "removed"}, inv={"A": "accepted", "B": "pending"})),
+    Scn("R-E8a-M1", s_r("removed"), lambda x: M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, klass=x.K1), _S1,
+        {"A": A("DEFERRED(active_enrollment)", "ALREADY_MEMBER/REACTIVATED"), "B": A("ANONYMIZED", "CREATED/CREATED")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr_m1({"A": "S1", "B": "NEW"}),
+        note="D4: M1 con membresia activa asegura la inscripcion; en B, anonimizar es terminal y M1 crea membresia e inscripcion nuevas"),
+    # identificadores de otra organizacion bajo concurrencia: nunca se crea la relacion cruzada
+    Scn("R-X-ORG", s_r(None, other_org=True), lambda x: C7(student=x.SB, klass=x.K1), lambda x: x.SB,
+        {"A": A("ANONYMIZED", "NOT_FOUND"), "B": A("ANONYMIZED", "NOT_FOUND")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, px,
+        note="C7 de un estudiante de otra organizacion frente a E8a de ese estudiante"),
+]
+EXTRA_R_BY_ID = {s.id: s for s in EXTRA_R}
+MUT_R = {
+    "MUT-R1_conflicto_como_inscrito": dict(name="MUT-R1_conflicto_como_inscrito", legacy_enroll=True,
+                                           required=["R-UN-C7", "R-RE-C7C7", "R-E8a-C7"]),
+    "MUT-R2_sin_R7": dict(name="MUT-R2_sin_R7", skip=("R7",), skip_t2=("R7",), required=["R-UN-C7", "R-RE-C7C7"]),
+}

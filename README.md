@@ -99,3 +99,10 @@ Criterios de C.9 en `pocg/verdict.py`. Pruebas de validez del arnes: confirmacio
 - Documentos: `docs/DECISIONES_v036.md` (decisiones), `docs/AUDITORIA_COBERTURA_v036.md` y `docs/INFORME_v036.md`
   (veredicto por criterio y limitaciones).
 - Resultado: todos los criterios aprobados en PostgreSQL 16 **local** con `advisory`. No valida Supabase ni producción.
+
+### v0.3.7 (correccion de los hallazgos de la auditoria independiente)
+
+Reinscripcion tras UNENROLL, relaciones entre entidades (multi-tenant), M1 (rol/estado/perfil), TURN_END con turnos vencidos (regla de
+F5), contador de la mezcla por unidades y consolidado endurecido. Detalle: `docs/DECISIONES_v037.md`. Bateria: `scripts/v037.sh A|B|C|D`
+(`results/v037/`); consolidado: `tools/v036_report.py results/v037 --expect-commit <sha>`; pruebas del consolidado:
+`tools/test_v036_report.py`. La evidencia de v0.3.6 (`results/v036/`) queda como historica.

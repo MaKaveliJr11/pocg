@@ -215,7 +215,8 @@ def run_j_expire(rig, j_race_reps=20, seed=0):
         if r["result"] != "NOT_RESERVED" or st != "expired": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado NOT_RESERVED/expired)")
     out.append(_jcase(rig, "J-3a J-expire primero vs TURN_END", j3a))
 
-    def j3b(rec):   # el cierre retiene: J lo salta sin esperar; una sola transicion
+    def j3b(rec):   # el cierre retiene: J lo salta sin esperar. v0.3.7 (H12, regla de F5): el turno esta vencido, asi que TURN_END
+        #             devuelve TURN_EXPIRED sin confirmarlo; queda reserved hasta la siguiente pasada de J, que lo marca expired.
         with rig.fx.transaction():
             x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1); t = F.add_turn(rig.fx, cv, "reserved", PAST)
         tt = TurnTerminator(conversation=cv, turn=t)
@@ -224,15 +225,32 @@ def run_j_expire(rig, j_race_reps=20, seed=0):
         got = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(10)}
         dt = time.monotonic() - tm
         r = rig.s1.submit(tt.run_rest).result(30)
+        mid = _st(rig.fx, [t])[str(t)]
         again = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(30)}
         st = _st(rig.fx, [t])[str(t)]
-        rec.update(hold=h["state"], j_took=str(t) in got, j_elapsed_s=dt, tt_result=r["result"], j_again=str(t) in again, final=st)
-        if str(t) in got or str(t) in again: rec["failures"].append("behavior:J-expire transiciono un turno retenido/cerrado")
+        rec.update(hold=h["state"], j_took=str(t) in got, j_elapsed_s=dt, tt_result=r["result"], after_tt=mid, j_again=str(t) in again, final=st)
+        if str(t) in got: rec["failures"].append("behavior:J-expire transiciono un turno retenido")
         if dt > 2.0: rec["failures"].append(f"behavior:J-expire espero {dt:.2f}s")
-        if r["result"] != "OK" or st != "committed": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado OK/committed)")
-    out.append(_jcase(rig, "J-3b TURN_END primero vs J-expire", j3b))
+        if r["result"] != "TURN_EXPIRED" or mid != "reserved": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={mid} (esperado TURN_EXPIRED/reserved)")
+        if str(t) not in again or st != "expired": rec["failures"].append(f"behavior:la pasada siguiente de J no lo expiro (estado={st})")
+    out.append(_jcase(rig, "J-3b TURN_END primero vs J-expire (turno vencido)", j3b))
 
-    def j4(rec):   # carrera libre TURN_END frente a J-expire sobre un turno vencido: exactamente una transicion, nunca se pisa un cierre
+    def j3c(rec):   # v0.3.7: turno VIGENTE: TURN_END lo confirma y J-expire no lo toca (contraste de J-3b)
+        with rig.fx.transaction():
+            x = F.base(rig.fx); cv = F.add_conversation(rig.fx, x, x.S1); t = F.add_turn(rig.fx, cv, "reserved")
+        tt = TurnTerminator(conversation=cv, turn=t)
+        h = rig.s1.submit(tt.run_hold).result(30)
+        got = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(10)}
+        r = rig.s1.submit(tt.run_rest).result(30)
+        again = {str(i) for i in rig.s2.submit(lambda c: j_expire_batch(c)).result(30)}
+        st = _st(rig.fx, [t])[str(t)]
+        rec.update(hold=h["state"], tt_result=r["result"], j_took=str(t) in got or str(t) in again, final=st)
+        if r["result"] != "OK" or st != "committed" or rec["j_took"]:
+            rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} J={rec['j_took']} (esperado OK/committed, J sin tocarlo)")
+    out.append(_jcase(rig, "J-3c TURN_END sobre turno vigente", j3c))
+
+    def j4(rec):   # carrera libre TURN_END frente a J-expire sobre un turno VENCIDO: nunca se confirma (H12); a lo sumo una
+        #            transicion; tras una pasada posterior de J el turno queda expired
         rng = _random.Random(f"{seed}:J-4")
         tally = {}
         for i in range(j_race_reps):
@@ -248,9 +266,14 @@ def run_j_expire(rig, j_race_reps=20, seed=0):
             ra, rb = fa.result(config.OP_TIMEOUT), fb.result(config.OP_TIMEOUT)
             st = _st(rig.fx, [t])[str(t)]
             j_took = str(t) in rb
-            key = f"TT={ra['result']}|J={'expired' if j_took else '-'}|final={st}"
+            rig.s2.submit(lambda c: j_expire_batch(c)).result(30)
+            fin = _st(rig.fx, [t])[str(t)]
+            key = f"TT={ra['result']}|J={'expired' if j_took else '-'}|tras_carrera={st}|final={fin}"
             tally[key] = tally.get(key, 0) + 1
-            ok = (ra["result"] == "OK" and not j_took and st == "committed") or (ra["result"] == "NOT_RESERVED" and j_took and st == "expired")
+            # resultados validos: J primero (TURN_END ve expired -> NOT_RESERVED); TURN_END primero sin escribir (TURN_EXPIRED) y J
+            # despues lo expira en la misma carrera; o TURN_END retiene, J lo salta y lo expira la pasada posterior. Nunca committed.
+            ok = ((ra["result"] == "NOT_RESERVED" and j_took and st == "expired") or
+                  (ra["result"] == "TURN_EXPIRED" and st == ("expired" if j_took else "reserved"))) and fin == "expired"
             if not ok or ra["sqlstate"]:
                 rec["failures"].append(f"behavior:iteracion {i}: {key} sqlstate={ra['sqlstate']}")
         rec.update(reps=j_race_reps, outcomes=tally)

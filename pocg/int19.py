@@ -168,6 +168,41 @@ def run(rig, run_, seed, n_valid, writer):
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
     writer.write(rec); results.append(rec)
+    # ---- V8 y V9 (v0.3.7): control negativo en un ESQUEMA AUXILIAR (no toca el esquema de la etapa: A1-R2 necesita las
+    # corrupciones que INT-19 deja en el). Relaciones cruzadas inyectadas a mano: una inscripcion de un estudiante de la
+    # organizacion B en una clase de A, una inscripcion de un PROFESOR y una conversacion de B sobre una actividad de A.
+    rec = dict(kind="int19", scenario="INT-19-V8V9-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    aux = run_.schema + "_v8"
+    try:
+        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
+        with db.connect(aux, "v8-aux") as c:
+            c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
+            x = F.base(c)
+            orgB, SB = F.U(), F.U()
+            c.execute("INSERT INTO organizations VALUES (%s,'active')", (orgB,))
+            c.execute("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'student','active')", (SB, orgB))
+            clean = verify.v_summary(verify.run_v(c, org=None))
+            F.add_enrollment(c, x, SB, x.K1, "active")            # V8: otra organizacion
+            F.add_enrollment(c, x, x.P1, x.K3, "active")          # V8: rol profesor
+            F.add_conversation(c, x, SB)                          # V9: conversacion cruzada
+            vb = verify.run_v(c, org=orgB); va = verify.run_v(c, org=x.org); vg = verify.run_v(c, org=None)
+            rec.update(v_before=clean, v_orgA=verify.v_summary(va), v_orgB=verify.v_summary(vb), v_global=verify.v_summary(vg))
+            if clean.get("V8") or clean.get("V9"):
+                rec["failures"].append(f"false_positive:V8/V9 con datos validos {clean}")
+            if len(vb["V8"]) != 1 or len(va["V8"]) != 1 or len(vb["V9"]) != 1:
+                rec["failures"].append(f"undetected:V8/V9 no detectaron las relaciones cruzadas A={rec['v_orgA']} B={rec['v_orgB']}")
+            if len(vg["V8"]) != 2 or len(vg["V9"]) != 1:
+                rec["failures"].append(f"undetected:V8/V9 globales {rec['v_global']}")
+    except Exception as e:
+        rec["inconclusive"].append(f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+                a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
+        except Exception: pass
+    rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
+    writer.write(rec); results.append(rec)
     # ---- autoprueba de V5 con estados falsificados
     rec = dict(kind="int19", scenario="INT-19-V5-selftest", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     try:

@@ -41,14 +41,25 @@ SPEC = {
     "UNENROLL": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],
     "TURN_END": [("R8", "X", "conversation"), ("R9", "X", "turn")],
     # K-2 (v0.3.6): alta/reactivacion de membresia (docs/DECISIONES_v036.md §2.2). R3S = ranura (organizacion, usuario), R3 sub 0.
-    "M1": [("R1", "C", "org"), ("R3S", "X", "slot"), ("R3", "X", "m1_members")],
-    "M1_class": [("R1", "C", "org"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass")],
+    # v0.3.7 (docs/DECISIONES_v037.md §3): M1 toma R2 C del perfil (D5: el estado del perfil decide active/suspended).
+    "M1": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members")],
+    "M1_class": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass")],
     "F7": [("R3", "C", "student"), ("R4", "C", "klass")],
+    # v0.3.7: rutas de REACTIVACION de una inscripcion retirada. Mismos bloqueos que la ruta de alta + R7 X de la fila (clase,
+    # estudiante) existente, descubierta sin bloquear y bloqueada por id antes de HOLD (el id es unico, inmutable y no se borra).
+    "C6_re": [("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "code"), ("R7", "X", "pair_enrollment")],
+    "C7_re": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "pair_enrollment")],
+    "B3_re": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+    "B7_re": [("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+    "M1_class_re": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass"),
+                    ("R7", "X", "m1_pair_enrollments")],
 }
 OP_CLASS = {"E8a_student": E8a, "E8a_teacher": E8a, "C1": C1, "C3": C3, "C4": C4, "C6": C6, "C7": C7, "C8": C8, "B3": B3,
             "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll,
-            "M1": M1, "M1_class": M1}
-EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED"}   # resto: OK
+            "M1": M1, "M1_class": M1, "C6_re": C6, "C7_re": C7, "B3_re": B3, "B7_re": B7, "M1_class_re": M1}
+EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED/CREATED",
+                   "C6_re": "REACTIVATED_PENDING", "C7_re": "REACTIVATED", "B3_re": "REACTIVATED", "B7_re": "REACTIVATED",
+                   "M1_class_re": "ALREADY_MEMBER/REACTIVATED"}   # resto: OK
 # (operacion, rango) cuya omision DEBE detectar la guardia de escritura (el rango protege una escritura de esa operacion).
 # El resto de rangos protegen lecturas/orden (p. ej. E8a R4 C frente a C3); su omision la detecta la auditoria.
 GUARD_EXPECTED = {
@@ -59,6 +70,12 @@ GUARD_EXPECTED = {
     ("F1", "R3"), ("F1", "R8"), ("ARCHIVE", "R3"), ("ARCHIVE", "R4"), ("UNENROLL", "R3"), ("UNENROLL", "R7"),
     ("TURN_END", "R9"),
     ("M1", "R1"), ("M1", "R3S"), ("M1", "R3"), ("M1_class", "R1"), ("M1_class", "R3S"), ("M1_class", "R3"), ("M1_class", "R4"),
+    # v0.3.7: R2 protege el INSERT de memberships (D5); la reactivacion de una inscripcion exige R7 X, R3 y R4 (guardia)
+    ("M1", "R2"), ("M1_class", "R2"),
+    ("C6_re", "R3"), ("C6_re", "R4"), ("C6_re", "R6"), ("C6_re", "R7"), ("C7_re", "R3"), ("C7_re", "R4"), ("C7_re", "R7"),
+    ("B3_re", "R3"), ("B3_re", "R4"), ("B3_re", "R6"), ("B3_re", "R7"),
+    ("B7_re", "R2"), ("B7_re", "R3"), ("B7_re", "R4"), ("B7_re", "R6"), ("B7_re", "R7"),
+    ("M1_class_re", "R3"), ("M1_class_re", "R4"), ("M1_class_re", "R7"),
 }
 # Escrituras DECLARADAS por operacion (tabla, operacion). v0.3.6: la auditoria D6 (tools/xaudit_dynamic.py) las contrasta con las
 # escrituras REGISTRADAS por un disparador instalado desde el catalogo (fuente independiente de SPEC).
@@ -72,12 +89,18 @@ WRITES = {
     "UNENROLL": {("class_enrollments", "UPDATE")}, "TURN_END": {("help_turns", "UPDATE")}, "F7": set(),
     "M1": {("memberships", "INSERT"), ("memberships", "UPDATE")},
     "M1_class": {("memberships", "INSERT"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT")},
+    # v0.3.7: la reactivacion de inscripciones es un UPDATE de class_enrollments
+    "C6_re": {("class_enrollments", "UPDATE"), ("class_join_codes", "UPDATE")}, "C7_re": {("class_enrollments", "UPDATE")},
+    "B3_re": {("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
+    "B7_re": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
+    "M1_class_re": {("memberships", "UPDATE"), ("class_enrollments", "UPDATE")},   # D6 (v0.3.7) detecto la omision del UPDATE de memberships
 }
 # (rango, subespacio) de la clave de cada recurso de SPEC: la tabla del recurso decide el subespacio (R6: invitacion 1, codigo 2).
 RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1), "new_teacher": (3, 1), "student": (3, 1),
           "m1_members": (3, 1), "slot": SLOT_NS, "klass": (4, 1), "classes_of_member": (4, 1), "assignment": (5, 1),
           "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
-          "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1)}
+          "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1),
+          "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1)}
 
 
 def _ids(c, sql, *a):
@@ -96,6 +119,11 @@ RESOLVE = {
     "conversation_of": lambda c, p: _ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                                          p["assignment"], p["student"]),   # el fixture de F1 la crea antes (F1: ON CONFLICT DO NOTHING)
     "slot": lambda c, p: [("slot", p["org"], p["profile"])],
+    "pair_enrollment": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s",
+                                         p["klass"], p["student"]),
+    "m1_pair_enrollments": lambda c, p: _ids(c, "SELECT e.id FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
+                                             "WHERE e.class_id=%s AND m.organization_id=%s AND m.user_id=%s AND m.anonymized_at IS NULL",
+                                             p["klass"], p["org"], p["profile"]),
     "m1_members": lambda c, p: sorted({str(p["new_id"])} | {str(u) for u in _ids(
         c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", p["org"], p["profile"])}),
 }
@@ -137,6 +165,19 @@ def _fixture(c, opname):
         p = dict(org=x.org, profile=prof, new_id=F.U())
         if opname == "M1_class": p["klass"] = x.K1
         return p
+    # v0.3.7: rutas de reactivacion: la inscripcion (S1, K1) existe y esta retirada
+    if opname.endswith("_re"):
+        e = F.add_enrollment(c, x, x.S1, x.K1, "removed")
+        c.execute("UPDATE class_enrollments SET removed_at=now(), removal_reason='manual' WHERE id=%s", (e,))
+        if opname == "C6_re": F.add_code(c, x); return dict(student=x.S1, klass=x.K1, code=x.code)
+        if opname == "C7_re": return dict(student=x.S1, klass=x.K1)
+        if opname == "B3_re": F.add_invitation(c, x); return dict(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv)
+        if opname == "B7_re":
+            F.add_invitation(c, x)
+            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
+            c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+            return dict(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv)
+        if opname == "M1_class_re": return dict(org=x.org, profile=x.prof_S1, new_id=F.U(), klass=x.K1)
     raise ValueError(opname)
 
 
@@ -247,6 +288,14 @@ def static_checks():
     rec["lock_functions_with_exception_block"] = exc; rec["ops_subtransactions"] = sp
     if exc: rec["failures"].append(f"coverage:funciones que toman bloqueos dentro de un bloque EXCEPTION: {exc}")
     if sp: rec["failures"].append(f"coverage:operaciones con subtransacciones: {sp}")
+    # v0.3.7: orden global. Cada ruta de la matriz adquiere los rangos en orden NO decreciente de (rango, subespacio)
+    # (R3S = R3 sub 0 va antes de R3 sub 1). Con las claves de cada llamada ordenadas (pocg_alock), ninguna pareja de transacciones
+    # puede esperarse en ciclo por bloqueos de aviso. Las comparaciones de mismo rango usan la misma llamada o el mismo recurso.
+    order_key = lambda r: (int(r[1]) if r != "R3S" else 3, 0 if r == "R3S" else 1)
+    bad_order = [f"{k}: {[r for r, _, _ in v]}" for k, v in SPEC.items()
+                 if any(order_key(a) > order_key(b) for (a, _, _), (b, _, _) in zip(v, v[1:]))]
+    rec["global_order_violations"] = bad_order
+    if bad_order: rec["failures"].append(f"coverage:rutas que no respetan el orden global R1-R9: {bad_order}")
     xact_used = OPS.MECH == "advisory"
     rec["note"] = "coverage.py usa bloqueos de sesion SOLO en TX-9 (contraste deliberado)"
     rec["status"] = FAIL if rec["failures"] else PASS

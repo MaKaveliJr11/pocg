@@ -51,11 +51,11 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    230,
-    247,
-    248,
-    249,
-    275
+    272,
+    289,
+    290,
+    291,
+    317
    ]
   },
   {
@@ -85,8 +85,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    296,
-    297
+    338,
+    339
    ]
   },
   {
@@ -116,8 +116,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    313,
-    314
+    355,
+    356
    ]
   },
   {
@@ -147,8 +147,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    332,
-    333
+    374,
+    375
    ]
   },
   {
@@ -165,6 +165,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "code": [
@@ -179,6 +183,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "missing_in_code": [],
@@ -186,9 +194,10 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    347,
-    348,
-    349
+    401,
+    402,
+    403,
+    404
    ]
   },
   {
@@ -201,6 +210,10 @@
     [
      "R4",
      "C"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "code": [
@@ -211,6 +224,10 @@
     [
      "R4",
      "C"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "missing_in_code": [],
@@ -218,8 +235,9 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    372,
-    373
+    427,
+    428,
+    429
    ]
   },
   {
@@ -257,9 +275,9 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    392,
-    393,
-    394
+    450,
+    451,
+    452
    ]
   },
   {
@@ -280,6 +298,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "code": [
@@ -298,6 +320,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "missing_in_code": [],
@@ -305,10 +331,11 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    411,
-    412,
-    413,
-    414
+    474,
+    475,
+    476,
+    477,
+    478
    ]
   },
   {
@@ -329,6 +356,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "code": [
@@ -347,6 +378,10 @@
     [
      "R6",
      "X"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "missing_in_code": [],
@@ -354,10 +389,11 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    433,
-    434,
-    435,
-    436
+    500,
+    501,
+    502,
+    503,
+    504
    ]
   },
   {
@@ -419,12 +455,12 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    458,
-    459,
-    460,
-    461,
-    462,
-    470
+    527,
+    528,
+    529,
+    530,
+    531,
+    547
    ]
   },
   {
@@ -435,6 +471,10 @@
      "C"
     ],
     [
+     "R2",
+     "C"
+    ],
+    [
      "R3S",
      "X"
     ],
@@ -445,6 +485,10 @@
     [
      "R4",
      "C"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "code": [
@@ -453,6 +497,10 @@
      "C"
     ],
     [
+     "R2",
+     "C"
+    ],
+    [
      "R3S",
      "X"
     ],
@@ -463,6 +511,10 @@
     [
      "R4",
      "C"
+    ],
+    [
+     "R7",
+     "X"
     ]
    ],
    "missing_in_code": [],
@@ -470,10 +522,12 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    495,
-    496,
-    500,
-    502
+    576,
+    577,
+    578,
+    582,
+    584,
+    585
    ]
   },
   {
@@ -503,8 +557,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    542,
-    543
+    636,
+    637
    ]
   },
   {
@@ -534,8 +588,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    555,
-    556
+    658,
+    659
    ]
   },
   {
@@ -573,9 +627,9 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    567,
-    568,
-    569
+    672,
+    673,
+    674
    ]
   },
   {
@@ -605,8 +659,8 @@
    "same_order": true,
    "table_rank_mismatch": [],
    "lines": [
-    582,
-    583
+    692,
+    693
    ]
   }
  ],
@@ -914,7 +968,7 @@
   },
   {
    "file": "pocg/behaviors.py",
-   "line": 286,
+   "line": 309,
    "op": "INSERT",
    "table": "help_turns",
    "enclosing": [
@@ -945,7 +999,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 108,
+   "line": 136,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -955,7 +1009,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 124,
+   "line": 152,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -965,7 +1019,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 125,
+   "line": 153,
    "op": "UPDATE",
    "table": "profiles",
    "enclosing": [
@@ -975,7 +1029,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 136,
+   "line": 164,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -986,7 +1040,37 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 508,
+   "line": 171,
+   "op": "UPDATE",
+   "table": "class_enrollments",
+   "enclosing": [
+    "_fixture"
+   ],
+   "category": "ARNES: datos de prueba de la auditoria / colisiones"
+  },
+  {
+   "file": "pocg/coverage.py",
+   "line": 177,
+   "op": "UPDATE",
+   "table": "memberships",
+   "enclosing": [
+    "_fixture"
+   ],
+   "category": "ARNES: datos de prueba de la auditoria / colisiones"
+  },
+  {
+   "file": "pocg/coverage.py",
+   "line": 178,
+   "op": "UPDATE",
+   "table": "profiles",
+   "enclosing": [
+    "_fixture"
+   ],
+   "category": "ARNES: datos de prueba de la auditoria / colisiones"
+  },
+  {
+   "file": "pocg/coverage.py",
+   "line": 549,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1183,6 +1267,26 @@
   {
    "file": "pocg/int19.py",
    "line": 178,
+   "op": "INSERT",
+   "table": "organizations",
+   "enclosing": [
+    "run"
+   ],
+   "category": "ARNES: corrupciones deliberadas de INT-19 y datos validos"
+  },
+  {
+   "file": "pocg/int19.py",
+   "line": 179,
+   "op": "INSERT",
+   "table": "memberships",
+   "enclosing": [
+    "run"
+   ],
+   "category": "ARNES: corrupciones deliberadas de INT-19 y datos validos"
+  },
+  {
+   "file": "pocg/int19.py",
+   "line": 205,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1191,8 +1295,148 @@
    "category": "ARNES: corrupciones deliberadas de INT-19 y datos validos"
   },
   {
+   "file": "pocg/integrity.py",
+   "line": 43,
+   "op": "UPDATE",
+   "table": "class_enrollments",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 47,
+   "op": "UPDATE",
+   "table": "memberships",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 48,
+   "op": "UPDATE",
+   "table": "profiles",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 51,
+   "op": "INSERT",
+   "table": "organizations",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 52,
+   "op": "INSERT",
+   "table": "profiles",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 53,
+   "op": "INSERT",
+   "table": "memberships",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 54,
+   "op": "INSERT",
+   "table": "memberships",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 56,
+   "op": "INSERT",
+   "table": "classes",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 57,
+   "op": "INSERT",
+   "table": "assignments",
+   "enclosing": [
+    "_world"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 118,
+   "op": "UPDATE",
+   "table": "memberships",
+   "enclosing": [],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 205,
+   "op": "INSERT",
+   "table": "assignments",
+   "enclosing": [],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 227,
+   "op": "INSERT",
+   "table": "profiles",
+   "enclosing": [
+    "_pending_profile"
+   ],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 241,
+   "op": "INSERT",
+   "table": "profiles",
+   "enclosing": [],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 244,
+   "op": "INSERT",
+   "table": "profiles",
+   "enclosing": [],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
+   "file": "pocg/integrity.py",
+   "line": 250,
+   "op": "UPDATE",
+   "table": "memberships",
+   "enclosing": [],
+   "category": "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)"
+  },
+  {
    "file": "pocg/mix.py",
-   "line": 30,
+   "line": 46,
    "op": "INSERT",
    "table": "organizations",
    "enclosing": [
@@ -1203,7 +1447,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 35,
+   "line": 51,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1214,7 +1458,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 37,
+   "line": 53,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1225,42 +1469,9 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 45,
+   "line": 61,
    "op": "INSERT",
    "table": "classes",
-   "enclosing": [
-    "__init__",
-    "World"
-   ],
-   "category": "ARNES: mundo inicial de la mezcla"
-  },
-  {
-   "file": "pocg/mix.py",
-   "line": 46,
-   "op": "INSERT",
-   "table": "assignments",
-   "enclosing": [
-    "__init__",
-    "World"
-   ],
-   "category": "ARNES: mundo inicial de la mezcla"
-  },
-  {
-   "file": "pocg/mix.py",
-   "line": 47,
-   "op": "INSERT",
-   "table": "class_join_codes",
-   "enclosing": [
-    "__init__",
-    "World"
-   ],
-   "category": "ARNES: mundo inicial de la mezcla"
-  },
-  {
-   "file": "pocg/mix.py",
-   "line": 55,
-   "op": "INSERT",
-   "table": "class_enrollments",
    "enclosing": [
     "__init__",
     "World"
@@ -1271,6 +1482,39 @@
    "file": "pocg/mix.py",
    "line": 62,
    "op": "INSERT",
+   "table": "assignments",
+   "enclosing": [
+    "__init__",
+    "World"
+   ],
+   "category": "ARNES: mundo inicial de la mezcla"
+  },
+  {
+   "file": "pocg/mix.py",
+   "line": 63,
+   "op": "INSERT",
+   "table": "class_join_codes",
+   "enclosing": [
+    "__init__",
+    "World"
+   ],
+   "category": "ARNES: mundo inicial de la mezcla"
+  },
+  {
+   "file": "pocg/mix.py",
+   "line": 71,
+   "op": "INSERT",
+   "table": "class_enrollments",
+   "enclosing": [
+    "__init__",
+    "World"
+   ],
+   "category": "ARNES: mundo inicial de la mezcla"
+  },
+  {
+   "file": "pocg/mix.py",
+   "line": 79,
+   "op": "INSERT",
    "table": "profiles",
    "enclosing": [
     "pf",
@@ -1281,7 +1525,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 63,
+   "line": 80,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1292,7 +1536,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 66,
+   "line": 83,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -1303,7 +1547,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 67,
+   "line": 84,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1314,7 +1558,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 108,
+   "line": 126,
    "op": "INSERT",
    "table": "invitations",
    "enclosing": [
@@ -1324,7 +1568,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 129,
+   "line": 147,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -1334,7 +1578,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 130,
+   "line": 148,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1344,7 +1588,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 131,
+   "line": 149,
    "op": "INSERT",
    "table": "invitations",
    "enclosing": [
@@ -1354,7 +1598,7 @@
   },
   {
    "file": "pocg/mix.py",
-   "line": 163,
+   "line": 183,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -1365,7 +1609,30 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 268,
+   "line": 157,
+   "op": "INSERT",
+   "table": "class_enrollments",
+   "enclosing": [
+    "r",
+    "ensure_enrollment",
+    "Op"
+   ],
+   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
+  },
+  {
+   "file": "pocg/ops.py",
+   "line": 173,
+   "op": "UPDATE",
+   "table": "class_enrollments",
+   "enclosing": [
+    "ensure_enrollment",
+    "Op"
+   ],
+   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
+  },
+  {
+   "file": "pocg/ops.py",
+   "line": 310,
    "op": "UPDATE",
    "table": "class_enrollments",
    "enclosing": [
@@ -1376,7 +1643,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 270,
+   "line": 312,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1387,7 +1654,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 283,
+   "line": 325,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1398,7 +1665,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 302,
+   "line": 344,
    "op": "INSERT",
    "table": "classes",
    "enclosing": [
@@ -1409,7 +1676,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 322,
+   "line": 364,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1420,7 +1687,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 338,
+   "line": 380,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1431,19 +1698,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 358,
-   "op": "INSERT",
-   "table": "class_enrollments",
-   "enclosing": [
-    "n",
-    "body",
-    "C6"
-   ],
-   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
-  },
-  {
-   "file": "pocg/ops.py",
-   "line": 363,
+   "line": 417,
    "op": "UPDATE",
    "table": "class_join_codes",
    "enclosing": [
@@ -1454,19 +1709,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 381,
-   "op": "INSERT",
-   "table": "class_enrollments",
-   "enclosing": [
-    "n",
-    "body",
-    "C7"
-   ],
-   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
-  },
-  {
-   "file": "pocg/ops.py",
-   "line": 402,
+   "line": 462,
    "op": "UPDATE",
    "table": "class_enrollments",
    "enclosing": [
@@ -1477,18 +1720,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 420,
-   "op": "INSERT",
-   "table": "class_enrollments",
-   "enclosing": [
-    "body",
-    "B3"
-   ],
-   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
-  },
-  {
-   "file": "pocg/ops.py",
-   "line": 423,
+   "line": 488,
    "op": "UPDATE",
    "table": "invitations",
    "enclosing": [
@@ -1499,7 +1731,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 442,
+   "line": 512,
    "op": "UPDATE",
    "table": "profiles",
    "enclosing": [
@@ -1510,7 +1742,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 443,
+   "line": 513,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1521,18 +1753,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 444,
-   "op": "INSERT",
-   "table": "class_enrollments",
-   "enclosing": [
-    "body",
-    "B7"
-   ],
-   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
-  },
-  {
-   "file": "pocg/ops.py",
-   "line": 447,
+   "line": 516,
    "op": "UPDATE",
    "table": "invitations",
    "enclosing": [
@@ -1543,7 +1764,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 468,
+   "line": 545,
    "op": "INSERT",
    "table": "conversations",
    "enclosing": [
@@ -1554,7 +1775,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 474,
+   "line": 551,
    "op": "INSERT",
    "table": "help_turns",
    "enclosing": [
@@ -1565,7 +1786,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 519,
+   "line": 610,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1576,7 +1797,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 523,
+   "line": 614,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1587,22 +1808,10 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 528,
-   "op": "INSERT",
-   "table": "class_enrollments",
-   "enclosing": [
-    "body",
-    "M1"
-   ],
-   "category": "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001"
-  },
-  {
-   "file": "pocg/ops.py",
-   "line": 545,
+   "line": 648,
    "op": "UPDATE",
    "table": "help_turns",
    "enclosing": [
-    "n",
     "body",
     "TurnTerminator"
    ],
@@ -1610,7 +1819,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 558,
+   "line": 661,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1621,7 +1830,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 572,
+   "line": 683,
    "op": "UPDATE",
    "table": "class_enrollments",
    "enclosing": [
@@ -1632,7 +1841,7 @@
   },
   {
    "file": "pocg/ops.py",
-   "line": 592,
+   "line": 702,
    "op": "UPDATE",
    "table": "help_turns",
    "enclosing": [
@@ -1642,7 +1851,7 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 47,
+   "line": 48,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -1653,7 +1862,7 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 48,
+   "line": 49,
    "op": "UPDATE",
    "table": "profiles",
    "enclosing": [
@@ -1664,7 +1873,7 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 55,
+   "line": 56,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1674,7 +1883,7 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 198,
+   "line": 199,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -1684,7 +1893,7 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 206,
+   "line": 207,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -1694,11 +1903,66 @@
   },
   {
    "file": "pocg/scenarios.py",
-   "line": 208,
+   "line": 209,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
     "s_k2"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
+   "file": "pocg/scenarios.py",
+   "line": 292,
+   "op": "UPDATE",
+   "table": "class_enrollments",
+   "enclosing": [
+    "f",
+    "s_r"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
+   "file": "pocg/scenarios.py",
+   "line": 296,
+   "op": "UPDATE",
+   "table": "memberships",
+   "enclosing": [
+    "f",
+    "s_r"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
+   "file": "pocg/scenarios.py",
+   "line": 297,
+   "op": "UPDATE",
+   "table": "profiles",
+   "enclosing": [
+    "f",
+    "s_r"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
+   "file": "pocg/scenarios.py",
+   "line": 301,
+   "op": "INSERT",
+   "table": "organizations",
+   "enclosing": [
+    "f",
+    "s_r"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
+   "file": "pocg/scenarios.py",
+   "line": 302,
+   "op": "INSERT",
+   "table": "memberships",
+   "enclosing": [
+    "f",
+    "s_r"
    ],
    "category": "ARNES: datos de prueba por escenario"
   },
@@ -1756,14 +2020,15 @@
  "writes_by_category": {
   "ARNES: pruebas de C.1 y J-* (semantica de PostgreSQL; guardia desactivada con SET LOCAL donde procede)": 3,
   "ARNES: preparacion de la medicion de coste": 2,
-  "ARNES: datos de prueba de la auditoria / colisiones": 5,
+  "ARNES: datos de prueba de la auditoria / colisiones": 8,
   "ARNES: datos de prueba de C.4 (antes de cada iteracion, conexion sin guardia)": 10,
-  "ARNES: corrupciones deliberadas de INT-19 y datos validos": 9,
+  "ARNES: corrupciones deliberadas de INT-19 y datos validos": 11,
+  "ARNES: datos de los casos V-I (conexion sin guardia, antes de cada caso)": 15,
   "ARNES: mundo inicial de la mezcla": 11,
   "MEZCLA auxiliar por la conexion SIN guardia (fx): perfiles, invitaciones y la cuenta aprovisionada de B5 (no modelada) previas a B3/B7/M1; no crean P1/P2": 5,
-  "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001": 24,
+  "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001": 21,
   "J-expire: excepcion justificada (solo reserved vencido -> expired; RESOLUCION_v035 §1.3)": 1,
-  "ARNES: datos de prueba por escenario": 6,
+  "ARNES: datos de prueba por escenario": 11,
   "CARGA pgbench: F1 con la misma secuencia de bloqueos (comprobada aparte)": 2,
   "ARNES: preparacion de la inanicion (clases/inscripciones de prueba, cur_target)": 1,
   "ARNES: datos de las pruebas T-* (conexion sin guardia)": 2

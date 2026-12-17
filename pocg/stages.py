@@ -154,7 +154,7 @@ def stage_mix(run_, prof, seed, wname="mix", n_runs=None, seconds=None):
         run_.truncate()            # A-1: SIEMPRE antes (ninguna etapa anterior puede dejar datos) ...
         runs.append(mix.run_mix(run_, run_.schema, seed + i, i, seconds, w))
         run_.truncate()            # ... y despues
-    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "invalid_harness", "precondition_rows_before_seed", "precondition_v_after_seed", "total_ops", "sqlstates", "v_final", "v3_split_final", "elapsed_s", "j_backlog_at_stop", "j_final_run", "j_backlog_after_final_run", "j_expired_after_reference") if k in r} | {"j_expire_runs": r.get("counts", {}).get("J_EXPIRE|runs", 0), "j_expired_turns": r.get("counts", {}).get("J_EXPIRE|expired_turns", 0)} for r in runs],
+    return dict(stage="mix", runs=[{k: r[k] for k in ("run_index", "seed", "status", "failures", "inconclusive", "invalid_harness", "precondition_rows_before_seed", "precondition_v_after_seed", "app_ops", "app_skips", "j_expire_runs", "j_expired_turns", "unexpected_results", "harness_errors", "counter_reconciliation", "sqlstates", "v_final", "v3_split_final", "elapsed_s", "j_backlog_at_stop", "j_final_run", "j_backlog_after_final_run", "j_expired_after_reference") if k in r} for r in runs],
                 seconds_each=seconds, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
@@ -183,7 +183,9 @@ def stage_int19(run_, prof, seed, wname="int19"):
         run_.truncate()            # A-1: INT-19 siembra corrupciones a proposito; no deben llegar a ninguna etapa posterior
     valid = [r for r in res if r["scenario"] == "INT-19-valid"]
     corr = [r for r in res if r["scenario"].startswith("INT-19-corruption")]
-    extra = [r for r in res if r["scenario"] in ("INT-19-V6-sanity", "INT-19-V7-sanity", "INT-19-V5-selftest", "INT-19-O1-frontera")]
+    # v0.3.7: TODO registro que no sea conjunto valido ni corrupcion cuenta como comprobacion extra (antes, lista fija: una
+    # comprobacion nueva que fallara quedaba fuera del veredicto sin aviso)
+    extra = [r for r in res if r["scenario"] != "INT-19-valid" and not r["scenario"].startswith("INT-19-corruption")]
     st = lambda rs: dict(n=len(rs), PASS=sum(r["status"] == PASS for r in rs), FAIL=sum(r["status"] == FAIL for r in rs),
                          INCONCLUSIVE=sum(r["status"] == INCONCLUSIVE for r in rs))
     return dict(stage="int19", valid_sets=st(valid), corruptions=st(corr), extra_checks=st(extra),
@@ -199,48 +201,51 @@ def stage_cost(run_, prof, seed):
                 note="solo registro; sin umbral [PENDIENTE]")
 
 
-def stage_kscen(run_, prof, seed, workers=2):
-    """v0.3.6 K-1/K-2 (docs/DECISIONES_v036.md): escenarios EXTRA con ordenes A/B forzados (det_reps por orden), carrera libre
-    (race_reps por escenario) y mutaciones MUT_K (mut_reps por orden), que deben ser detectadas."""
+def _scen_stage(run_, prof, seed, stage, wname, extra, by_id, muts_def, workers=2):
+    """Escenarios con ordenes A/B forzados (det_reps por orden), carrera libre (race_reps por escenario) y mutaciones que deben
+    ser detectadas (mut_reps por orden). v0.3.6 K-1/K-2 (kscen) y v0.3.7 reinscripcion (rscen) usan este mismo metodo."""
     from . import ops as OPS
-    w = run_.writer("kscen"); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    w = run_.writer(wname); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
     rig = db.Rig(run_.schema)
     try:
-        for scn in scenarios.EXTRA:
+        for scn in extra:
+            if scn.race_only:
+                continue
             for order in "AB":
                 for it in range(prof.det_reps):
-                    rec = det.run_det_iteration(rig, scn, order, it, t_max=config.T_MAX_HARNESS); rec["seed"] = seed; rec["kind"] = "kscen-det"
+                    rec = det.run_det_iteration(rig, scn, order, it, t_max=config.T_MAX_HARNESS); rec["seed"] = seed; rec["kind"] = f"{stage}-det"
                     w.write(rec); agg.add((scn.id, order), rec)
             run_.truncate()
-            _p(f"kscen {scn.id} det: " + json.dumps({o: agg.summary().get(f"{scn.id}/{o}") for o in "AB"}))
+            _p(f"{stage} {scn.id} det: " + json.dumps({o: agg.summary().get(f"{scn.id}/{o}") for o in "AB"}))
     finally:
         rig.close()
     rigs = [db.Rig(run_.schema) for _ in range(workers)]; lk = threading.Lock()
     try:
-        for scn in scenarios.EXTRA:
+        for scn in extra:
             def work(wi):
                 for it in range(wi, prof.race_reps, workers):
-                    rec = det.run_race_iteration(rigs[wi], scn, it, seed); rec["kind"] = "kscen-race"
+                    rec = det.run_race_iteration(rigs[wi], scn, it, seed); rec["kind"] = f"{stage}-race"
                     w.write(rec)
                     with lk: agg.add((scn.id, "race"), rec)
             with ThreadPoolExecutor(workers) as ex:
                 list(ex.map(work, range(workers)))
             run_.truncate()
-            _p(f"kscen {scn.id} race: {agg.summary().get(scn.id + '/race')}")
+            _p(f"{stage} {scn.id} race: {agg.summary().get(scn.id + '/race')}")
     finally:
         for r in rigs: r.close()
     rig = db.Rig(run_.schema); muts = {}
     try:
-        for mname, m in scenarios.MUT_K.items():
+        for mname, m in muts_def.items():
             res = {}
             OPS.LEGACY_BYID_FROM_READ = bool(m.get("legacy_byid"))
+            OPS.LEGACY_ENROLL_AS_ENROLLED = bool(m.get("legacy_enroll"))
             try:
                 for sid in m["required"]:
-                    scn = scenarios.EXTRA_BY_ID[sid]
+                    scn = by_id[sid]
                     for order in "AB":
                         cell = dict(n=0, detected=0, PASS=0, FAIL=0, INCONCLUSIVE=0, kinds={})
                         for it in range(prof.mut_reps):
-                            rec = det.run_det_iteration(rig, scn, order, it, mut=m, t_max=config.T_MAX_HARNESS); rec["kind"] = "kscen-mut"
+                            rec = det.run_det_iteration(rig, scn, order, it, mut=m, t_max=config.T_MAX_HARNESS); rec["kind"] = f"{stage}-mut"
                             w.write(rec); cell["n"] += 1; cell[rec["status"]] += 1
                             if rec["status"] == FAIL:
                                 cell["detected"] += 1
@@ -249,16 +254,48 @@ def stage_kscen(run_, prof, seed, workers=2):
                         res[f"{sid}/{order}"] = cell
             finally:
                 OPS.LEGACY_BYID_FROM_READ = False
+                OPS.LEGACY_ENROLL_AS_ENROLLED = False
             req = {sid: any(res[f"{sid}/{o}"]["detected"] > 0 for o in "AB") for sid in m["required"]}
             muts[mname] = dict(required=req, cells=res, all_required_detected=all(req.values()))
-            _p(f"kscen mutacion {mname}: " + " ".join(f"{k}={v['detected']}/{v['n']}" for k, v in res.items()))
+            _p(f"{stage} mutacion {mname}: " + " ".join(f"{k}={v['detected']}/{v['n']}" for k, v in res.items()))
         run_.truncate()
     finally:
         rig.close()
-    return dict(stage="kscen", reps_per_order=prof.det_reps, race_reps=prof.race_reps, mut_reps=prof.mut_reps,
+    return dict(stage=stage, reps_per_order=prof.det_reps, race_reps=prof.race_reps, mut_reps=prof.mut_reps,
+                race_only=[s.id for s in extra if s.race_only],
                 cells=agg.summary(), totals=_count_status(agg.cells), mutations=muts,
                 elapsed_s=time.monotonic() - t0, log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
+
+
+def stage_kscen(run_, prof, seed, workers=2):
+    """v0.3.6 K-1/K-2 (docs/DECISIONES_v036.md): escenarios EXTRA."""
+    return _scen_stage(run_, prof, seed, "kscen", "kscen", scenarios.EXTRA, scenarios.EXTRA_BY_ID, scenarios.MUT_K, workers)
+
+
+def stage_rscen(run_, prof, seed, workers=2):
+    """v0.3.7 reinscripcion y relaciones bajo concurrencia (docs/DECISIONES_v037.md): escenarios EXTRA_R, criterio V-R."""
+    return _scen_stage(run_, prof, seed, "rscen", "rscen", scenarios.EXTRA_R, scenarios.EXTRA_R_BY_ID, scenarios.MUT_R, workers)
+
+
+def stage_integrity(run_, prof, seed):
+    """v0.3.7: casos secuenciales de reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (criterio V-I)."""
+    from . import integrity
+    w = run_.writer("integrity"); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    rig = db.Rig(run_.schema)
+    try:
+        for cs in integrity.CASES:
+            for it in range(prof.det_reps):
+                rec = integrity.run_case(rig, cs, it); rec["seed"] = seed
+                w.write(rec); agg.add((cs["id"], "-"), rec)
+            _p(f"integrity {cs['id']}: {agg.summary().get(cs['id'] + '/-')}")
+        run_.truncate()
+    finally:
+        rig.close()
+    return dict(stage="integrity", reps=prof.det_reps, n_cases=len(integrity.CASES),
+                defects={cs["id"]: cs["defect"] for cs in integrity.CASES},
+                cells=agg.summary(), totals=_count_status(agg.cells), elapsed_s=time.monotonic() - t0,
+                log_window=(off, run_.log.offset()), server_log_deadlocks=run_.log.count_deadlocks(off))
 
 
 def stage_temporal(run_, prof, seed):
@@ -361,6 +398,7 @@ def stage_coverage(run_, prof, seed):
 
 
 STAGES = [("behaviors", stage_behaviors), ("coverage", stage_coverage), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
-          ("deterministic", stage_deterministic), ("kscen", stage_kscen), ("temporal", stage_temporal),
+          ("deterministic", stage_deterministic), ("kscen", stage_kscen), ("rscen", stage_rscen), ("integrity", stage_integrity),
+          ("temporal", stage_temporal),
           ("int19", stage_int19), ("a1reg", stage_a1reg), ("race", stage_race),
           ("mix", stage_mix), ("starvation", stage_starvation), ("cost", stage_cost)]

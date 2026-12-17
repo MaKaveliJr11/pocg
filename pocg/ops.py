@@ -41,6 +41,8 @@ _BY_ID = re.compile(r"^SELECT id FROM (\w+) WHERE id=%s$")
 _FROM = re.compile(r"\bFROM (\w+)")
 # Solo mutaciones (stage_mutations, MUT-K1): restaura la derivacion de claves de v0.3.5 (por lectura tambien en pasos por id).
 LEGACY_BYID_FROM_READ = False
+# Solo mutaciones (stage_rscen, MUT-R1): restaura el defecto H1-H6 de v0.3.6 (una fila existente cuenta como "ya inscrito").
+LEGACY_ENROLL_AS_ENROLLED = False
 GATE_SQL = {
     "member": "SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE m.id=%s",
     "conversation": ("SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id "
@@ -71,6 +73,8 @@ class Op:
         self.t_start = self.t_end = None
         self.lock_log = []             # (rango, modo, ok) pasos de bloqueo realmente emitidos
         self.t_effective = None        # instante efectivo usado (T-1..T-3), si la operacion lo toma
+        self.enrollment_result = None  # v0.3.7: resultado de la inscripcion (C6, C7, B3, B7, M1 con klass)
+        self._r7 = set()               # v0.3.7: ids de inscripcion con R7 X ya tomado
 
     # ---- utilidades de pasos ----
     def L(self, c, rank, mode, sql, params=()):
@@ -132,6 +136,43 @@ class Op:
     def clock(self, c):
         """Instante efectivo: SIEMPRE en una sentencia posterior al ultimo bloqueo de la operacion."""
         return self.RD(c, "SELECT pocg_clock()")[0][0]
+
+    # ---- v0.3.7 (docs/DECISIONES_v037.md §1): inscripciones. Crear, conservar o reactivar la inscripcion (clase, estudiante).
+    def L_enr(self, c, K, members):
+        """R7 X de las inscripciones EXISTENTES (K, m), m en `members`, antes de HOLD. Descubrir sin bloquear y bloquear por id
+        es seguro: el id de un par (clase, estudiante) es unico (UNIQUE), inmutable (la guardia rechaza cambios de identidad) y
+        nunca se borra (DELETE denegado); el estado se relee DESPUES del bloqueo (ensure_enrollment)."""
+        rows = self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id = ANY(%s::uuid[]) "
+                                    "ORDER BY id", (K, [str(m) for m in members]))
+        self._r7 |= {str(r[0]) for r in rows}
+
+    def ensure_enrollment(self, c, K, S, create_status, transitions):
+        """Asegura la inscripcion (K, S) tras HOLD. Sin fila: INSERT `create_status` -> 'CREATED'. Con fila: relee su estado BAJO
+        R7 X y aplica transitions[estado] = (estado_nuevo o None si no cambia, resultado). Devuelve (resultado, id, estado_final).
+        Una fila que no existia al descubrir (creada despues por otra transaccion; solo posible entre operaciones que comparten R3,
+        es decir C7 frente a C7) se bloquea aqui con R7 X, que sigue siendo el ultimo rango de la operacion (orden global intacto).
+        D6: al reactivar NO se borran removed_at ni removal_reason (ultima retirada); la PoC no tiene registro de eventos."""
+        row = self.RD(c, "SELECT id, status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, S))
+        if not row:
+            r = c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s) "
+                          "ON CONFLICT (class_id, student_membership_id) DO NOTHING RETURNING id",
+                          (uuid.uuid4(), K, S, create_status)).fetchone()
+            if r:
+                return "CREATED", r[0], create_status
+            row = self.RD(c, "SELECT id, status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, S))
+        eid = row[0][0]
+        if LEGACY_ENROLL_AS_ENROLLED:                                   # MUT-R1: solo mutaciones
+            return "ALREADY_ENROLLED", eid, row[0][1]
+        if str(eid) not in self._r7:
+            self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id=%s", (eid,))
+            self._r7.add(str(eid))
+            row = self.RD(c, "SELECT id, status FROM class_enrollments WHERE id=%s", (eid,))
+        st = row[0][1]
+        new, res = transitions[st]
+        if new is not None and new != st:
+            c.execute("UPDATE class_enrollments SET status=%s WHERE id=%s", (new, eid))
+            return res, eid, new
+        return res, eid, st
 
     def _gate(self, c):
         """Paso R0 de la compuerta por organizacion (solo MECH == 'gate')."""
@@ -214,7 +255,8 @@ class Op:
     def outcome(self):
         return dict(op=self.name, result=self.result, sqlstate=self.sqlstate, error=self.error,
                     xid=self.xid, commit_ts=self.commit_ts, t_start=self.t_start, t_end=self.t_end,
-                    locks=list(self.lock_log), t_effective=(self.t_effective.isoformat() if self.t_effective else None))
+                    locks=list(self.lock_log), t_effective=(self.t_effective.isoformat() if self.t_effective else None),
+                    enrollment_result=self.enrollment_result)
 
 
 # ---------------------------------------------------------------- E8a
@@ -339,53 +381,69 @@ class C4(Op):
         return "OK"
 
 
+# v0.3.7 (docs/DECISIONES_v037.md): transiciones de inscripcion por operacion. Clave: estado actual de la fila (clase, estudiante);
+# valor: (estado nuevo o None si no cambia, resultado). La creacion (sin fila) devuelve el resultado historico 'OK' en C6, C7, B3 y B7
+# (contrato de la tabla C.6, que no cambia).
+T_C6 = {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("pending", "REACTIVATED_PENDING")}   # D1
+T_C7 = {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("active", "REACTIVATED")}           # D2
+T_INV = {"active": (None, "ALREADY_ENROLLED"), "pending": ("active", "PROMOTED"), "removed": ("active", "REACTIVATED")}             # D3
+T_M1 = {"active": {"active": (None, "ALREADY_ENROLLED"), "pending": ("active", "PROMOTED"), "removed": ("active", "REACTIVATED")},  # D4
+        "pending": {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("pending", "REACTIVATED")}}
+
+
 class C6(Op):
-    """Canjear codigo: L(R3,X,S) L(R4,C,K) L(R6,X,codigo) RD inserta pending, suma uso."""
+    """Canjear codigo: L(R3,X,S) L(R4,C,K) L(R6,X,codigo) [L(R7,X,inscripcion (K,S) si existe)] RD.
+    v0.3.7: el codigo debe ser de K y el estudiante de la organizacion de K (H7); D1: removed -> pending gastando un uso;
+    active/pending -> exito idempotente SIN gastar uso."""
     name = "C6"
     def body(self, c):
         S, K, code = self.p["student"], self.p["klass"], self.p["code"]
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R6", "X", "SELECT id FROM class_join_codes WHERE id=%s", (code,))
+        self.L_enr(c, K, [S])
         yield HOLD
-        s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
-        k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
+        s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
+        k = self.RD(c, "SELECT status, organization_id FROM classes WHERE id=%s", (K,))
         t = self.clock(c)                                                                            # T-2
         self.t_effective = t
-        cd = self.RD(c, "SELECT status, expires_at > %s FROM class_join_codes WHERE id=%s", (t, code))
-        if not s or s[0] != ("active", "student") or not k or k[0][0] != "active" or not cd or cd[0] != ("active", True):
+        cd = self.RD(c, "SELECT status, expires_at > %s, class_id FROM class_join_codes WHERE id=%s", (t, code))
+        if (not s or s[0][:2] != ("active", "student") or not k or k[0][0] != "active" or not cd or cd[0][:2] != ("active", True)
+                or str(cd[0][2]) != str(K) or str(s[0][2]) != str(k[0][1])):
             return "CODE_INVALID"
-        n = c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
-                      "VALUES (%s,%s,%s,'pending') ON CONFLICT (class_id, student_membership_id) DO NOTHING",
-                      (uuid.uuid4(), K, S)).rowcount
-        if n == 0:
-            return "ALREADY_ENROLLED"
-        c.execute("UPDATE class_join_codes SET use_count = use_count + 1 WHERE id=%s", (code,))
-        return "OK"
+        res, _, _ = self.ensure_enrollment(c, K, S, "pending", T_C6)
+        self.enrollment_result = res
+        if res in ("CREATED", "REACTIVATED_PENDING"):
+            c.execute("UPDATE class_join_codes SET use_count = use_count + 1 WHERE id=%s", (code,))
+        return "OK" if res == "CREATED" else res
 
 
 class C7(Op):
-    """Anadir estudiante a K: L(R3,C,S) L(R4,C,K) RD inserta active."""
+    """Anadir estudiante a K: L(R3,C,S) L(R4,C,K) [L(R7,X,inscripcion (K,S) si existe)] RD.
+    v0.3.7: estudiante de la organizacion de K (H8); D2: removed -> active; pending -> ALREADY_PENDING (sigue el flujo de C8)."""
     name = "C7"
     def body(self, c):
         S, K = self.p["student"], self.p["klass"]
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_enr(c, K, [S])
         yield HOLD
-        s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
-        if not s or s[0] != ("active", "student"):
+        s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
+        if not s or s[0][:2] != ("active", "student"):
             return "NOT_FOUND"
-        k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
+        k = self.RD(c, "SELECT status, organization_id FROM classes WHERE id=%s", (K,))
         if not k or k[0][0] != "active":
             return "CLASS_INVALID"
-        n = c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
-                      "VALUES (%s,%s,%s,'active') ON CONFLICT (class_id, student_membership_id) DO NOTHING",
-                      (uuid.uuid4(), K, S)).rowcount
-        return "OK" if n else "ALREADY_ENROLLED"
+        if str(s[0][2]) != str(k[0][1]):
+            return "NOT_FOUND"                       # membresia de otra organizacion: misma respuesta que inexistente
+        res, _, _ = self.ensure_enrollment(c, K, S, "active", T_C7)
+        self.enrollment_result = res
+        return "OK" if res == "CREATED" else res
 
 
 class C8(Op):
-    """Aprobar inscripcion pending: L(R3,X,S) L(R4,C,K) L(R7,X,inscripcion) RD pasa a active."""
+    """Aprobar inscripcion pending: L(R3,X,S) L(R4,C,K) L(R7,X,inscripcion) RD pasa a active.
+    v0.3.7 (H15): la inscripcion debe ser del estudiante S y de la clase K; si no, NOT_FOUND."""
     name = "C8"
     def body(self, c):
         S, K, E = self.p["student"], self.p["klass"], self.p["enrollment"]
@@ -396,15 +454,20 @@ class C8(Op):
         s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
         if not s or s[0] != ("active", "student"):
             return "NOT_FOUND"
-        e = self.RD(c, "SELECT status FROM class_enrollments WHERE id=%s", (E,))
-        if not e or e[0][0] != "pending":
+        e = self.RD(c, "SELECT status, class_id, student_membership_id FROM class_enrollments WHERE id=%s", (E,))
+        if not e or str(e[0][1]) != str(K) or str(e[0][2]) != str(S):
+            return "NOT_FOUND"
+        if e[0][0] != "pending":
             return "ENROLLMENT_INVALID"
         c.execute("UPDATE class_enrollments SET status='active' WHERE id=%s", (E,))
         return "OK"
 
 
 class B3(Op):
-    """Aceptar invitacion de clase: L(R1,C,org) L(R3,X,S) L(R4,C,K) L(R6,X,inv) RD inserta active."""
+    """Aceptar invitacion de clase: L(R1,C,org) L(R3,X,S) L(R4,C,K) L(R6,X,inv) [L(R7,X,inscripcion (K,S) si existe)] RD.
+    v0.3.7 (H9): la invitacion debe ser de K y de S, y org, S y K de la misma organizacion; si no, INVITATION_INVALID.
+    D3: la inscripcion queda active: creada (OK), reactivada (REACTIVATED), promovida desde pending (PROMOTED) o ya activa
+    (ALREADY_ENROLLED); en los cuatro casos la invitacion pasa a accepted."""
     name = "B3"
     def body(self, c):
         org, S, K, inv = self.p["org"], self.p["student"], self.p["klass"], self.p["invitation"]
@@ -412,21 +475,25 @@ class B3(Op):
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
+        self.L_enr(c, K, [S])
         yield HOLD
-        s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
-        i = self.RD(c, "SELECT status FROM invitations WHERE id=%s", (inv,))
-        if not s or s[0] != ("active", "student") or not i or i[0][0] != "pending":
+        s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
+        i = self.RD(c, "SELECT status, class_id, membership_id FROM invitations WHERE id=%s", (inv,))
+        k = self.RD(c, "SELECT organization_id FROM classes WHERE id=%s", (K,))
+        if (not s or s[0][:2] != ("active", "student") or not i or i[0][0] != "pending" or not k
+                or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or str(k[0][0]) != str(org) or str(s[0][2]) != str(org)):
             return "INVITATION_INVALID"
-        c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
-                  "VALUES (%s,%s,%s,'active') ON CONFLICT (class_id, student_membership_id) DO NOTHING",
-                  (uuid.uuid4(), K, S))
+        res, _, _ = self.ensure_enrollment(c, K, S, "active", T_INV)
+        self.enrollment_result = res
         c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (inv,))
-        return "OK"
+        return "OK" if res == "CREATED" else res
 
 
 class B7(Op):
-    """Finalizar activacion con clase: L(R2,X,perfil) L(R3,X,S) L(R4,C,K) L(R6,X,inv) RD activa e inscribe.
-    Modelo (D-4 en DESVIACIONES): membresia 'suspended' + perfil 'pending' representan "activacion pendiente"."""
+    """Finalizar activacion con clase: L(R2,X,perfil) L(R3,X,S) L(R4,C,K) L(R6,X,inv) [L(R7,X,inscripcion (K,S))] RD activa e inscribe.
+    Modelo (D-4 en DESVIACIONES): membresia 'suspended' + perfil 'pending' representan "activacion pendiente".
+    v0.3.7 (H10): la invitacion debe ser de K y de S, el perfil debe ser el de S y K de la organizacion de S; si no,
+    INVITATION_INVALID. D3: como B3."""
     name = "B7"
     def body(self, c):
         prof, S, K, inv = self.p["profile"], self.p["student"], self.p["klass"], self.p["invitation"]
@@ -434,18 +501,20 @@ class B7(Op):
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
+        self.L_enr(c, K, [S])
         yield HOLD
-        s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
-        i = self.RD(c, "SELECT status FROM invitations WHERE id=%s", (inv,))
-        if not s or s[0] != ("suspended", "student") or not i or i[0][0] != "pending":
+        s = self.RD(c, "SELECT status, role, organization_id, user_id FROM memberships WHERE id=%s", (S,))
+        i = self.RD(c, "SELECT status, class_id, membership_id FROM invitations WHERE id=%s", (inv,))
+        k = self.RD(c, "SELECT organization_id FROM classes WHERE id=%s", (K,))
+        if (not s or s[0][:2] != ("suspended", "student") or not i or i[0][0] != "pending" or not k
+                or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or str(s[0][3]) != str(prof) or str(k[0][0]) != str(s[0][2])):
             return "INVITATION_INVALID"
         c.execute("UPDATE profiles SET account_status='active' WHERE id=%s", (prof,))
         c.execute("UPDATE memberships SET status='active' WHERE id=%s", (S,))
-        c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) "
-                  "VALUES (%s,%s,%s,'active') ON CONFLICT (class_id, student_membership_id) DO NOTHING",
-                  (uuid.uuid4(), K, S))
+        res, _, _ = self.ensure_enrollment(c, K, S, "active", T_INV)
+        self.enrollment_result = res
         c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (inv,))
-        return "OK"
+        return "OK" if res == "CREATED" else res
 
 
 class F1(Op):
@@ -465,6 +534,14 @@ class F1(Op):
                     (org, S, E, T))[0]
         if r != ("active", "activestudent", "active", "published"):
             return "NOT_FOUND"
+        # v0.3.7 (H18): actividad, clase, inscripcion, estudiante y organizacion deben corresponderse (columnas inmutables de filas
+        # ya bloqueadas: no hace falta otro bloqueo). Si no, NOT_FOUND (misma respuesta que inexistente).
+        g = self.RD(c, "SELECT (SELECT organization_id FROM classes WHERE id=%s), (SELECT organization_id FROM memberships WHERE id=%s), "
+                       "(SELECT class_id FROM assignments WHERE id=%s), "
+                       "(SELECT class_id::text || '/' || student_membership_id::text FROM class_enrollments WHERE id=%s)",
+                    (K, S, T, E))[0]
+        if str(g[0]) != str(org) or str(g[1]) != str(org) or str(g[2]) != str(K) or g[3] != f"{K}/{S}":
+            return "NOT_FOUND"
         c.execute("INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (%s,%s,%s) "
                   "ON CONFLICT (assignment_id, student_membership_id) DO NOTHING", (uuid.uuid4(), T, S))
         conv = self.L(c, "R8", "X", "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
@@ -478,11 +555,15 @@ class F1(Op):
 
 
 class M1(Op):
-    """K-2 (v0.3.6): alta o reactivacion de membresia, nucleo comun de B3/C6 (crear o reactivar), A4 (reactivar) y B5.
-    docs/DECISIONES_v036.md §2.2:
-      L(R1,C,org)  L(R3,X,RANURA(org,usuario))  RD descubrir membresia viva  L(R3,X,{descubierta, id nuevo})  HOLD
-      RD releer: viva+active -> ALREADY_MEMBER; viva+removed/suspended -> REACTIVATED; ninguna o ya anonimizada -> CREATED
-      [klass] L(R4,C,K) RD clase activa -> INSERT inscripcion `enroll_status` (B3 / C6 de clase)
+    """K-2 (v0.3.6) + v0.3.7: alta o reactivacion de membresia, nucleo comun de B3/C6 (crear o reactivar), A4 (reactivar) y B5.
+    docs/DECISIONES_v036.md §2.2 y docs/DECISIONES_v037.md §1.4-§1.5:
+      L(R1,C,org)  L(R2,C,perfil)  L(R3,X,RANURA(org,usuario))  RD descubrir membresia viva  L(R3,X,{descubierta, id nuevo})
+      [klass] L(R4,C,K) L(R7,X,inscripciones (K, candidatas) existentes)  HOLD
+      Validaciones (D5): target_status en {active, suspended}; active exige perfil active; suspended solo para perfil pending
+      (excepcion B5: alta aprovisionada pendiente de activacion, D-4); klass solo con rol student y membresia active.
+      RD releer: viva con OTRO rol -> ROLE_MISMATCH (el cambio de rol exige invitacion nueva, A4); viva en el estado pedido o
+      active -> ALREADY_MEMBER (nunca degrada); viva removed/suspended -> REACTIVATED; ninguna o ya anonimizada -> CREATED.
+      [klass] D4: asegura SIEMPRE la inscripcion (tambien con ALREADY_MEMBER); resultado "MEMBRESIA/INSCRIPCION".
     Anonimizar es terminal: nunca se reactiva una membresia con anonymized_at."""
     name = "M1"
     gate_param = "org_member"
@@ -491,8 +572,9 @@ class M1(Op):
     def body(self, c):
         org, user, new_id = self.p["org"], self.p["profile"], self.p["new_id"]
         role, target = self.p.get("role", "student"), self.p.get("target_status", "active")
-        K = self.p.get("klass")
+        K, enroll_status = self.p.get("klass"), self.p.get("enroll_status", "active")
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
+        self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (user,))      # v0.3.7 D5: el estado del perfil decide
         self.L_slot(c, org, user)
         found = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
                         (org, user))
@@ -500,7 +582,14 @@ class M1(Op):
         self.L_ids(c, "R3", "X", "memberships", ids)   # descubierta + id nuevo, por parametro (K-1), en UNA llamada
         if K is not None:
             self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+            self.L_enr(c, K, ids)
         yield HOLD
+        if (target not in ("active", "suspended") or role not in ("student", "teacher", "org_admin")
+                or enroll_status not in ("active", "pending") or (K is not None and (role != "student" or target != "active"))):
+            return "VALIDATION_FAILED"
+        pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (user,))
+        if not pf or pf[0][0] != ("active" if target == "active" else "pending"):
+            return "PROFILE_INVALID"
         o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
         if not o or o[0][0] != "active":
             return "ORG_UNAVAILABLE"
@@ -508,12 +597,14 @@ class M1(Op):
             k = self.RD(c, "SELECT status FROM classes WHERE id=%s AND organization_id=%s", (K, org))
             if not k or k[0][0] != "active":
                 return "CLASS_INVALID"
-        cur = self.RD(c, "SELECT id, status, anonymized_at IS NOT NULL FROM memberships WHERE id = ANY(%s::uuid[]) "
+        cur = self.RD(c, "SELECT id, status, anonymized_at IS NOT NULL, role FROM memberships WHERE id = ANY(%s::uuid[]) "
                          "AND organization_id=%s AND user_id=%s ORDER BY anonymized_at IS NOT NULL, id", (ids, org, user))
         live = [r for r in cur if not r[2] or self.p.get("_mut_reactivate_anonymized")]
         if live:
-            mid, st = live[0][0], live[0][1]
-            if st == "active" and not live[0][2]:
+            mid, st, _, mrole = live[0]
+            if mrole != role:
+                return "ROLE_MISMATCH"
+            if (st == "active" or st == target) and not live[0][2]:
                 res = "ALREADY_MEMBER"
             else:
                 c.execute("UPDATE memberships SET status=%s WHERE id=%s", (target, mid))
@@ -524,16 +615,19 @@ class M1(Op):
                       (mid, org, user, role, target))
             res = "CREATED"
         self.member_id = mid
-        if K is not None and res != "ALREADY_MEMBER":
-            c.execute("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s) "
-                      "ON CONFLICT (class_id, student_membership_id) DO NOTHING",
-                      (uuid.uuid4(), K, mid, self.p.get("enroll_status", "active")))
-        return res
+        if K is None:
+            return res
+        eres, _, _ = self.ensure_enrollment(c, K, mid, enroll_status, T_M1[enroll_status])
+        self.enrollment_result = eres
+        return f"{res}/{eres}"
 
 
 # ---------------------------------------------------------------- auxiliares (no son operaciones del plan)
 class TurnTerminator(Op):
-    """Termina un turno reservado SIN bloqueos R1-R7 (variante de CON-38): L(R8) L(R9)."""
+    """Termina (confirma) un turno reservado SIN bloqueos R1-R7 (variante de CON-38): L(R8) L(R9). Modela la confirmacion de F5.
+    v0.3.7 (H12): regla de F5 del maestro v0.3 ("turno reserved y vigente; si no, TURN_EXPIRED"), con el instante efectivo
+    tomado DESPUES del ultimo bloqueo (como T-1..T-3). Un turno vencido no se confirma: queda reserved hasta que J-expire lo
+    marque expired. El turno debe ser de la conversacion indicada (si no, NOT_FOUND)."""
     name = "TURN_END"
     def gate_key(self):
         return "conversation", self.p["conversation"]
@@ -542,8 +636,17 @@ class TurnTerminator(Op):
         self.L(c, "R8", "X", "SELECT id FROM conversations WHERE id=%s", (conv,))
         self.L(c, "R9", "X", "SELECT id FROM help_turns WHERE id=%s", (turn,))
         yield HOLD
-        n = c.execute("UPDATE help_turns SET status='committed' WHERE id=%s AND status='reserved'", (turn,)).rowcount
-        return "OK" if n else "NOT_RESERVED"     # NOT_RESERVED: ya committed/expired (p. ej. J-expire gano)
+        t = self.clock(c)
+        self.t_effective = t
+        r = self.RD(c, "SELECT status, conversation_id, expires_at > %s FROM help_turns WHERE id=%s", (t, turn))
+        if not r or str(r[0][1]) != str(conv):
+            return "NOT_FOUND"
+        if r[0][0] != "reserved":
+            return "NOT_RESERVED"                # ya committed/expired (p. ej. J-expire gano)
+        if not r[0][2]:
+            return "TURN_EXPIRED"
+        c.execute("UPDATE help_turns SET status='committed' WHERE id=%s AND status='reserved'", (turn,))
+        return "OK"
 
 
 class ArchiveClass(Op):
@@ -560,7 +663,9 @@ class ArchiveClass(Op):
 
 
 class Unenroll(Op):
-    """Auxiliar de la mezcla: quita una inscripcion. L(R3,C,S) L(R4,C,K) L(R7,X,E)."""
+    """Retirar una inscripcion (C8 'retirar'; auxiliar de la mezcla). L(R3,C,S) L(R4,C,K) L(R7,X,E).
+    v0.3.7 (H16, H17, D7, contrato de C8 en el maestro v0.3): inscripcion inexistente o que no es de (K, S) -> NOT_FOUND;
+    ya retirada -> INVALID_STATE_TRANSITION; nunca OK sin transicion. Como en v0.3.6, active y pending pasan a removed."""
     name = "UNENROLL"
     def body(self, c):
         S, K, E = self.p["student"], self.p["klass"], self.p["enrollment"]
@@ -568,9 +673,14 @@ class Unenroll(Op):
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id=%s", (E,))
         yield HOLD
+        e = self.RD(c, "SELECT status, class_id, student_membership_id FROM class_enrollments WHERE id=%s", (E,))
+        if not e or str(e[0][1]) != str(K) or str(e[0][2]) != str(S):
+            return "NOT_FOUND"
+        if e[0][0] == "removed":
+            return "INVALID_STATE_TRANSITION"
         t = self.clock(c)
-        c.execute("UPDATE class_enrollments SET status='removed', removal_reason='manual', removed_at=%s "
-                  "WHERE id=%s AND status <> 'removed'", (t, E))
+        self.t_effective = t
+        c.execute("UPDATE class_enrollments SET status='removed', removal_reason='manual', removed_at=%s WHERE id=%s", (t, E))
         return "OK"
 
 
