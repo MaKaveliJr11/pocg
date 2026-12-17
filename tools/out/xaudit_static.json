@@ -1070,7 +1070,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 549,
+   "line": 557,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -1266,7 +1266,7 @@
   },
   {
    "file": "pocg/int19.py",
-   "line": 178,
+   "line": 183,
    "op": "INSERT",
    "table": "organizations",
    "enclosing": [
@@ -1276,7 +1276,7 @@
   },
   {
    "file": "pocg/int19.py",
-   "line": 179,
+   "line": 184,
    "op": "INSERT",
    "table": "memberships",
    "enclosing": [
@@ -1286,7 +1286,7 @@
   },
   {
    "file": "pocg/int19.py",
-   "line": 205,
+   "line": 213,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [

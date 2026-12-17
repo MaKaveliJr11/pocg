@@ -106,3 +106,5 @@ Reinscripcion tras UNENROLL, relaciones entre entidades (multi-tenant), M1 (rol/
 F5), contador de la mezcla por unidades y consolidado endurecido. Detalle: `docs/DECISIONES_v037.md`. Bateria: `scripts/v037.sh A|B|C|D`
 (`results/v037/`); consolidado: `tools/v036_report.py results/v037 --expect-commit <sha>`; pruebas del consolidado:
 `tools/test_v036_report.py`. La evidencia de v0.3.6 (`results/v036/`) queda como historica.
+Resultado (commit `9f20376`, 2 pasadas): consolidado **APROBADO (local)** en PostgreSQL 16 local; no valida Supabase ni produccion.
+Informe final: `docs/INFORME_v037.md`.
