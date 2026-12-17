@@ -230,7 +230,7 @@ anteriores, con el árbol limpio y con el registro del servidor revisado en cada
 1. **R2 C en M1:** se añadió sin aprobación explícita. Hay que confirmarlo o elegir la alternativa (`DECISIONES_v037.md` §3.1.3).
 2. **F1 ante relaciones que no corresponden:** devuelve `NOT_FOUND`, igual que para una entidad inexistente, para no revelar
    entidades de otra organización. La especificación de F1 no lo detalla.
-3. **Resultados nuevos fuera del catálogo del maestro (§10):** `REACTIVATED_PENDING`, `ALREADY_PENDING`, `PROMOTED`,
+3. **Resultados nuevos fuera del catálogo del maestro (§9; decía §10 por error, corregido en el cierre, ver `CIERRE_v037.md`):** `REACTIVATED_PENDING`, `ALREADY_PENDING`, `PROMOTED`,
    `PROFILE_INVALID`, `ROLE_MISMATCH`, y `TURN_EXPIRED` y `NOT_FOUND` en TURN_END. Hay que incorporarlos al catálogo o mapearlos.
 4. **Historial de retiradas (D6):** depende de los `audit_events` de producción.
 5. **Heredadas sin modelar:** en B3 y B7, `max_students`, los modos de ingreso, `max_uses` del código y que la clase esté activa.

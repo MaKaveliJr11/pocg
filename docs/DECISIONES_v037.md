@@ -171,7 +171,7 @@ Se comprueban en todas las etapas que ya comprobaban V1–V7.
 2. **Qué devuelve F1 cuando alguna entidad no corresponde.** He usado `NOT_FOUND`, la misma respuesta que para una entidad
    inexistente, para no revelar la existencia de entidades de otra organización. La especificación de F1 no lo detalla.
 3. **Resultados nuevos** (`REACTIVATED_PENDING`, `ALREADY_PENDING`, `PROMOTED`, `PROFILE_INVALID`, `ROLE_MISMATCH`): son de
-   la PoC y no figuran en el catálogo de errores del maestro (§10).
+   la PoC y no figuran en el catálogo de errores del maestro (§9; decía §10 por error, corregido en el cierre, ver `CIERRE_v037.md`).
 4. **Historial de retiradas** (D6): queda pendiente de los eventos de auditoría de producción.
 5. **Heredadas:** `max_students`, modos de ingreso (`invite_only`, `code_auto`, `code_with_approval`), `max_uses` del código y
    comprobación de la clase activa en B3 y B7. Siguen sin modelar.

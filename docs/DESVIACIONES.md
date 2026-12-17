@@ -43,3 +43,16 @@ modelado declaradas, sin decision explicita. Detalle en `docs/RESOLUCION_v035.md
 | O-9 | Relaciones entre entidades | C6, C7, B3, B7, C8, UNENROLL, F1 y M1 validan la correspondencia de ids y organizacion; `NOT_FOUND` / `CODE_INVALID` / `INVITATION_INVALID` segun la operacion. | Hallazgos H7-H11, H15-H18. |
 | O-10 | M1 | Toma R2 C del perfil (no estaba en C.5 ni en la aprobacion explicita); valida rol, estado y perfil (D5). | El estado del perfil decide active/suspended; B7 lo cambia con R2 X. |
 | O-11 | UNENROLL | `NOT_FOUND` / `INVALID_STATE_TRANSITION` en vez de `OK` sin transicion. | D7, contrato de C8 en el maestro v0.3. |
+
+## Cierre de v0.3.7 (docs/CIERRE_v037.md): desviaciones encontradas, SIN corregir todavia
+
+| Id | Elemento | Desviacion | Estado |
+|---|---|---|---|
+| O-10 | M1 | R2 C aprobado (D1 del cierre). Prueba V-P (`pscen`, commit `a1a2e05`). | Cerrada |
+| O-12 | Membresias (desde v0.3.6, K-2) | Una membresia viva por (organizacion, usuario): ranura R3 sub 0, indice parcial y V7. v0.2 §3.4 permite una por rol (`(organization_id, user_id, role)`). `ROLE_MISMATCH` de M1 depende de esta restriccion. **No estaba documentada.** | Pendiente: decision R-1 |
+| O-13 | C7 (H24) | Clase inexistente -> `CLASS_INVALID`; clase de otra organizacion -> `NOT_FOUND` o `CLASS_INVALID` segun su estado: revela existencia y estado (maestro §6.1, §9). | Pendiente: siguiente conjunto de cambios |
+| O-14 | C1, C4 (H25) | No comprueban que el profesor sea de la organizacion de la clase (en produccion lo impone la clave compuesta, que el esquema de la PoC no tiene). Ninguna invariante lo vigila. | Pendiente: V10 + comprobacion |
+| O-15 | C4, ARCHIVE (H26) | Devuelven `OK` sin transicion. | Pendiente |
+| O-16 | C8 | Devuelve `ENROLLMENT_INVALID` donde el maestro (C8) usa `INVALID_STATE_TRANSITION`. | Pendiente: R-2 |
+| O-17 | B7 | Devuelve `INVITATION_INVALID`; el maestro B7 usa `CODE_INVALID` / `CLAIM_EXPIRED` (la PoC no modela `claim_nonce`). | Documentada; se traduce en la funcion real |
+| O-18 | Mezcla | No comprueba V5 sobre el resultado de cada E8a (C9-1 no lo exige en la mezcla). | Limitacion; prueba propuesta |
