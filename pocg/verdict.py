@@ -30,7 +30,7 @@ DEPENDS = {
     "deterministic": ["C9-1", "C9-2", "C9-3", "C9-4", "C9-5"], "race": ["C9-1", "C9-3"], "mix": ["C9-3", "Mezcla"],
     "starvation": ["C9-3", "C9-7"], "int19": ["C9-6"], "coverage": ["V-ADV-1", "V-ADV-2", "V-ADV-3"],
     "kscen": ["V-K1", "V-K2"], "temporal": ["V-T"], "a1reg": ["V-A1"],
-    "rscen": ["V-R"], "integrity": ["V-I"],
+    "rscen": ["V-R"], "pscen": ["V-P"], "integrity": ["V-I"],
 }
 
 
@@ -218,6 +218,24 @@ def compute(prof, S, current_harness=None):
             crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
                                  f"{ {mn: m['all_required_detected'] for mn, m in rs['mutations'].items()} }",
                                  invalid=inval and [f"mutacion no detectada: {inval}"])
+        # ---- v0.3.7 cierre D1: R2 C de M1 frente a la escritura del perfil (V-P)
+        ps = S.get("pscen")
+        label = "V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2)"
+        if not ps:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            from . import scenarios as _SC
+            sids = [x.id for x in _SC.EXTRA_P]
+            cells = {k: v for k, v in ps["cells"].items() if k.split("/")[0] in sids}
+            f = [f"{k}: {v['failures']}" for k, v in cells.items() if v["FAIL"]]
+            i = [k for k, v in cells.items() if v["INCONCLUSIVE"]]
+            inval = [mn for mn, m in ps["mutations"].items() if not m["all_required_detected"]]
+            need = [f"{x.id}/{o}" for x in _SC.EXTRA_P for o in ("A", "B", "race")]
+            comp = (prof.complete and ps["reps_per_order"] >= 200 and ps["race_reps"] >= 10000 and all(k in cells for k in need)
+                    and set(ps["mutations"]) == set(_SC.MUT_P))
+            crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
+                                 f"{ {mn: m['all_required_detected'] for mn, m in ps['mutations'].items()} }",
+                                 invalid=inval and [f"mutacion no detectada: {inval}"])
         it_ = S.get("integrity")
         label = "V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales)"
         if not it_:
@@ -292,7 +310,7 @@ def render_md(v, env=None, summaries=None):
         L += [f"Commit probado: `{v['tested_commit']}`", ""]
     L += ["## Validez del arnes", ""]
     for k, s in v["harness_validity"].items(): L.append(f"- {k}: **{s}**")
-    L += ["", "## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-I, V-T y V-A1 adicionales)", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
+    L += ["", "## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)", "", "| Criterio | Estado | Detalle |", "|---|---|---|"]
     for k, c in v["criteria"].items():
         L.append(f"| {k} | **{c['status']}** | {c.get('detail','')} |")
     return "\n".join(L) + "\n"

@@ -394,3 +394,50 @@ MUT_R = {
                                            required=["R-UN-C7", "R-RE-C7C7", "R-E8a-C7"]),
     "MUT-R2_sin_R7": dict(name="MUT-R2_sin_R7", skip=("R7",), skip_t2=("R7",), required=["R-UN-C7", "R-RE-C7C7"]),
 }
+
+
+# ------------------------------------------------------------------ v0.3.7 cierre D1: R2 C de M1 frente a escrituras del perfil
+# La unica operacion que escribe profiles es B7 (R2 X; la guardia deniega cualquier otra escritura de profiles). M1 decide
+# `CREATED` o `PROFILE_INVALID` segun el estado del perfil (D5). M1 actua en OTRA organizacion (O2) para que el unico conflicto
+# entre las dos sea R2: si M1 no tomara R2 C, podria confirmar una decision tomada con un estado del perfil que B7 ya ha cambiado
+# (en la carrera: commit de B7 antes que el de M1 con el resultado del orden A -> `commit_order`).
+def s_p(c):
+    x = s_r(None, inv=True, b7=True)(c)       # S1 suspended + perfil pending + invitacion (K1, S1): activacion pendiente (D-4)
+    x.O2 = F.U()
+    c.execute("INSERT INTO organizations VALUES (%s,'active')", (x.O2,))
+    return x
+
+
+def pp(o2_by_order):
+    """Post: B7 completo (perfil, membresia, inscripcion, invitacion) y la membresia de M1 en O2 segun el orden; V1-V9 en O2."""
+    from . import verify
+
+    def f(c, x, order, o1, o2):
+        got = [_one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1),
+               _one(c, "SELECT status FROM memberships WHERE id=%s", x.S1),
+               _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K1, x.S1),
+               _one(c, "SELECT status FROM invitations WHERE id=%s", x.inv),
+               _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s", x.O2, x.prof_S1)]
+        want = ["active", "active", "active", "accepted", o2_by_order[order]]
+        errs = [] if got == want else [f"post: (perfil, S1, inscripcion, invitacion, membresia en O2)={got}, esperado {want}"]
+        v = verify.run_v(c, org=x.O2)
+        if not verify.v_clean(v):
+            errs.append(f"post: V en O2 {verify.v_summary(v)}")
+        return errs
+    return f
+
+
+_M1p = lambda target: (lambda x: M1(org=x.O2, profile=x.prof_S1, new_id=x.NEW, target_status=target))
+EXTRA_P = [
+    Scn("P-B7-M1s", s_p, _M1p("suspended"), _S1, {"A": A("OK", "CREATED"), "B": A("OK", "PROFILE_INVALID")},
+        {"A": ("T1", "R2"), "B": ("T2", "R2")}, pp({"A": "suspended", "B": None}), t1=_B7,
+        note="M1 suspended (B5) exige perfil pending. A: M1 decide CREATED y B7 espera en R2 hasta su commit. "
+             "B: B7 activa el perfil y M1 espera en R2; relee active -> PROFILE_INVALID"),
+    Scn("P-B7-M1a", s_p, _M1p("active"), _S1, {"A": A("OK", "PROFILE_INVALID"), "B": A("OK", "CREATED")},
+        {"A": ("T1", "R2"), "B": ("T2", "R2")}, pp({"A": None, "B": "active"}), t1=_B7,
+        note="M1 active exige perfil active. A: M1 ve pending -> PROFILE_INVALID y B7 espera. B: M1 espera a B7 y relee active -> CREATED"),
+]
+EXTRA_P_BY_ID = {s.id: s for s in EXTRA_P}
+MUT_P = {
+    "MUT-P1_M1_sin_R2": dict(name="MUT-P1_M1_sin_R2", skip_t2=("R2",), required=["P-B7-M1s", "P-B7-M1a"]),
+}

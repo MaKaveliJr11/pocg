@@ -1967,6 +1967,16 @@
    "category": "ARNES: datos de prueba por escenario"
   },
   {
+   "file": "pocg/scenarios.py",
+   "line": 407,
+   "op": "INSERT",
+   "table": "organizations",
+   "enclosing": [
+    "s_p"
+   ],
+   "category": "ARNES: datos de prueba por escenario"
+  },
+  {
    "file": "pocg/starvation.py",
    "line": 109,
    "op": "INSERT",
@@ -2028,7 +2038,7 @@
   "MEZCLA auxiliar por la conexion SIN guardia (fx): perfiles, invitaciones y la cuenta aprovisionada de B5 (no modelada) previas a B3/B7/M1; no crean P1/P2": 5,
   "OPERACION (Op): cubierta por la matriz, la auditoria pg_locks y la guardia PX001": 21,
   "J-expire: excepcion justificada (solo reserved vencido -> expired; RESOLUCION_v035 §1.3)": 1,
-  "ARNES: datos de prueba por escenario": 11,
+  "ARNES: datos de prueba por escenario": 12,
   "CARGA pgbench: F1 con la misma secuencia de bloqueos (comprobada aparte)": 2,
   "ARNES: preparacion de la inanicion (clases/inscripciones de prueba, cur_target)": 1,
   "ARNES: datos de las pruebas T-* (conexion sin guardia)": 2
