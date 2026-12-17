@@ -1,619 +1,711 @@
-# PoC-G v0.3.8: diseño previo a la implementación (revisión 2)
+# PoC-G v0.3.8: diseño previo a la implementación (revisión 3)
 
-- **Base:** commit `e38d195` (revisión 1 de este diseño).
-- **Estado:** **no hay código modificado.** La implementación queda pendiente de tu revisión de este documento.
+- **Base:** commit `4501b0e` (revisión 2).
+- **Estado:** **no hay código modificado.** La implementación queda pendiente de tu revisión de esta versión.
 - **Alcance:** PostgreSQL local. No incluye Supabase ni producción.
-- **Fuentes:** maestro v0.3 (revisión 12), v0.2 y parches v0.3.1–v0.3.4, en su versión vigente.
-- **Esta revisión incorpora:** tus decisiones X1–X5, las aclaraciones A–F y una contradicción nueva (**X6**, §E.2) que aparece al
-  aplicar X4.
+- **Fuentes:** maestro v0.3 (revisión 12), v0.2 y parches v0.3.1–v0.3.4.
+- **Cambios respecto a la revisión 2:** están en `docs/CAMBIOS_DISENO_v038_r3.md` (contradicciones C-1 a C-20).
 
 ## Índice
 
-- §0. Decisiones incorporadas (y X6, pendiente)
-- §1. Categorías de resultado (aclaración D, H26)
-- §2. Modelo de estados: perfil ≠ membresía ≠ inscripción
+- §0. Decisiones incorporadas
+- §1. Modelo de estados e invariantes de coherencia
+- §2. Categorías de resultado T/I/E
 - §3. Membresías por rol (R-1)
-- §A. Tabla exhaustiva de C6
-- §B. Capacidad: rutas, bloqueos, guardia y pruebas
-- §C. `max_uses`
-- §D. H26: verificación genérica por categoría
-- §E. F1 y CON-38
-- §F. Compatibilidad (X1 y X4)
-- §4. Protocolo de bloqueos v0.3.8 (todas las operaciones)
-- §5. Traducción de códigos internos (R-3)
-- §6. Decisiones cerradas
-- §7. Limitaciones explícitas de la PoC
-- §8. Desviaciones respecto al maestro que permanecen
-- §9. Ficheros y contratos que cambian
-- §10. Riesgos de concurrencia pendientes
-- §11. Matriz de pruebas y mutaciones
+- §4. B5
+- §5. B7: matriz exhaustiva
+- §6. C6: contrato, matriz exhaustiva y lecturas protegidas
+- §7. `max_uses`
+- §8. Capacidad
+- §9. Otras operaciones (M1, B3, C7, C8, F1, C1, C3, C4, ARCHIVE, TURN_END, ORG_UPDATE)
+- §10. Protocolo de bloqueos y guardia
+- §11. CON-38 y V-38P (X6)
+- §12. Compatibilidad
+- §13. Verificación genérica (H26) y comprobaciones por operación
+- §14. Decisiones cerradas y abiertas
+- §15. Limitaciones explícitas de la PoC
+- §16. Desviaciones que permanecen
+- §17. Ficheros y contratos que cambian
+- §18. Riesgos de concurrencia pendientes y riesgos que la PoC no demuestra
+- §19. Matriz de pruebas y mutaciones
 
 ## 0. Decisiones incorporadas
 
-| Id | Decisión | Fuente |
+| Id | Decisión |
+|---|---|
+| D5-a | Recuento = membresías de **estudiante** `active` o `pending`, sin anonimizar. Solo lo aumenta la **entrada** en ese conjunto. Un resultado que no aumenta el recuento nunca falla por capacidad |
+| D5-b | Límite nulo al **aumentar** el recuento → `INTERNAL` (`details.reason = entitlement_not_configured`) más alerta. Nunca `ENTITLEMENT_LIMIT` |
+| D5-c | Código agotado + estudiante ya inscrito → `ALREADY_ENROLLED`, sin uso. Solo después de validar autenticidad, vigencia, revocación, pertenencia y autorización (§6) |
+| D5-d | B3 con la clase archivada → `INVITATION_INVALID`, invitación sin consumir. B7 activa e inscribe aunque la clase esté archivada. Esa inscripción **no** da acceso a actividades ni al chat: F1 → `ASSIGNMENT_UNAVAILABLE` |
+| R-1 (a) | Unicidad `(organization_id, user_id, role)` entre las membresías vivas; desaparece `ROLE_MISMATCH` |
+| R-2 | C8: `INVALID_STATE_TRANSITION` si la inscripción no está `pending`. Al aprobar, activa también la membresía `pending` |
+| R-3 | M1 es interno; las operaciones públicas traducen sus códigos (§9.1). Ningún código interno es contrato público |
+| H24, H25, H26 | §9 y §13 |
+| X1 (a) | Perfil `provisioned`/`active`. Membresía `pending`/`active`/`suspended` (solo suspensión administrativa)/`removed`. B5 → `provisioned` + `pending`. B7 → `active` + `active` |
+| X2 (a) | B3 sigue exigiendo una membresía `active`; **no** crea ni reactiva membresías. Esa parte del maestro **no está implementada ni validada** |
+| X3 (a) | `code_auto` con membresía retirada → membresía `pending` + inscripción `pending`; un uso; +1 en el recuento |
+| X4 (b) | F1 rechaza las clases archivadas; la excepción D-3 se elimina definitivamente |
+| X5 | `ALREADY_ASSIGNED` y `ALREADY_COMMITTED` (categoría I, nunca `OK`), `INVALID_STATE_TRANSITION`, `FORBIDDEN`, `NOT_FOUND`, `CLASS_ARCHIVED`, `TURN_EXPIRED` |
+| X6 (aprobada) | Fila CON-38 corregida; 22 combinaciones de C9-5; CON-38v se conserva; CON-38p y CON-38q en V-38P; dos órdenes y carreras (§11) |
+| Anteriores que se conservan | v0.3.7: D1–D7, H15–H18, R7/R4 al reactivar, R2 C en M1 (D1 del cierre), `NOT_FOUND` por privacidad, resultado en el `outcome`, `audit_events` como requisito. v0.3.6: K-1, K-2 (ranura, ahora con rol), K-7, K-8, T-1 a T-3, O-1. Comprobado en el §14 |
+
+## 1. Modelo de estados e invariantes de coherencia
+
+| Entidad | Estados | ¿Cuenta para la capacidad? |
 |---|---|---|
-| D5-a | Recuento = membresías de **estudiante** `active` o `pending`, sin anonimizar. Solo lo aumenta la **entrada** de una membresía en ese conjunto. Un resultado idempotente nunca falla por capacidad | Tu autorización v0.3.8 |
-| D5-b | Límite no definido al aumentar el recuento → `INTERNAL` (`details.reason = entitlement_not_configured`) más una alerta. Nunca `ENTITLEMENT_LIMIT` | Ídem |
-| D5-c | Con el código agotado, un estudiante ya inscrito → `ALREADY_ENROLLED`, sin gastar uso, **solo después** de validar autenticidad, vigencia, revocación, pertenencia y autorización (§A) | Ídem |
-| D5-d | B3 con la clase archivada → `INVITATION_INVALID`, sin consumir la invitación. B7 activa e inscribe aunque la clase esté archivada. **Esa inscripción no da acceso a actividades ni al chat** (F1 lo rechaza, §E) | Ídem |
-| R-1 (a) | Unicidad `(organization_id, user_id, role)` entre las membresías vivas; desaparece `ROLE_MISMATCH` | Ídem |
-| R-2 | C8 devuelve `INVALID_STATE_TRANSITION` cuando la inscripción no está `pending`. Al aprobar, activa también la membresía `pending` | Ídem + maestro C8 |
-| R-3 | M1 es interno. Las operaciones públicas traducen sus códigos (§5). No se publican códigos internos | Ídem |
-| H24 / H25 / H26 | §4, §D | Ídem |
-| **X1 (a)** | Perfil `provisioned` / `active`. Membresía `pending` / `active` / `suspended` (**solo** suspensión administrativa) / `removed`. B5: perfil `provisioned` + membresía `pending`. B7: membresía `pending` → `active` y perfil `provisioned` → `active` | Tu decisión X1 |
-| **X2 (a)** | B3 sigue exigiendo una membresía de estudiante `active` y **no** crea ni reactiva membresías. **Limitación declarada:** la parte de B3 que exige el maestro (crear o reactivar la membresía, capacidad) **no se implementa ni se valida** en v0.3.8 | Tu decisión X2 |
-| **X3 (a)** | Reingreso con `code_auto` y membresía retirada → membresía `pending` + inscripción `pending`; gasta un uso (§C) y aumenta el recuento | Tu decisión X3 |
-| **X4 (b)** | F1 rechaza las clases archivadas (`ASSIGNMENT_UNAVAILABLE`, maestro §9). Se elimina la excepción D-3. CON-38 se reconstruye (§E) | Tu decisión X4 |
-| **X5** | Códigos: `ALREADY_ASSIGNED`, `ALREADY_COMMITTED` (idempotentes, §1), `INVALID_STATE_TRANSITION`, `FORBIDDEN`, `NOT_FOUND`, `CLASS_ARCHIVED`, `TURN_EXPIRED` | Tu decisión X5 |
-| **X6** | **Pendiente: necesito tu decisión** (§E.2) | Nueva |
+| Perfil | `provisioned` (creado por B5, sin activar), `active` | — |
+| Membresía | `pending` (B5, o `code_with_approval`/X3), `active`, `suspended` (suspensión administrativa, A4), `removed` (con `anonymized_at`: terminal) | `pending` y `active` de **estudiante**, sin anonimizar |
+| Inscripción | `pending`, `active`, `removed` | — |
 
-## 1. Categorías de resultado (aclaración D, H26)
+**Invariantes de coherencia nuevas.** Se comprueban como V1–V12 y tienen corrupción propia en INT-19.
 
-Cada resultado de cada operación pertenece a **una sola** categoría. La categoría determina qué comprueba la verificación
-genérica (§D).
+| Id | Enunciado | Origen |
+|---|---|---|
+| **V13** | Un perfil `provisioned` solo tiene membresías vivas `pending` | X1: la cuenta no está activada |
+| **V14** | Una membresía `pending` no tiene inscripciones `active`; una membresía `removed` no tiene inscripciones `active` ni `pending` | Maestro: C8 activa a la vez la inscripción y la membresía `pending`; A4 «retirar a un estudiante retira sus inscripciones»; E8a retira las residuales (K-7) |
 
-| Categoría | Significado | Escrituras permitidas | Postcondición |
+**Pregunta 2 de tu revisión: ¿puede haber una membresía retirada con una inscripción `pending`?**
+
+**No, en ningún estado alcanzable:**
+
+- Las únicas transiciones a `removed` son E8a (que, con P1 = 0, retira **todas** las inscripciones no retiradas, K-7) y A4 (no
+  modelada; según el maestro retira las inscripciones).
+- Ninguna operación crea o reactiva una inscripción de una membresía `removed` sin reactivar antes la membresía en la misma
+  transacción.
+- **V14 lo prohíbe.**
+- **Si aparece** (datos corruptos), C6 y B7 no lo «arreglan»: devuelven `INTERNAL` (categoría E, `details.reason =
+  integrity`), sin escrituras, y V14 lo detecta. Hay un caso V-I sobre datos corruptos a propósito.
+
+## 2. Categorías de resultado T/I/E
+
+**La categoría se refiere a la operación completa**, es decir, a cualquier entidad que modifique. El código del resultado puede
+nombrar solo el componente principal (por ejemplo, la inscripción).
+
+| Categoría | Definición | Escrituras permitidas | Postcondición comprobada |
 |---|---|---|---|
-| **T: éxito con transición** | La operación realizó la transición que promete | Exactamente las del contrato | El estado final es el prometido **y** al menos una fila prometida cambió |
-| **I: éxito idempotente** | El estado ya era el prometido; **no hay transición nueva** | Ninguna, salvo efectos secundarios declarados (B3/B7 consumen la invitación aunque la inscripción ya estuviera activa) | El estado prometido se cumple. **No se exige** ningún cambio |
-| **E: error** | Rechazo | **Ninguna** (la transacción no escribe nada) | Las entidades afectadas no cambian |
+| **T: transición** | Al menos una entidad cambia como promete el contrato | Exactamente las tablas del contrato de esa fila; al menos una escritura | Estado final completo = el de la fila |
+| **I: idempotente** | El estado ya era el prometido | **Ninguna, en ninguna tabla** | Estado final = estado prometido = estado inicial |
+| **E: sin transición** (rechazo o aplazamiento) | Rechazo, o `DEFERRED` / `NOT_ELIGIBLE` de E8a | Ninguna | Estado de las entidades afectadas sin cambios |
 
-`ALREADY_ASSIGNED` y `ALREADY_COMMITTED` son de categoría **I**. **No son transiciones**, y la verificación rechaza que cualquier
-`OK` (categoría **T**) se produzca sin cambios.
+**Regla:** si una fila modifica cualquier entidad, es **T**. Por eso:
 
-**Catálogo de categorías.** No hay ningún otro resultado.
+- B3 `ALREADY_ENROLLED` es **T**, porque consume la invitación.
+- B7 **no tiene** categoría I.
+- En C6, toda fila que reactiva o crea una membresía es T.
+
+**Catálogo de categorías:**
 
 | Operación | T | I | E |
 |---|---|---|---|
-| B5 | `OK` (con `membership_status`) | `ALREADY_MEMBER` | `VALIDATION_FAILED`, `ORG_UNAVAILABLE`, `ENTITLEMENT_LIMIT`, `INTERNAL` |
-| C6 | `OK`, `REACTIVATED_PENDING` (con `membership_status` y `enrollment_status`) | `ALREADY_ENROLLED`, `ALREADY_PENDING` | `CODE_INVALID`, `ENTITLEMENT_LIMIT`, `INTERNAL` |
+| B5 | `OK` | — | `VALIDATION_FAILED`, `ORG_UNAVAILABLE`, `ENTITLEMENT_LIMIT`, `INTERNAL` |
+| B7 | `OK`, `PROMOTED`, `REACTIVATED` | — | `INVITATION_INVALID`, `INTERNAL` |
+| C6 | `OK`, `REACTIVATED_PENDING` | `ALREADY_ENROLLED`, `ALREADY_PENDING` | `CODE_INVALID`, `ENTITLEMENT_LIMIT`, `INTERNAL` |
+| B3 | `OK`, `REACTIVATED`, `PROMOTED`, `ALREADY_ENROLLED` (invitación → `accepted`) | — | `INVITATION_INVALID`, `ORG_UNAVAILABLE` |
 | C7 | `OK`, `REACTIVATED` | `ALREADY_ENROLLED`, `ALREADY_PENDING` | `NOT_FOUND`, `CLASS_ARCHIVED` |
 | C8 | `OK` | — | `NOT_FOUND`, `INVALID_STATE_TRANSITION` |
-| B3 | `OK`, `REACTIVATED`, `PROMOTED` | `ALREADY_ENROLLED` (consume la invitación) | `INVITATION_INVALID`, `ORG_UNAVAILABLE` |
-| B7 | `OK`, `REACTIVATED`, `PROMOTED`, `ALREADY_ENROLLED`. Las cuatro activan el perfil y la membresía, así que **siempre hay transición** | — | `INVITATION_INVALID` |
 | UNENROLL | `OK` | — | `NOT_FOUND`, `INVALID_STATE_TRANSITION` |
 | F1 | `OK` | — | `NOT_FOUND`, `ACCOUNT_SUSPENDED`, `ORG_UNAVAILABLE`, `ASSIGNMENT_UNAVAILABLE` |
 | TURN_END | `OK` | `ALREADY_COMMITTED` | `TURN_EXPIRED`, `NOT_FOUND` |
 | C1 | `OK` | — | `TEACHER_INVALID` |
 | C3 (desarchivar), ARCHIVE | `OK` | — | `NOT_FOUND`, `FORBIDDEN`, `TEACHER_INVALID`, `INVALID_STATE_TRANSITION` |
 | C4 | `OK` | `ALREADY_ASSIGNED` | `NOT_FOUND`, `TEACHER_INVALID` |
-| E8a | `ANONYMIZED` | `ALREADY_ANONYMIZED` | `DEFERRED(motivo)` y `NOT_ELIGIBLE`: sin escrituras, categoría E para esta comprobación |
-| ORG_UPDATE (auxiliar) | `OK` | — | `NOT_FOUND`, `INVALID_STATE_TRANSITION` (sin cambios) |
-| M1 (interna) | `CREATED`, `REACTIVATED` (y `…/inscripción`) | `ALREADY_MEMBER` | `VALIDATION_FAILED`, `PROFILE_INVALID`, `ORG_UNAVAILABLE`, `CLASS_INVALID`, capacidad |
-
-## 2. Modelo de estados: perfil ≠ membresía ≠ inscripción (X1)
-
-| Entidad | Estados v0.3.8 | Cambios |
-|---|---|---|
-| Perfil (`profiles.account_status`) | `provisioned` (aprovisionado por B5, sin activar), `active` | Antes: `pending`. Se renombra a `provisioned` (maestro) |
-| Membresía (`memberships.status`) | `pending` (B5, o `code_with_approval`; **cuenta** para la capacidad), `active` (cuenta), `suspended` (**solo** suspensión administrativa, A4; no cuenta), `removed` (no cuenta; con `anonymized_at` es terminal) | Se añade `pending`. `suspended` deja de significar «activación pendiente» (D-4 desaparece) |
-| Inscripción (`class_enrollments.status`) | `pending`, `active`, `removed` | Sin cambios |
-
-**Reglas de M1 (núcleo) sobre el perfil:**
-
-- `target = active` exige el perfil `active`.
-- `target = pending` admite el perfil `provisioned` (B5) **o** `active` (C6 `code_with_approval`).
-- Un perfil `provisioned` solo admite `target = pending`.
-
-**M1 nunca degrada ni activa** una membresía `pending`:
-
-- La activación es de B7 (activación de la cuenta) o de C8 (aprobación).
-- Si la membresía viva ya está `pending` o `active` → `ALREADY_MEMBER`, con `membership_status` igual al estado real.
+| E8a | `ANONYMIZED` | `ALREADY_ANONYMIZED` | `DEFERRED(motivo)`, `NOT_ELIGIBLE`, `NOT_FOUND` |
+| ORG_UPDATE (auxiliar) | `OK` | — | `NOT_FOUND`, `INVALID_STATE_TRANSITION` |
+| M1 (interna) | `CREATED`, `REACTIVATED`, `ALREADY_MEMBER/<inscripción T>` | `ALREADY_MEMBER` (sin `klass`), `ALREADY_MEMBER/ALREADY_*` | `VALIDATION_FAILED`, `PROFILE_INVALID`, `ORG_UNAVAILABLE`, `CLASS_INVALID`, `INVALID_STATE_TRANSITION`, `ENTITLEMENT_LIMIT`, `INTERNAL` |
 
 ## 3. Membresías por rol (R-1)
 
 | Elemento | v0.3.8 |
 |---|---|
 | Índice único parcial | `(organization_id, user_id, role) WHERE anonymized_at IS NULL AND user_id IS NOT NULL` |
-| Ranura R3 sub 0 | `pocg_akey_slot(org, usuario, rol)`: el hash incluye el rol |
-| V7 | Como mucho una membresía viva por (org, usuario, rol) |
-| M1 | Descubre la viva de (org, usuario, **rol**); `ROLE_MISMATCH` desaparece |
-| Guardia | El INSERT en `memberships` exige la ranura (org, usuario, rol) |
-| E8a | Ya trabaja por id de membresía: no toca otras membresías del usuario (T-ROLE-2) |
-| B7 | Activa el perfil y **solo** la membresía S. Otras membresías del usuario quedan como estén (V-I `I-ROLE-B7`) |
-| Consultas revisadas | Descubrimiento y ranura de M1, V7, recetas de D1b, guiones de pgbench (no usan la ranura), análisis estático. El resto ya trabaja por id de membresía |
+| Ranura R3 sub 0 | `pocg_akey_slot(org, usuario, rol)` |
+| V7 | Una membresía viva por (org, usuario, rol) |
+| M1 | Descubre la viva de (org, usuario, rol); sin `ROLE_MISMATCH` |
+| Guardia | El INSERT de `memberships` exige la ranura con rol |
+| E8a | Por id de membresía; no toca las otras (T-ROLE-2) |
+| B7, C8 | Solo cambian la membresía indicada (§5, `I-ROLE-B7`, `I-ROLE-C8`) |
 
-## A. Tabla exhaustiva de C6
+## 4. B5 (pública, nueva)
 
-### A.1 Contrato y orden de evaluación
+El maestro dice: «cada cuenta… no tener perfil ni membresías previas»; crea `profiles (provisioned)` y `memberships (student,
+pending)`.
 
-- **Entrada (maestro C6):** el usuario actor (perfil) y el código. La clase se deriva del código y la organización, de la clase.
-  - La PoC deja de recibir `student` y `klass`.
-  - `new_id` es un parámetro del arnés para una membresía nueva.
-- **Orden de evaluación después de HOLD.** Cada paso solo se alcanza si el anterior pasa:
-  1. **Autenticidad y vigencia.** El código existe, `status = active` (no revocado), `expires_at > t` (instante efectivo después
-     del último bloqueo), su clase existe, la clase está `active` y la organización está `active`. Si falla → `CODE_INVALID`.
-  2. **Actor.** El perfil está `active` (un perfil `provisioned` no canjea). Si no → `CODE_INVALID`.
-  3. **Autorización por modo.**
-     - `invite_only`: exige una membresía de estudiante **`active`** en la organización.
-     - `code_with_approval` y `code_auto`: rechazan la membresía **`suspended`**; el código no salta una suspensión
-       administrativa.
-     - Si falla → `CODE_INVALID`.
-  4. **Idempotencia.** Con la membresía `active` o `pending` y la inscripción `active` → `ALREADY_ENROLLED`; con la inscripción
-     `pending` → `ALREADY_PENDING`.
-     - **Ningún uso** ni cambio de recuento, aunque el código esté agotado (D5-c).
-     - Nunca se llega aquí con un código revocado, vencido, inexistente, ajeno o sin autorización: lo cortan los pasos 1–3.
-  5. **`max_uses`.** Si `max_uses` no es nulo y `use_count ≥ max_uses` → `CODE_INVALID`.
-  6. **Capacidad**, solo si la membresía **entra** en el conjunto contado. Si se alcanza el límite → `ENTITLEMENT_LIMIT`; si el
-     límite es nulo → `INTERNAL`.
-  7. **Escritura** (§A.2). `use_count + 1` si y solo si se crea o reactiva la **inscripción** (§C).
-- **«Código ajeno».** La clase sale del propio código, así que en C6 no se puede pedir otra clase. «Ajeno» significa un código de
-  una organización en la que el actor **no está autorizado** (`invite_only` sin membresía activa) → `CODE_INVALID`.
-  - En `code_with_approval` y `code_auto`, el código es precisamente la vía de entrada de un usuario sin membresía (maestro). La
-    autorización viene del código válido.
+- **Entrada PoC:** organización, `new_profile`, `new_id` (membresía).
+- **Bloqueos:** R1 C org → R1² X capacidad → **R2 X perfil nuevo** (por id, K-1) → ranura (org, `new_profile`, student) X → R3 X
+  `new_id` → HOLD.
+- **Resultados:**
 
-### A.2 Combinaciones
-
-En todos los casos, el código es auténtico, no está revocado, está vigente, su clase está activa, su organización está activa y
-el perfil del actor está `active`, salvo que la fila diga lo contrario.
-
-- **Δuso** = cambio de `use_count`.
-- **Δcap** = cambio del recuento de capacidad.
-
-| # | Modo | Membresía de estudiante del actor | Inscripción (clase, membresía) | Código | Resultado público (categoría) | Perfil final | Membresía final | Inscripción final | Δuso | Δcap |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | cualquiera | `active` | `active` | Válido, con usos | `ALREADY_ENROLLED` (I) | active | active | active | 0 | 0 |
-| 2 | cualquiera | `active` | `active` | Válido, **agotado** | `ALREADY_ENROLLED` (I), D5-c | active | active | active | 0 | 0 |
-| 3 | cualquiera | `active` | `active` | **Revocado** | `CODE_INVALID` (E) | active | active | active | 0 | 0 |
-| 4 | cualquiera | `active` | `active` | **Vencido** | `CODE_INVALID` (E) | active | active | active | 0 | 0 |
-| 5 | cualquiera | cualquiera | cualquiera | **Inexistente** | `CODE_INVALID` (E) | sin cambios | sin cambios | sin cambios | 0 | 0 |
-| 6 | `invite_only` | **ninguna** (código de otra organización) | — | Válido | `CODE_INVALID` (E) | active | — | — | 0 | 0 |
-| 7 | cualquiera | cualquiera | cualquiera | Válido; **clase archivada** u **organización suspendida** | `CODE_INVALID` (E) | sin cambios | sin cambios | sin cambios | 0 | 0 |
-| 8 | cualquiera | cualquiera | cualquiera | Válido; perfil `provisioned` | `CODE_INVALID` (E) | provisioned | sin cambios | sin cambios | 0 | 0 |
-| 9 | `invite_only` | `active` | ninguna | Válido, con usos | `OK` (T) | active | active | **pending** | +1 | 0 |
-| 10 | `invite_only` | `active` | `removed` | Válido, con usos | `REACTIVATED_PENDING` (T), D1 | active | active | **pending** | +1 | 0 |
-| 11 | `invite_only` | `active` | ninguna o `removed` | **Agotado** | `CODE_INVALID` (E) | active | active | sin cambios | 0 | 0 |
-| 12 | `invite_only` | `pending`, `suspended`, `removed` o ninguna | cualquiera | Válido | `CODE_INVALID` (E) | sin cambios | sin cambios | sin cambios | 0 | 0 |
-| 13 | `code_with_approval` | ninguna (o solo anonimizada) | ninguna | Válido, con usos | `OK` (T) | active | **pending** (nueva) | **pending** | +1 | **+1** |
-| 14 | `code_with_approval` | `removed` (sin anonimizar) | ninguna o `removed` | Válido, con usos | `OK` / `REACTIVATED_PENDING` (T) | active | **pending** (reactivada) | **pending** | +1 | **+1** |
-| 15 | `code_with_approval` | `active` | ninguna o `removed` | Válido, con usos | `OK` / `REACTIVATED_PENDING` (T) | active | active (nunca se degrada) | **pending** | +1 | 0 |
-| 16 | `code_with_approval` o `code_auto` | **`pending`** | **`pending`** | Válido (agotado o no) | `ALREADY_PENDING` (I) | active | pending | pending | 0 | 0 |
-| 17 | `code_with_approval` o `code_auto` | `pending` | ninguna o `removed` | Válido, con usos | `OK` / `REACTIVATED_PENDING` (T) | active | pending | **pending** (con la membresía `pending`, la inscripción no puede estar `active`) | +1 | 0 |
-| 18 | `code_with_approval` o `code_auto` | `suspended` | cualquiera | Válido | `CODE_INVALID` (E) | active | suspended | sin cambios | 0 | 0 |
-| 19 | `code_auto` | ninguna (o solo anonimizada) | ninguna | Válido, con usos | `OK` (T) | active | **active** (nueva) | **active** | +1 | **+1** |
-| 20 | `code_auto` | `active` | ninguna | Válido, con usos | `OK` (T) | active | active | **active** | +1 | 0 |
-| 21 | `code_auto` | `active` | `removed` | Válido, con usos | `REACTIVATED_PENDING` (T): reingreso de inscripción, D1 | active | active | **pending** | +1 | 0 |
-| 22 | `code_auto` | **`removed`** (**membresía retirada**, X3) | ninguna o `removed` | Válido, con usos | `REACTIVATED_PENDING` (T): reingreso, X3 | active | **pending** (reactivada) | **pending** | **+1** | **+1** |
-| 23 | `code_with_approval` o `code_auto` | membresía nueva necesaria (casos 13, 14, 19, 22) | — | Válido, con usos; **recuento = límite** | `ENTITLEMENT_LIMIT` (E) | active | sin cambios | sin cambios | 0 | 0 |
-| 24 | ídem | ídem | — | Válido, con usos; **límite nulo** | `INTERNAL` (E) + alerta | active | sin cambios | sin cambios | 0 | 0 |
-| 25 | `code_with_approval` o `code_auto` | membresía nueva necesaria | — | **Agotado** | `CODE_INVALID` (E). `max_uses` se evalúa antes que la capacidad | active | sin cambios | sin cambios | 0 | 0 |
-| 26 | cualquiera | `active` | `active` | Válido; recuento = límite **o** límite nulo | `ALREADY_ENROLLED` (I): **sin consultar el límite** (D5-a, D5-b) | active | active | active | 0 | 0 |
-| 27 | `code_with_approval` | **ambas retiradas** (membresía e inscripción `removed`) | `removed` | Válido, con usos | `REACTIVATED_PENDING` (T) | active | **pending** | **pending** | +1 | **+1** |
-
-**Notas:**
-
-- El resultado de C6 se refiere a la **inscripción**. El cambio de membresía va en `membership_status` (además de
-  `enrollment_status`), así que no se pierde información.
-- En **`invite_only`**, la inscripción queda **`pending`**, como hasta ahora (contrato de CON-37b en C.6). El maestro no fija el
-  estado de la inscripción para este modo; se documenta como interpretación.
-
-## B. Capacidad: rutas, bloqueos, guardia y pruebas
-
-### B.1 Clave
-
-- **`capacidad(org) = pocg_akey(1, 2, org)`**: R1 sub 2.
-  - Se toma después de R1 C de la organización (sub 1) y antes de R2: **el orden global R1–R9 no cambia**.
-  - Ninguna operación toma la capacidad de dos organizaciones.
-- **Recuento**, después de HOLD:
-  `SELECT count(*) FROM memberships WHERE organization_id = :org AND role = 'student' AND status IN ('active','pending') AND anonymized_at IS NULL`,
-  con un índice parcial.
-
-### B.2 Rutas que escriben membresías (todas)
-
-| Ruta | Transición de la membresía | ¿Aumenta el recuento? | Bloqueo | Guardia que impide eludirlo | Prueba que la cubre |
+| Precondición (después de HOLD) | Resultado | Categoría | Escrituras | Estado final | Δcap |
 |---|---|---|---|---|---|
-| **M1** (interna): alta | ∅ → `active`/`pending` (estudiante) | **Sí** | R1 C org + **R1² X capacidad** (siempre que `role = student`) | INSERT de estudiante con estado contado sin `capacidad X` → **PX001** | T-CAP-M1 (A/B + carrera), V-I `I-CAP-*`, omisión `M1 sin R1²` |
-| **M1**: reactivación | `removed` / `suspended` → `active`/`pending` | **Sí** | Ídem | UPDATE de estudiante de no contado a contado sin `capacidad X` → **PX001** | V-I `I-CAP-react`, D1b (ruta `M1_re`) |
-| **M1**: `ALREADY_MEMBER` | Ninguna | No | Toma la clave igualmente: la decisión se toma después de HOLD | — | V-I `I-CAP-idem-full` (no falla con la capacidad completa) |
-| **B5** (pública, envoltura de M1) | ∅ → `pending` | **Sí** | Igual que M1 | Igual que M1 | **T-CAP-1** (B5 frente a B5), omisión `B5 sin R1²`, **MUT-CAP-B5** |
-| **C6** `code_with_approval` / `code_auto` | ∅ o `removed` → `pending`/`active` (casos 13, 14, 19, 22, 27) | **Sí** | R1 C + **R1² X** (cuando el modo no es `invite_only`) + R2 C + ranura | Ídem (INSERT / UPDATE de estudiante a contado) | **T-CAP-2** (C6 frente a B5), **T-CAP-3** (C6 frente a C6, clases distintas), omisión `C6 sin R1²`, **MUT-CAP-C6** |
-| **C6** `invite_only` | Ninguna (exige `active`) | No | Sin capacidad | La guardia rechazaría cualquier escritura de membresía sin la clave | V-I (casos 9–12) |
-| **B7** | `pending` → `active` | **No** (ya contaba) | R2 X, R3 X… | La regla «de no contado a contado» no aplica a `pending` → `active` | V-I `I-CAP-B7-full` (B7 funciona con la capacidad completa) |
-| **C8** (aprobar) | `pending` → `active` | No | R3 X, R4 C, R7 X | Ídem | V-I `I-C8-member-pending` |
-| **E8a** `ANONYMIZED` (estudiante) | → `removed` + `anonymized_at` | **Disminuye** | Sin capacidad | La guardia solo exige la clave para **entrar** en el conjunto | **T-CAP-4** (baja frente a alta al límite: nunca hay exceso) |
-| **Profesor o administrador** (M1 con otro rol) | Cualquiera | No cuenta (no es estudiante) | Sin capacidad | La regla solo aplica a `role = student` | V-I `I-ROLE-*` |
-| ORG_UPDATE (auxiliar) | No escribe membresías | — | R1 X | La guardia de `memberships` no aplica | — |
-| Fixtures, preparación de escenarios, INT-19 | Cualquiera | — | — | Conexión de datos **sin** guardia: el análisis estático las clasifica como ARNÉS | `xaudit_static` (ninguna escritura de membresías en operaciones fuera de M1, B7, C8 y E8a) |
+| El perfil no existe, la organización está activa, recuento < límite | `OK` | T | `profiles` INSERT, `memberships` INSERT | perfil `provisioned`, membresía `pending` | **+1** |
+| El perfil **ya existe** (reintento o cuenta real) | `VALIDATION_FAILED` | E | ninguna | sin cambios | 0 |
+| Organización no activa | `ORG_UNAVAILABLE` | E | ninguna | — | 0 |
+| Recuento = límite | `ENTITLEMENT_LIMIT` | E | ninguna | — | 0 |
+| Límite nulo | `INTERNAL` | E | ninguna | — | 0 |
 
-**Cómo se comprueba que no hay rutas alternativas:**
+- **Consecuencias:**
+  - B5 no tiene categoría I. Un reintento con el mismo perfil es E.
+  - B5 nunca escribe un perfil que ya exista, así que **no puede entrar en conflicto con B7 sobre el mismo perfil**.
+- **Guardia nueva:** el INSERT en `profiles` exige R2 X del id nuevo. Hasta ahora estaba denegado por defecto.
 
-1. **La guardia es de denegación por defecto**, y cualquier entrada de una membresía de estudiante en el conjunto contado exige
-   `capacidad X`.
-2. **El análisis estático** enumera todas las sentencias `INSERT` / `UPDATE memberships` de `ops.py`. La lista esperada es: M1
-   (alta y reactivación), B7, C8 y E8a. Cualquier otra se considera discrepancia.
-3. **COV-audit** (`pg_locks`) comprueba en cada ruta de la tabla (incluidas las `*_re`) que se observa `R1² X` exactamente donde
-   la matriz SPEC lo exige.
-4. **D1b** fuerza todas las rutas de resultado de M1, B5 y C6.
+## 5. B7: matriz exhaustiva
 
-### B.3 Mutaciones de capacidad (la batería debe detectarlas)
+- **Entrada PoC:** perfil P, membresía S, clase K, invitación I. La invitación es la de activación (D-2: vinculada a S y K).
+- **Bloqueos:** R2 X P → R3 X S → R4 C K → R6 X I → R7 X (K, S) si existe → HOLD.
+- **Validaciones** (todas antes de escribir): I existe y está `pending`, es de S y de K; S es `student`, es de P y K es de la
+  organización de S.
+- **Orden de evaluación:**
+  1. **Relaciones.** Si fallan → `INVITATION_INVALID`.
+  2. **Coherencia** (V13/V14). Si falla → `INTERNAL`.
+  3. **Estado.**
 
-| Mutación | Qué hace | Cómo debe detectarse |
+| # | Perfil P | Membresía S (estudiante) | Otra membresía del usuario | Inscripción (K, S) | Invitación I | Resultado | Cat. | Escrituras permitidas | Estado final (P / S / inscripción / I / otra) |
+|---|---|---|---|---|---|---|---|---|---|
+| B7-1 | `provisioned` | `pending` | — | ninguna | `pending` | `OK` | T | `profiles` U, `memberships` U (S), `class_enrollments` I, `invitations` U | active / active / **active** (creada) / accepted / — |
+| B7-2 | `provisioned` | `pending` | — | `pending` | `pending` | `PROMOTED` | T | `profiles` U, `memberships` U, `class_enrollments` U, `invitations` U | active / active / active / accepted |
+| B7-3 | `provisioned` | `pending` | — | `removed` | `pending` | `REACTIVATED` | T | Ídem | active / active / active (D6: conserva `removed_at`) / accepted |
+| B7-4 | `provisioned` | `pending` | Profesor `pending` en la misma organización, u otra organización | ninguna | `pending` | `OK` | T | Como B7-1; **ninguna** escritura sobre la otra membresía | active / active / active / accepted / **pending, sin cambios** |
+| B7-5 | `provisioned` | `pending` | — | ninguna | `pending`; **clase K archivada** | `OK` (D5-d) | T | Como B7-1 | active / active / active (en clase archivada: F1 → `ASSIGNMENT_UNAVAILABLE`) / accepted |
+| B7-6 | `active` | `active` | — | `active` | `accepted` (**reintento** tras un B7 confirmado) | `INVITATION_INVALID` | E | ninguna | Sin cambios |
+| B7-7 | `provisioned` | `pending` | — | — | `pending`, pero B7 **no se confirmó** (reintento tras un fallo) | Como B7-1 a B7-3 | T | — | El primer intento no dejó nada; el reintento es el primero efectivo |
+| B7-8 | `active` | `pending` (por ejemplo, `code_with_approval`) | — | cualquiera | `pending` | `INVITATION_INVALID` (la cuenta ya está activada; no hay activación pendiente) | E | ninguna | Sin cambios. La membresía `pending` la aprueba C8 |
+| B7-9 | `active` | `active` | — | — | `pending` (incoherente: activado sin consumir) | `INVITATION_INVALID` | E | ninguna | Sin cambios |
+| B7-10 | cualquiera | `removed` (anonimizada o no) | — | — | `pending` | `INVITATION_INVALID` | E | ninguna | Sin cambios |
+| B7-11 | cualquiera | `suspended` | — | — | `pending` | `INVITATION_INVALID` (B7 no levanta una suspensión administrativa) | E | ninguna | Sin cambios |
+| B7-12 | `provisioned` | La membresía de la invitación es de **otro rol** (profesor) | — | — | `pending` | `INVITATION_INVALID` (la activación con clase es de estudiante) | E | ninguna | Sin cambios |
+| B7-13 | P ≠ usuario de S; I de otra clase u otra S; K de otra organización | — | — | — | — | `INVITATION_INVALID` (uniforme) | E | ninguna | Sin cambios |
+| B7-14 | `provisioned` | `active` (**viola V13**) | — | — | `pending` | `INTERNAL` (integridad) | E | ninguna | Sin cambios; V13 lo detecta |
+| B7-15 | `provisioned` | `pending` | — | `active` (**viola V14**) | `pending` | `INTERNAL` (integridad) | E | ninguna | Sin cambios; V14 lo detecta |
+
+**Consecuencias:**
+
+- **B7 no tiene resultado idempotente.** Su éxito exige `provisioned` + `pending`, así que siempre cambia el perfil y la
+  membresía.
+- El reintento después del éxito es E (`INVITATION_INVALID`, equivalente a `CODE_INVALID`/`CLAIM_EXPIRED` del maestro).
+- El `ALREADY_ENROLLED` de B7 de la revisión 2 era inalcanzable (exigía violar V14) y **se elimina**.
+- **Capacidad:** B7 lleva `pending` → `active`, así que Δcap = 0 y no toma la clave. Funciona con la capacidad completa y con el
+  límite nulo (`I-CAP-B7`).
+
+## 6. C6: contrato, matriz exhaustiva y lecturas protegidas
+
+### 6.1 Contrato
+
+- **Entrada:** perfil del actor P, código D, y `new_id` (arnés).
+- La clase K se obtiene del código y la organización O, de K: son columnas inmutables, que la guardia protege frente a cambios de
+  identidad.
+
+### 6.2 Orden de evaluación (después de HOLD; cada paso solo se alcanza si pasa el anterior)
+
+1. **Autenticidad y vigencia:** D existe, `active` (no revocado), `expires_at > t`; K existe y está `active`; O está `active`.
+   Si no → `CODE_INVALID`.
+2. **Actor:** P está `active`. Si no → `CODE_INVALID`.
+3. **Autorización por modo:**
+   - `invite_only`: exige una membresía de estudiante viva `active`.
+   - `code_with_approval` y `code_auto`: rechazan `suspended`.
+   - Si falla → `CODE_INVALID`.
+4. **Coherencia (V14):** con la membresía `pending` y la inscripción `active`, o con la membresía `removed` y la inscripción no
+   retirada → `INTERNAL` (integridad).
+5. **Idempotencia:** solo cuando **no hay ningún cambio que hacer en ninguna entidad**.
+   - Membresía `active` + inscripción `active` → `ALREADY_ENROLLED`.
+   - Membresía `active`/`pending` + inscripción `pending` → `ALREADY_PENDING`.
+   - Sin escrituras, sin uso y sin consultar `max_uses` ni el límite.
+6. **`max_uses`:** si `use_count ≥ max_uses` → `CODE_INVALID`.
+7. **Capacidad** (solo si la membresía entra en el conjunto contado): `ENTITLEMENT_LIMIT` o, si el límite es nulo, `INTERNAL`.
+8. **Escritura:** membresía (si hace falta), inscripción, `use_count + 1`.
+
+### 6.3 Matriz exhaustiva
+
+- **Condiciones por defecto** (salvo que la fila diga otra cosa): D válido (existe, activo, vigente, con usos); K y O activos; P
+  `active`. La membresía es la **de estudiante** de P en O.
+- **Δuso** y **Δcap**: cambio de `use_count` y del recuento.
+- La columna **«Escrituras»** lista las únicas tablas que se pueden escribir.
+
+| # | Modo | Membresía | Inscripción (K, membresía) | Condición especial | Resultado | Cat. | Escrituras | Membresía final | Inscripción final | Δuso | Δcap |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C6-1 | cualquiera | `active` | `active` | — | `ALREADY_ENROLLED` | I | ninguna | active | active | 0 | 0 |
+| C6-2 | cualquiera | `active` | `active` | D **agotado** | `ALREADY_ENROLLED` (D5-c) | I | ninguna | active | active | 0 | 0 |
+| C6-3 | cualquiera | `active` | `active` | D **revocado** | `CODE_INVALID` | E | ninguna | active | active | 0 | 0 |
+| C6-4 | cualquiera | `active` | `active` | D **vencido** | `CODE_INVALID` | E | ninguna | active | active | 0 | 0 |
+| C6-5 | — | cualquiera | cualquiera | D **inexistente** | `CODE_INVALID` | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-6 | `invite_only` | **ninguna** en O (código de otra organización) | — | — | `CODE_INVALID` | E | ninguna | — | — | 0 | 0 |
+| C6-7 | cualquiera | cualquiera | cualquiera | K **archivada** u O **suspendida** | `CODE_INVALID` | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-8 | cualquiera | cualquiera | cualquiera | P **`provisioned`** | `CODE_INVALID` | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-9 | `invite_only` | `active` | ninguna | — | `OK` | T | `class_enrollments` I, `class_join_codes` U | active | **pending** | +1 | 0 |
+| C6-10 | `invite_only` | `active` | `removed` | — | `REACTIVATED_PENDING` (D1) | T | `class_enrollments` U, `class_join_codes` U | active | **pending** | +1 | 0 |
+| C6-11 | `invite_only` | `active` | `pending` | — | `ALREADY_PENDING` | I | ninguna | active | pending | 0 | 0 |
+| C6-12 | `invite_only` | `active` | ninguna o `removed` | D **agotado** | `CODE_INVALID` | E | ninguna | active | sin cambios | 0 | 0 |
+| C6-13 | `invite_only` | `pending`, `suspended`, `removed` o ninguna | cualquiera | — | `CODE_INVALID` | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-14 | `code_with_approval` | ninguna (o solo anonimizada) | ninguna | — | `OK` | T | `memberships` I, `class_enrollments` I, `class_join_codes` U | **pending** (nueva) | **pending** | +1 | **+1** |
+| C6-15 | `code_with_approval` | **`removed`** (sin anonimizar) | ninguna o `removed` | — | `OK` (sin fila previa) / `REACTIVATED_PENDING` (fila `removed`) | T | `memberships` U, `class_enrollments` I/U, `class_join_codes` U | **pending** (reactivada) | **pending** | +1 | **+1** |
+| C6-16 | `code_with_approval` o `code_auto` | `active` | `pending` | — | `ALREADY_PENDING` | I | ninguna | active | pending | 0 | 0 |
+| C6-17 | `code_with_approval` | `active` | ninguna o `removed` | — | `OK` / `REACTIVATED_PENDING` | T | `class_enrollments` I/U, `class_join_codes` U | active (nunca se degrada) | **pending** | +1 | 0 |
+| C6-18 | `code_with_approval` o `code_auto` | **`pending`** | **`pending`** | D agotado o no | `ALREADY_PENDING` | I | ninguna | pending | pending | 0 | 0 |
+| C6-19 | `code_with_approval` o `code_auto` | **`pending`** | ninguna o `removed` | — | `OK` / `REACTIVATED_PENDING` | T | `class_enrollments` I/U, `class_join_codes` U | pending (sin cambios) | **pending** (V14: no puede ser `active`) | +1 | 0 |
+| C6-20 | `code_with_approval` o `code_auto` | `suspended` | cualquiera | — | `CODE_INVALID` (el código no levanta una suspensión) | E | ninguna | suspended | sin cambios | 0 | 0 |
+| C6-21 | `code_auto` | ninguna (o solo anonimizada) | ninguna | — | `OK` | T | `memberships` I, `class_enrollments` I, `class_join_codes` U | **active** (nueva) | **active** | +1 | **+1** |
+| C6-22 | `code_auto` | `active` | ninguna | — | `OK` | T | `class_enrollments` I, `class_join_codes` U | active | **active** | +1 | 0 |
+| C6-23 | `code_auto` | `active` | `removed` | — | `REACTIVATED_PENDING` (D1: reingreso de inscripción) | T | `class_enrollments` U, `class_join_codes` U | active | **pending** | +1 | 0 |
+| C6-24 | `code_auto` | `active` | `active` | — | `ALREADY_ENROLLED` (igual que C6-1, en este modo) | I | ninguna | active | active | 0 | 0 |
+| C6-25 | `code_auto` | **`removed`** (X3) | ninguna o `removed` | — | `OK` / `REACTIVATED_PENDING` | T | `memberships` U, `class_enrollments` I/U, `class_join_codes` U | **pending** (reactivada) | **pending** | **+1** | **+1** |
+| C6-26 | `code_with_approval` o `code_auto` | Membresía que **entraría** en el conjunto contado (C6-14, 15, 21, 25) | — | **Recuento = límite** | `ENTITLEMENT_LIMIT` | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-27 | Ídem | Ídem | — | **Límite nulo** | `INTERNAL` + alerta | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-28 | Ídem | Ídem | — | D **agotado** | `CODE_INVALID` (`max_uses` va antes que la capacidad) | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-29 | cualquiera | `active` o `pending` | `active` o `pending` | Recuento = límite **o** límite nulo | `ALREADY_*` (el límite no se consulta) | I | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-30 | cualquiera | `pending` | `active` (**viola V14**) | — | `INTERNAL` (integridad) | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+| C6-31 | cualquiera | `removed` | `pending` o `active` (**viola V14**) | — | `INTERNAL` (integridad) | E | ninguna | sin cambios | sin cambios | 0 | 0 |
+
+**Pregunta 3 de tu revisión: los casos 14 y 27 de la revisión 2.**
+
+- El caso 27 (`code_with_approval`, membresía **y** inscripción `removed`) era un **subconjunto** del 14 (membresía `removed`,
+  inscripción «ninguna o `removed`»).
+- No había diferencia semántica: mismas escrituras, mismo estado final, mismo Δuso y Δcap.
+- **Se elimina.** La subvariante (inscripción ninguna o `removed`) sigue en C6-15 como dos casos de prueba (`OK` /
+  `REACTIVATED_PENDING`), referidos a la misma fila.
+
+**Otras correcciones de la tabla:**
+
+- El código de resultado describe la **inscripción**. El cambio de membresía va en `membership_status` (y en
+  `membership_change ∈ {created, reactivated, unchanged}`), así que la información no se pierde.
+- Ningún resultado I va acompañado de escrituras.
+
+### 6.4 Lecturas de C6 y su protección
+
+| Dato leído | Bloqueo que lo protege (en C6) | Operaciones que lo modifican | Su bloqueo obligatorio | Prueba de serialización |
+|---|---|---|---|---|
+| `class_join_codes.class_id`, `classes.organization_id` | **Ninguno** (descubrimiento) | Nadie: son columnas inmutables | La guardia rechaza cambios de identidad | COV-guard (cambio de identidad → PX001) |
+| Estado, vigencia, `use_count` y `max_uses` del código | **R6 X** (código) | C6 (`use_count`); en la PoC no hay revocación (C5) | R6 X (guardia) | **T-USE-1**, T-USE-2 |
+| Estado de la clase | **R4 C** | ARCHIVE / C3 | R4 X | **T-ACT-C6** (nueva: ARCHIVE frente a C6) |
+| Estado, **modo** y `max_students` de la organización | **R1 C** | ORG_UPDATE (estado y modo; no cambia `max_students`) | **R1 X** (guardia: `organizations` UPDATE exige R1 X) | **T-MODE-4** (modo), **T-ORG-C6** (estado) |
+| Estado del perfil | **R2 C** (siempre; antes solo fuera de `invite_only`) | B7 (y B5, que solo crea perfiles nuevos) | R2 X | **P-B7-C6** (V-P) |
+| Membresía viva de (O, P, student) | **Ranura X** (siempre) + R3 X por id | M1/B5 (ranura X + R3 X), B7, C8, E8a (R3 X) | Ranura (INSERT) y R3 X (UPDATE), en la guardia | CON-37b (E8a), **R-C6-C8** (nueva), **R-C6-M1** (nueva: mismo usuario, mismo rol), T-CAP-2 |
+| Inscripción (K, membresía) | R7 X (descubierta antes de HOLD, `ensure_enrollment` relee) | UNENROLL, C8, C7, B3, B7, E8a | R7 X (UPDATE); R3 + R4 (INSERT) | R-UN-C6, R-RE-C6B3 (existentes) |
+| Recuento de capacidad | **R1² X** | Altas: M1, B5, C6. Bajas: E8a | R1² X (guardia) para entrar; las bajas no lo necesitan | T-CAP-1 a T-CAP-5 |
+
+**El modo no puede cambiar entre su lectura y la decisión:**
+
+1. C6 obtiene R1 C de O **antes** de leer el modo. La lectura es una sentencia posterior a la concesión del bloqueo; con READ
+   COMMITTED, cada sentencia toma una instantánea nueva, así que ve todo lo confirmado antes de la concesión.
+2. Toda escritura de `organizations` exige R1 X: lo comprueba la guardia, y ORG_UPDATE es la única ruta.
+3. R1 X es incompatible con R1 C, que C6 retiene hasta su COMMIT (bloqueo de aviso de transacción).
+4. Por tanto, ningún cambio de modo se confirma entre la lectura y el COMMIT de C6. C6 lee el modo **una sola vez**, y esa
+   decisión (qué bloqueos toma y qué escribe) se confirma con el modo vigente.
+
+**T-MODE-4** lo demuestra en tres partes:
+
+- **Orden A:** ORG_UPDATE retiene R1 X; C6 debe observarse esperando en R1 y aplicar el modo **nuevo**.
+- **Orden B:** C6 retiene; ORG_UPDATE debe esperar, y C6 aplica el modo **antiguo**.
+- **Carrera:** el orden de *commit* tiene que ser coherente con el modo aplicado.
+
+**MUT-MODE** (C6 sin R1) debe detectarse por la espera ausente y por el resultado o el orden de *commit*.
+
+## 7. `max_uses`
+
+**Regla única:** C6 consume **exactamente un uso** si y solo si **crea** la inscripción o la **reactiva** desde `removed`.
+
+| Situación | Filas de §6.3 | ¿Consume? |
 |---|---|---|
-| **MUT-CAP-B5** | B5 **sin** la clave de capacidad (omite R1²) | Se ejecuta dos veces. **Con la guardia:** PX001 y bloqueo esperado ausente. **Sin la guardia** (bandera propia de la mutación): en T-CAP-1, el orden con retención deja pasar a las dos altas → recuento = límite + 1 → **V11** y la comprobación posterior fallan. Las dos detecciones son obligatorias |
-| **MUT-CAP-C6** | C6 sin R1² | Ídem en T-CAP-3 |
-| Omisiones COV | `M1 sin R1²`, `B5 sin R1²`, `C6 sin R1²` | Detección por la guardia (PX001), igual que las omisiones existentes |
-
-### B.4 Bajas concurrentes
-
-- E8a no toma la clave. Mientras no confirma, su membresía sigue contando.
-- Una alta concurrente puede recibir `ENTITLEMENT_LIMIT` aunque la plaza se libere un instante después. Es un rechazo
-  **conservador**.
-- **Nunca hay exceso:** todas las entradas están serializadas por la clave, y un bloqueo de aviso de transacción se libera al
-  confirmar. T-CAP-4 lo comprueba en los dos órdenes y en carrera, y V11 al final de cada iteración.
-
-## C. `max_uses`
-
-**Regla:** se consume **un** uso si y solo si C6 **crea** una inscripción o **reactiva** una inscripción `removed` (→
-`pending`). En cualquier otro caso no se consume.
-
-| Caso | ¿Consume? | Casos de §A.2 |
-|---|---|---|
-| Creación de inscripción (con membresía nueva, reactivada o existente) | **Sí (+1)** | 9, 13, 15, 17, 19, 20 |
-| Reactivación de inscripción `removed` → `pending` | **Sí (+1)** | 10, 14, 21 |
-| Reingreso con membresía retirada (X3, con o sin inscripción previa) | **Sí (+1)**, uno solo aunque cambien membresía **e** inscripción | 22, 27 |
-| Idempotente (`ALREADY_ENROLLED`, `ALREADY_PENDING`) | **No**, aunque esté agotado | 1, 2, 16, 26 |
-| Cualquier rechazo (`CODE_INVALID`, `ENTITLEMENT_LIMIT`, `INTERNAL`) | **No** | 3–8, 11, 12, 18, 23–25 |
-| Cambio solo de membresía, sin inscripción | No existe en C6 (toda entrada por código crea o reactiva la inscripción) | — |
+| Creación de inscripción con membresía existente, sin cambio de membresía | C6-9, 17, 19, 22 | Sí, 1 |
+| Creación de inscripción con membresía nueva | C6-14, 21 | Sí, 1 |
+| Reactivación de inscripción (`removed` → `pending`) | C6-10, 17, 19, 23 | Sí, 1 |
+| Reingreso con membresía retirada (la membresía y la inscripción cambian) | C6-15, 25 | Sí, **1** (no 2) |
+| Idempotente | C6-1, 2, 11, 16, 18, 24, 29 | **No**, aunque esté agotado |
+| Rechazo o integridad | C6-3–8, 12, 13, 20, 26–28, 30, 31 | **No** |
+| Cambio solo de membresía sin crear ni reactivar la inscripción | No existe: toda fila que cambia la membresía crea o reactiva la inscripción | — |
 
 **Protección:**
 
-- La comparación `use_count < max_uses` y el `UPDATE … use_count = use_count + 1` se hacen **después de HOLD**, en la misma
-  transacción, **bajo R6 X** del código, que C6 ya toma.
-- La guardia exige R6 X para cualquier UPDATE de `class_join_codes` (ya existe).
-- **V12:** `use_count ≤ max_uses` (cuando `max_uses` no es nulo).
-- **MUT-USE** (C6 sin R6) se detecta en T-USE-1 con la guardia (PX001) **y** sin la guardia (V12 y comprobación posterior).
+- La comparación y el `UPDATE … use_count = use_count + 1` ocurren después de HOLD, **bajo R6 X**, en la misma transacción que la
+  inscripción.
+- **V12:** `use_count ≤ max_uses`.
+- **MUT-USE** (C6 sin R6) se ejecuta **con** guardia (PX001) y **sin** guardia (V12 y comprobación posterior en T-USE-1).
 
-## D. H26: verificación genérica por categoría
+## 8. Capacidad
 
-**Mecanismo:** en `Op.finish`, cuando el cuerpo termina y **antes** del COMMIT (la transacción y sus bloqueos siguen vigentes),
-el arnés ejecuta `check_category(op, resultado)`.
+### 8.1 Clave y recuento
 
-1. **Escrituras propias:** se suman `n_tup_ins + n_tup_upd + n_tup_del` de `pg_stat_xact_user_tables`, que cuenta las escrituras
-   **de la transacción actual**, por tabla.
-   - **E:** suma 0 en todas las tablas.
-   - **I:** 0, salvo las tablas declaradas como efecto secundario (`invitations` en B3/B7 `ALREADY_ENROLLED`).
-   - **T:** ≥ 1 en las tablas del contrato y 0 en las demás.
-2. **Postcondición declarada** por (operación, resultado), consultada en la misma transacción. Las filas están bloqueadas en X
-   por la propia operación, así que el estado leído es el que se confirmará.
-   - Ejemplos:
-     - ARCHIVE `OK` → clase `archived`;
-     - C4 `ALREADY_ASSIGNED` → `teacher_membership_id = M`;
-     - TURN_END `ALREADY_COMMITTED` → turno `committed`;
-     - C6 `OK` → inscripción en el estado de la tabla §A.2.
-   - **I** solo exige que se cumpla el estado prometido, **no** que haya cambiado.
-3. **Comprobación después del commit** (solo la mezcla): que lo confirmado coincide con lo comprobado antes del commit.
+- **Clave:** `capacidad(O) = pocg_akey(1, 2, O)` (R1 sub 2), entre R1 C de la organización y R2.
+- **Recuento:** se cuenta **después** de HOLD, con índice parcial:
+  `count(*) WHERE organization_id = O AND role = 'student' AND status IN ('active','pending') AND anonymized_at IS NULL`.
 
-**Dónde se aplica:** en V-I (secuencial, todos los casos), en las celdas deterministas y de carrera de `rscen`/`pscen`/`capscen` y
-en **la mezcla**, donde se comprueba cada operación.
+### 8.2 Todas las transiciones de membresía y su efecto
 
-**Control negativo:**
+| Transición (estudiante) | Ruta(s) | Δcap | Bloqueo | Guardia | Prueba |
+|---|---|---|---|---|---|
+| ∅ → `pending` | B5; C6-14 | +1 | R1² X | INSERT de estudiante contado sin R1² X → PX001 | T-CAP-1, T-CAP-3, `I-CAP-B5` |
+| ∅ → `active` | C6-21; M1 (`target active`) | +1 | R1² X | Ídem | T-CAP-2, `I-CAP-auto` |
+| **`removed` → `pending`** | C6-15, C6-25 (X3); M1 (`target pending`) | +1 | R1² X | UPDATE de no contado a contado sin R1² X → PX001 | `I-CAP-react-pending`, D1b |
+| **`removed` → `active`** | M1 (`target active`; reactivación administrativa del núcleo) | +1 | R1² X | Ídem | `I-CAP-react-active` |
+| **`suspended` → `active`** | M1 (`target active`: levanta la suspensión) | +1 | R1² X | Ídem | `I-CAP-susp-active` (al límite → `ENTITLEMENT_LIMIT`; por debajo → `REACTIVATED`) |
+| `suspended` → `pending` | M1 (`target pending`) | +1 | R1² X | Ídem | `I-CAP-susp-pending` |
+| **Anonimizada** | Nunca se reactiva (terminal). Una membresía **nueva** del mismo usuario es ∅ → contado | +1 (nueva) | R1² X | INSERT | `I-CAP-anon` (con la capacidad completa, E8a libera una plaza y la siguiente alta pasa) |
+| `pending` → `active` | B7, C8 | 0 | — | No aplica (los dos estados cuentan) | `I-CAP-B7`, `I-CAP-C8` (al límite y con límite nulo) |
+| `active`/`pending` → `removed` + anonimizada | E8a | −1 | — (las bajas no toman la clave) | — | T-CAP-4 |
+| `active` → `suspended` / `removed` | A4 (no modelada) | −1 | — | — | — |
+| Profesor o administrador | M1 con otro rol | 0 | — | La regla solo aplica a `role = student` | `I-ROLE-*` |
 
-- **MUT-H26-ARCHIVE:** ARCHIVE devuelve `OK` sin escribir. Debe detectarse: el resultado T tiene 0 escrituras.
-- **MUT-H26-IDEM:** C4 devuelve `OK` cuando el titular ya era M (tendría que ser `ALREADY_ASSIGNED`). También debe detectarse.
+### 8.3 Casos que pediste comprobar
 
-## E. F1 y CON-38
-
-### E.1 F1 conforme al maestro (sin la excepción D-3)
-
-Orden de evaluación después de los bloqueos (que no cambian: R1 C, R3 C, R4 C, R5 C, R7 C, después R8 X):
-
-1. Las relaciones (organización, estudiante, clase, actividad, inscripción) existen y se corresponden. Si no → `NOT_FOUND`
-   (H18, privacidad).
-2. Membresía:
-   - `removed`, `pending` o anonimizada → `NOT_FOUND`;
-   - `suspended` → `ACCOUNT_SUSPENDED` (maestro F1).
-3. Organización no activa → `ORG_UNAVAILABLE`.
-4. Inscripción no `active` → `NOT_FOUND`.
-5. **Clase `archived`** o actividad no `published` → **`ASSIGNMENT_UNAVAILABLE`** (maestro §9: «actividad no publicada o
-   archivada, o clase archivada»).
-6. Conversación, R8 X, turno `reserved` → `OK`.
-
-**Cambios de contrato:**
-
-- La actividad no publicada pasa de `NOT_FOUND` a `ASSIGNMENT_UNAVAILABLE`.
-- La organización suspendida pasa de `NOT_FOUND` a `ORG_UNAVAILABLE`.
-- Los casos N-F1 de V-I se actualizan.
-
-### E.2 X6: la fila CON-38 de la tabla C.6 es inalcanzable con el F1 correcto. **Necesito tu decisión**
-
-**La fila de C.6:**
-
-- A: F1 confirma un turno y E8a da `DEFERRED(in_flight_turn)`.
-- B: E8a `ANONYMIZED` y F1 `NOT_FOUND`, sin turno nuevo.
-
-**Por qué no hay datos que la cumplan:**
-
-- Para que F1 pueda reservar un turno necesita una inscripción **`active`** de S1 en una clase **`active`**. Eso hace **P1 ≥ 1**
-  para S1, y E8a aplaza por `active_enrollment` **antes** de mirar P2.
-- Así que «F1 confirma y E8a aplaza **por P2**» (A) y «E8a anonimiza mientras F1 podía tener éxito» (B) **no pueden ocurrir con
-  ningún dato**.
-- La protección real es precisamente P1. D-3 hacía alcanzable la fila solo porque F1 se saltaba la regla del maestro.
-- **No hay forma de conservar los resultados esperados de esa fila sin conservar la desviación.** Cambiar solo los datos no basta.
-
-**Propuesta.** Se mantiene el criterio C9-5 («cada orden coincide con la tabla C.6», 22 combinaciones). Se **corrigen los
-resultados esperados de la fila CON-38**, se conservan sus dos objetivos y se mueve el aislamiento de P2 a escenarios que sí son
-alcanzables:
-
-| Escenario | Datos | Orden A | Orden B | Objetivo |
-|---|---|---|---|---|
-| **CON-38** (fila corregida) | S1 con inscripción `active` en K1 **archivada** (la clase se archivó después de inscribirse), con conversación y sin turnos | T2 = F1 retiene R3 C; T1 = E8a espera en R3 X. F1 → **`ASSIGNMENT_UNAVAILABLE`**, sin turno. E8a: P1 = 0 (clase archivada), P2 = 0 → **`ANONYMIZED`** | E8a retiene; F1 espera en R3. E8a **`ANONYMIZED`**; F1 relee → **`NOT_FOUND`**, sin turno | **Se conserva el orden B de C.6 tal cual** (anonimizada → F1 no crea turno). El orden A pasa a demostrar que F1 **no** abre un turno en una clase archivada. Serialización en R3 igual. V3 vacía. «E8a sin R3» sigue detectándose: en el orden A falta la espera |
-| **CON-38v** (suplementaria, existente) | Turno **ya reservado** (creado cuando la clase estaba activa) y clase archivada después | — | — | P2 sin bloqueos R1–R7: variantes `pre` y `post`, sin cambios |
-| **CON-38p** (suplementaria, nueva) | S1 con inscripción `active` en K1 activa y un turno `reserved` vigente | T2 = UNENROLL (R3 C) retiene; E8a espera en R3. UNENROLL `OK`; E8a: P1 = 0, **P2 = 1 → `DEFERRED(in_flight_turn)`** | E8a retiene; UNENROLL espera. E8a: P1 = 1 → `DEFERRED(active_enrollment)`; UNENROLL `OK` | **P2 bajo concurrencia**, con datos alcanzables. Mutación «E8a sin R3» |
-| **CON-38q** (suplementaria, nueva) | Igual, con ARCHIVE en lugar de UNENROLL | ARCHIVE (R4 X) retiene; E8a espera en R4 C. ARCHIVE `OK`; E8a: P1 = 0, **P2 = 1 → `DEFERRED(in_flight_turn)`** | E8a retiene (R4 C); ARCHIVE espera en R4 X. E8a `DEFERRED(active_enrollment)`; ARCHIVE `OK` | P2 por archivado concurrente. Mutación «E8a sin R4» |
-
-**Notas:**
-
-- **Requisito de implementación:** las rutas de rechazo de F1 llegan a HOLD **después** de sus bloqueos, igual que la ruta
-  `NOT_FOUND` de E8a (K-1). Sin eso, F1 no retendría R3 C en el orden A y el escenario no probaría la serialización. Es solo una
-  cuestión de cuándo devuelve el resultado; no cambia ni el resultado ni los bloqueos.
-- CON-38p y CON-38q van, como CON-38v, a un criterio **suplementario nuevo (V-38P)**: A/B × 200 y carrera × 10.000 por pasada.
-- **No cambian las 22 combinaciones de C9-5.**
-- La fila corregida de CON-38 queda documentada en `DESVIACIONES.md` como corrección del plan, con este razonamiento y la
-  referencia a X4.
-
-**Alternativa:** dejar CON-38 fuera de C9-5 y mover las tres variantes a V-38P. Reduciría C9-5 a 20 combinaciones, así que no la
-recomiendo.
-
-**Necesito tu decisión sobre X6 antes de implementar.**
-
-### E.3 Otras pruebas afectadas por X4
-
-| Prueba | Cambio |
-|---|---|
-| C9-7, celda `c3` (inanición de C3 bajo carga de F1) | La clase objetivo está archivada (C3 la desarchiva). El guion de pgbench de F1 insertaba la conversación y el turno **sin validar**. Pasa a validar como F1 (`… AND k.status = 'active'`) e inserta solo si es válido (`INSERT … SELECT … WHERE EXISTS`). **Los bloqueos y su orden no cambian** (R4 C sigue antes de la validación), así que la contención que mide C9-7 sobre R4 es la misma. Mientras la clase está archivada, la carga escribe menos: **se documenta**. Los umbrales de C9-7 no cambian |
-| Mezcla | F1 sobre clases archivadas → `ASSIGNMENT_UNAVAILABLE` (añadido a los resultados permitidos de F1) |
-| V-I N-F1-* | Actividad no publicada → `ASSIGNMENT_UNAVAILABLE`; organización suspendida → `ORG_UNAVAILABLE`; nuevos `N-F1-class-archived` y `N-F1-member-suspended` |
-| `temporal`, `cost`, D1b | Usan K1 activa: sin cambio de resultado |
-
-## F. Compatibilidad: contratos, escenarios, invariantes y pruebas afectadas por X1 y X4
-
-### F.1 Contratos
-
-| Operación | Antes | v0.3.8 |
+| Caso | Diseño | Prueba |
 |---|---|---|
-| M1 | `target_status` ∈ {`active`, `suspended`}; `suspended` exige perfil `pending` | `target_status` ∈ {`active`, `pending`}; reglas del §2; sin `ROLE_MISMATCH`; con capacidad |
-| B5 | — (se usaba M1 directamente) | Nueva (envoltura pública) |
-| B7 | Exige membresía `suspended` y perfil `pending` | Exige membresía **`pending`** y perfil **`provisioned`**; los deja `active` |
-| C6 | `(student, klass, code)`; siempre `invite_only` | `(profile, code[, new_id])`; tres modos; §A |
-| C8 | `ENROLLMENT_INVALID` | `INVALID_STATE_TRANSITION`; activa la membresía `pending` |
-| F1 | Admite clase archivada (D-3); actividad no publicada → `NOT_FOUND` | §E.1 |
-| C7 | Inexistente → `CLASS_INVALID` | Inexistente o ajena → `NOT_FOUND`; archivada propia → `CLASS_ARCHIVED` |
-| C1, C4 | Sin comprobar la organización del profesor | `TEACHER_INVALID` si es de otra organización; C4 `ALREADY_ASSIGNED` |
-| C3, ARCHIVE | `CLASS_INVALID` / `OK` sin transición | §1 |
-| TURN_END | `NOT_RESERVED` | `ALREADY_COMMITTED` / `TURN_EXPIRED` |
-| E8a | — | Sin cambios de contrato |
+| `suspended` → `active` | +1; exige R1² X y no supera el límite | `I-CAP-susp-active` + omisión `M1 sin R1²` |
+| `removed` → `active` | +1 (solo por M1) | `I-CAP-react-active` |
+| `removed` → `pending` | +1 (C6 con X3 o aprobación, M1) | `I-CAP-react-pending`, C6-15, C6-25 |
+| Anonimizada | Terminal; la nueva cuenta +1; la baja −1 | `I-CAP-anon`, T-CAP-4 |
+| Idempotencia con la capacidad completa | C6-29, M1 `ALREADY_MEMBER`, B7, C8: nunca rechazan por capacidad ni por límite nulo | `I-CAP-idem-full`, `I-CAP-idem-null`, `I-CAP-B7`, `I-CAP-C8` |
+| Baja concurrente con alta | E8a sin clave: rechazo conservador posible, **exceso imposible** | **T-CAP-4** (A/B + carrera) |
+| Altas simultáneas en clases distintas de la misma organización | Serializadas por R1² (clave por organización, no por clase) | **T-CAP-3** (C6 frente a C6, K1/K3) y **T-CAP-5** (M1 con `klass` K1 frente a C6 en K3) |
 
-### F.2 Escenarios y datos
+### 8.4 V11 después de cada operación relevante
 
-Todos se reescriben **sin** referencias a `suspended` como activación pendiente ni a la excepción de F1.
+- **En las etapas `capscen`, `rscen`, `pscen` y `x38`, y en V-I,** cada operación que escribe membresías o códigos (B5, C6, M1,
+  B7, C8, E8a) ejecuta **dos** comprobaciones:
+  - **antes del commit**, en su transacción y con sus bloqueos: «recuento ≤ límite» y «`use_count ≤ max_uses`»;
+  - **después del commit**, en la misma sesión: V11, V12, V13 y V14 de su organización.
+- **En carrera,** esto ocurre después de **cada** commit, no solo al final de la iteración.
+- **En la mezcla,** lo mismo para cada operación de esas clases, además de V1–V14 al final de cada ejecución.
+- **Detección de las mutaciones:** MUT-CAP-* sin guardia debe fallar ya en la comprobación posterior al commit de la segunda alta.
 
-| Fichero / escenario | Cambio |
+### 8.5 Mutaciones de capacidad
+
+| Mutación | Ejecución | Detección obligatoria |
+|---|---|---|
+| **MUT-CAP-B5** (B5 sin R1²) | T-CAP-1 y T-CAP-4, con guardia y sin guardia | Con guardia: PX001 y espera ausente. Sin guardia: V11 posterior al commit y comprobación previa al commit (recuento > límite) |
+| **MUT-CAP-C6** (C6 sin R1²) | T-CAP-2 y T-CAP-3, con guardia y sin guardia | Ídem |
+| Omisiones COV `M1`/`B5`/`C6 sin R1²` | Celdas de omisión | PX001 |
+
+## 9. Otras operaciones
+
+### 9.1 M1 (núcleo interno)
+
+- **Bloqueos:** R1 C → [R1² X si es estudiante] → R2 C → ranura (org, usuario, rol) X → R3 X {viva, nueva} → [R4 C K → R7 X] →
+  HOLD.
+- **Reglas sobre el perfil:**
+  - `target active` exige el perfil `active`;
+  - `target pending` admite `provisioned` o `active`;
+  - con el perfil `provisioned`, solo `pending`.
+
+| Membresía viva de (org, usuario, rol) | `target` | Resultado | Cat. | Δcap (estudiante) |
+|---|---|---|---|---|
+| ninguna o anonimizada | `active` / `pending` | `CREATED` | T | +1 |
+| `removed` | `active` / `pending` | `REACTIVATED` | T | +1 |
+| `suspended` | `active` / `pending` | `REACTIVATED` | T | +1 |
+| `active` | cualquiera | `ALREADY_MEMBER` (nunca degrada) | I | 0 |
+| `pending` | cualquiera | `ALREADY_MEMBER` (`membership_status = pending`; M1 nunca activa: eso es de B7 o C8) | I | 0 |
+
+**Con `klass`** (solo estudiante):
+
+- La membresía **final** debe estar `active`. Si queda `pending` (viva `pending`), el resultado es `INVALID_STATE_TRANSITION`
+  (E, sin escrituras); si no, se crearía una inscripción que viola V14.
+- Con `klass` y `target pending` → `VALIDATION_FAILED`.
+- El resultado compuesto es `MEMBRESÍA/INSCRIPCIÓN`. Su categoría es T si cualquiera de las dos partes cambia, e I solo si las
+  dos son idempotentes.
+
+**Traducción de M1 en las operaciones públicas** (B3 no usa M1, X2):
+
+| M1 | B5 | C6 |
+|---|---|---|
+| `CREATED` | `OK` | según §6.3 |
+| `REACTIVATED` | — (B5 exige perfil nuevo) | según §6.3 |
+| `ALREADY_MEMBER` | — (imposible: perfil nuevo) | según §6.3 |
+| `PROFILE_INVALID` | `VALIDATION_FAILED` | `CODE_INVALID` |
+| `ORG_UNAVAILABLE` | `ORG_UNAVAILABLE` | `CODE_INVALID` |
+| `CLASS_INVALID` | — (B5 sin clase en la PoC) | `CODE_INVALID` |
+| capacidad / límite nulo | `ENTITLEMENT_LIMIT` / `INTERNAL` | `ENTITLEMENT_LIMIT` / `INTERNAL` |
+
+### 9.2 Resto
+
+| Operación | Cambios en v0.3.8 |
 |---|---|
-| CON-37b (C6 frente a E8a) | Entrada `(profile, code)`, organización `invite_only`. Resultados C.6 **sin cambios** |
-| CON-37e (B7 frente a E8a) | Datos: membresía `pending` + perfil `provisioned`. Resultados C.6 **sin cambios** |
-| CON-38 | §E.2 (X6) |
-| `s_r(b7=True)`, R-UN-B7 | Membresía `pending` + perfil `provisioned` |
-| V-P | **P-B7-B5** (antes P-B7-M1s): B5 frente a B7. Orden A: B5 `OK` (`pending`), B7 `OK`. Orden B: B7 activa el perfil y B5 relee → `VALIDATION_FAILED` (perfil ya no `provisioned`). **P-B7-M1a**: sin cambios de semántica. MUT-P1 sigue igual |
-| kscen K2-* | M1 con `pending` donde antes era `suspended`; MUT-K2_sin_ranura y MUT-K2_reactiva_anonimizada se conservan |
-| integrity | P-M1-B5-suspended → `P-B5-pending`; N-M1-suspended-active-profile → `N-B5-active-profile`; casos `ROLE_MISMATCH` → **casos de coexistencia** (`I-ROLE-*`). Los casos N-F1 se actualizan (§E.3) |
-| mix | Aprovisionamiento: perfil `provisioned` + membresía `pending`; B5 en lugar de M1_new; organizaciones con modos y límites; ORG_UPDATE con baja frecuencia |
-| coverage (fixtures 152 y 177), xaudit_dynamic (recetas 276, 331, 349) | Estados nuevos; rutas nuevas: B5, C6 por modo, `*_re` |
-| behaviors 93 | `suspended` ahí **es** una suspensión administrativa (prueba de relectura): no cambia |
-| starvation `c3` | §E.3 |
-| `fixtures.base` | Organización `invite_only`, `max_students` generoso (1.000) y códigos con `max_uses` nulo salvo en las pruebas de usos |
+| B3 (X2) | Exige un estudiante `active`. **Comprueba la organización activa** (`ORG_UNAVAILABLE`) y **la clase activa** (`INVITATION_INVALID`, sin consumir la invitación). Transiciones de inscripción como en v0.3.7; **todas sus filas de éxito son T** (la invitación pasa a `accepted`) |
+| C7 (H24) | Orden: membresía de estudiante `active` de la organización de K; si no, o si K no existe o es ajena → `NOT_FOUND`. K archivada de la **misma** organización → `CLASS_ARCHIVED`. Después, transiciones de v0.3.7 (D2). Inexistente, ajena activa y ajena archivada dan **el mismo** `NOT_FOUND` |
+| C8 (R-2) | Exige que la inscripción sea de (K, S) (`NOT_FOUND`) y esté `pending` (si no → `INVALID_STATE_TRANSITION`). Exige S de estudiante `active` **o `pending`**. Aprueba: inscripción → `active` y, si S está `pending`, S → `active`. Δcap = 0 |
+| F1 (X4) | Relaciones → `NOT_FOUND`. Membresía `pending`/`removed` → `NOT_FOUND`; `suspended` → `ACCOUNT_SUSPENDED`. Organización no activa → `ORG_UNAVAILABLE`. Inscripción no activa → `NOT_FOUND`. **Clase archivada** o actividad no publicada → `ASSIGNMENT_UNAVAILABLE`. Las rutas de rechazo llegan a HOLD **después** de los bloqueos, como la ruta `NOT_FOUND` de E8a |
+| C1 (H25) | Profesor `active`, de rol profesor **y de la organización** → si no, `TEACHER_INVALID` |
+| C4 (H25, H26) | K inexistente o de otra organización → `NOT_FOUND`. Profesor no válido o de otra organización → `TEACHER_INVALID`. Si M ya es el titular → `ALREADY_ASSIGNED` (I). Si no → `OK` (T) |
+| C3, ARCHIVE (H26) | K inexistente o ajena → `NOT_FOUND`. T no titular → `FORBIDDEN`. T no `active` → `TEACHER_INVALID`. Ya en el estado pedido → `INVALID_STATE_TRANSITION`. Si no → `OK` |
+| TURN_END (X5) | `OK` (T), `ALREADY_COMMITTED` (I), `TURN_EXPIRED` (E: vencido, en `reserved` o ya `expired`), `NOT_FOUND` |
+| ORG_UPDATE (auxiliar) | R1 X; cambia el estado y/o el modo. Si ya está en ese estado → `INVALID_STATE_TRANSITION`. **No cambia `max_students`** |
+| E8a | Sin cambios de contrato |
 
-### F.3 Invariantes
-
-| Id | Cambio |
-|---|---|
-| V7 | Por (org, usuario, rol) |
-| V8 | Sin cambios (inscripción entre organizaciones o de alguien que no es estudiante) |
-| **V10** | Nueva: clase cuyo profesor es de otra organización |
-| **V11** | Nueva: recuento de la organización > `max_students` |
-| **V12** | Nueva: `use_count > max_uses` |
-| **V13** | Nueva: membresía viva **no `pending`** de un perfil `provisioned`. Un perfil sin activar solo puede tener membresías `pending` (X1). Detecta una activación parcial |
-| V5 | Se comprueba también en la mezcla (§11) |
-
-### F.4 Documentos que se actualizan
-
-- **`DESVIACIONES.md`:**
-  - D-3 se marca como **eliminada** (X4).
-  - D-4 se marca como **eliminada** (X1).
-  - Se añaden O-12 (resuelta por R-1), O-19 (B3 sin creación de membresía, X2) y la corrección de CON-38 (X6).
-- `CLAVES_ADVISORY.md` (R1 sub 2, ranura con rol), `COBERTURA_ADVISORY.md` (reglas nuevas de la guardia) y `README.md`.
-- `CIERRE_v037.md` **no se reescribe** (es histórico). `DECISIONES_v038.md` remite a él.
-
-## 4. Protocolo de bloqueos v0.3.8 (todas las operaciones)
+## 10. Protocolo de bloqueos y guardia
 
 **Notación:** R1² = R1 sub 2 (capacidad). Ranura = R3 sub 0 (org, usuario, rol).
 
-| Operación | Secuencia hasta HOLD | Descubrimiento sin bloqueo (justificación) |
+| Operación | Secuencia hasta HOLD |
+|---|---|
+| B5 | R1 C → R1² X → R2 X (perfil nuevo) → ranura X → R3 X (`new_id`) |
+| M1 | R1 C → [R1² X] → R2 C → ranura X → R3 X {viva, nueva} → [R4 C → R7 X] |
+| C6 | R1 C → [R1² X si el modo no es `invite_only`] → **R2 C (siempre)** → **ranura X (siempre)** → R3 X {viva (, nueva)} → R4 C → R6 X → R7 X (K, ids). Con un código inexistente: solo R6 X por id → `CODE_INVALID` |
+| B3 | R1 C → R3 X → R4 C → R6 X → R7 X |
+| B7 | R2 X → R3 X → R4 C → R6 X → R7 X |
+| C7 | R3 C → R4 C → R7 X |
+| C8 | R3 X → R4 C → R7 X |
+| UNENROLL | R3 C → R4 C → R7 X |
+| F1 | R1 C → R3 C → R4 C → R5 C → R7 C → [R8 X] → HOLD |
+| E8a | Sin cambios |
+| C1 | R1 C → R3 C |
+| C3, ARCHIVE, C4 | R3 C → R4 X |
+| TURN_END | R8 X → R9 X |
+| ORG_UPDATE | R1 X |
+
+**Ausencia de ciclos:** todas las secuencias son estrictamente ascendentes en (rango, sub), y los pasos condicionales solo omiten
+claves. Lo comprueban `static_checks`, D1 (orden en `pg_locks`, todas las rutas) y la prueba deliberada de 40P01.
+
+**Guardia** (cambios; sigue siendo de denegación por defecto):
+
+| Tabla y operación | Exige |
+|---|---|
+| `profiles` INSERT (**nuevo**) | R2 X del id nuevo |
+| `profiles` UPDATE | R2 X (sin cambios) |
+| `memberships` INSERT | R1 org, R2 perfil, **ranura (org, usuario, rol) X**, R3 X id nuevo; **si es estudiante en estado contado: R1² X** |
+| `memberships` UPDATE | R3 X; **si es estudiante y pasa de no contado a contado: R1² X**; sin cambio de identidad ni de rol |
+| `organizations` UPDATE (**nuevo**) | R1 X |
+| `class_join_codes` UPDATE | R6 X (sin cambios) |
+| `class_enrollments` | Sin cambios (v0.3.7) |
+
+## 11. CON-38 y V-38P (X6, aprobada)
+
+| Escenario | Datos | Orden A | Orden B | Criterio |
+|---|---|---|---|---|
+| **CON-38** (fila corregida) | S1 con inscripción `active` en K1, **archivada después** de inscribirse; conversación; sin turnos | F1 retiene R3 C (llega a HOLD con su rechazo); E8a espera en R3 X. F1 → `ASSIGNMENT_UNAVAILABLE`, sin turno. E8a: P1 = 0, P2 = 0 → `ANONYMIZED` (K-7 retira la residual) | E8a retiene; F1 espera en R3. E8a `ANONYMIZED`; F1 relee → `NOT_FOUND`, **sin turno** (igual que la tabla C.6) | C9-5 (22 combinaciones) y C9-1 |
+| **CON-38v** | Turno `reserved` ya existente, clase archivada después | Variantes `pre` y `post` (sin cambios) | | Como hasta ahora |
+| **CON-38p** | Inscripción `active` en K1 activa y un turno `reserved` vigente | UNENROLL retiene; E8a espera en R3. UNENROLL `OK`; E8a: P1 = 0, **P2 = 1 → `DEFERRED(in_flight_turn)`** | E8a retiene; UNENROLL espera. E8a `DEFERRED(active_enrollment)`; UNENROLL `OK` | **V-38P**: A/B × 200, carrera × 10.000. Mutación E8a sin R3 |
+| **CON-38q** | Igual, con ARCHIVE | ARCHIVE retiene R4 X; E8a espera en R4 C. ARCHIVE `OK`; E8a **`DEFERRED(in_flight_turn)`** | E8a retiene; ARCHIVE espera. E8a `DEFERRED(active_enrollment)`; ARCHIVE `OK` | V-38P. Mutación E8a sin R4 |
+
+- **CON-38 en los dos órdenes:** «E8a sin R3» sigue detectándose, porque en el orden A falta la espera.
+- **V3 vacía** en los cuatro escenarios.
+- **C9-7, celda `c3`:** el guion de F1 valida la clase activa e inserta solo si es válido. Los bloqueos y su orden no cambian. La
+  carga escribe menos mientras la clase está archivada, y eso se documenta.
+
+## 12. Compatibilidad
+
+### 12.1 Escenarios y datos (sin referencias a los estados anteriores ni a la excepción de F1)
+
+| Escenario | Cambio | Resultados |
 |---|---|---|
-| M1 / B5 | R1 C org → [R1² X si es estudiante] → R2 C perfil → ranura X → R3 X {viva, nueva} → [R4 C K → R7 X (K, ids)] | Membresía viva: la ranura la serializa (v0.3.6) |
-| C6 | R1 C org → [R1² X → R2 C perfil → ranura X si el modo no es `invite_only`] → R3 X {viva (, nueva)} → R4 C K → R6 X código → R7 X (K, ids) | Clase del código y organización de la clase: columnas **inmutables** (la guardia rechaza cambios de identidad). Modo: leído **bajo R1 C** (cambiarlo exige R1 X). Código inexistente: solo R6 X por id → `CODE_INVALID` |
-| B3 | R1 C → R3 X → R4 C → R6 X → R7 X | — |
-| B7 | R2 X → R3 X → R4 C → R6 X → R7 X | — |
-| C7 | R3 C → R4 C → R7 X | — |
-| C8 | R3 X → R4 C → R7 X | — |
-| UNENROLL | R3 C → R4 C → R7 X | — |
-| F1 | R1 C → R3 C → R4 C → R5 C → R7 C → (HOLD después de R8 X) | — |
-| E8a | R3 X → R4 C → R6 X → R7 X (estudiante) / R3 X → R6 X (profesor) | Sin cambios |
-| C1 | R1 C → R3 C | — |
-| C3, ARCHIVE, C4 | R3 C → R4 X | — |
-| TURN_END | R8 X → R9 X | — |
-| ORG_UPDATE | R1 X | — |
+| CON-37b (C6 frente a E8a) | `C6(profile, code)`, organización `invite_only` | Tabla C.6 sin cambios (A: `DEFERRED(pending_enrollment)`, `OK`; B: `ANONYMIZED`, `CODE_INVALID`) |
+| CON-37e (B7 frente a E8a) | Membresía `pending` + perfil `provisioned`, sin inscripción | Sin cambios (A: `DEFERRED(active_enrollment)`, `OK`; B: `ANONYMIZED`, `INVITATION_INVALID`) |
+| CON-38 | §11 | Fila corregida (X6) |
+| **R-UN-B7** | v0.3.7 usaba membresía `suspended` + inscripción **`active`**, que viola V14. Pasa a membresía `pending` + perfil `provisioned` + inscripción **`pending`** | A (B7 primero): B7 `PROMOTED`, UNENROLL `OK`. B (UNENROLL primero): UNENROLL `OK`, B7 `REACTIVATED` |
+| `s_r(b7=True)` | `pending` + `provisioned` | — |
+| **V-P** | **P-B7-M1a** (sin cambios: M1 `active` exige perfil `active`). **P-B7-C6** (nueva; sustituye a P-B7-M1s, que dependía de `suspended`): C6 `code_with_approval` en O2 de un usuario `provisioned`, frente a B7, que activa el perfil. A (C6 primero): `CODE_INVALID`, B7 `OK`. B (B7 primero): B7 `OK`, C6 `OK` (membresía `pending` en O2) | MUT-P1 (M1 sin R2) y **MUT-P2** (C6 sin R2) |
+| kscen K2-* | `pending` donde antes había `suspended` como activación | Sin cambios; MUT-K2_* se conservan |
+| integrity | `P-M1-B5-suspended` → `P-B5-ok` (B5 crea perfil y membresía); `N-M1-suspended-active-profile` → `N-B5-profile-exists`; casos `ROLE_MISMATCH` → `I-ROLE-*`; N-F1 actualizados | — |
+| mix | Aprovisionamiento con **B5**; B7 sobre perfiles `provisioned`; C6 por modo; ORG_UPDATE | Resultados permitidos actualizados |
+| coverage, xaudit_dynamic | Datos con estados nuevos; rutas B5, C6 por modo, `*_re` | — |
+| behaviors 93 | `suspended` ahí es suspensión administrativa (prueba de relectura) | Sin cambios |
+| `fixtures.base` | Organización `invite_only`, `max_students` = 1.000, `max_uses` nulo por defecto | — |
 
-**Ausencia de ciclos:**
+### 12.2 Invariantes
 
-- Cada secuencia es estrictamente ascendente en (rango, sub).
-- Dentro de un paso, `pocg_alock` ordena las claves.
-- Los pasos condicionales solo **omiten** claves y nunca alteran el orden.
-- La relectura de R7 en `ensure_enrollment` sigue siendo el último rango.
-- Lo comprueban:
-  - `static_checks` (orden global con R1²);
-  - D1 (orden observado en `pg_locks`, todas las rutas);
-  - la prueba deliberada de 40P01 (validez del arnés).
+- **Se conservan:** V1–V4, V6, V8 y V9.
+- **V7:** por (org, usuario, rol).
+- **Nuevas:** V10 (profesor de otra organización), V11 (recuento > límite), V12 (`use_count > max_uses`), V13 y V14 (§1).
+- **V5:** también en la mezcla (§13).
 
-## 5. Traducción de códigos internos (R-3)
+### 12.3 Documentos
 
-| Interno (M1) | B5 | C6 | Información conservada |
-|---|---|---|---|
-| `CREATED` | `OK` (T) | §A.2 | `membership_status` |
-| `REACTIVATED` | — (B5 exige perfil `provisioned` y sin membresía previa) | §A.2 | `membership_status` |
-| `ALREADY_MEMBER` | `ALREADY_MEMBER` (I) | Depende de la inscripción (§A.2) | `membership_status` |
-| `PROFILE_INVALID` | `VALIDATION_FAILED` | `CODE_INVALID` | Motivo solo en el registro interno |
-| `VALIDATION_FAILED` | `VALIDATION_FAILED` | — | — |
-| `ORG_UNAVAILABLE` | `ORG_UNAVAILABLE` | `CODE_INVALID` (uniforme del maestro C6) | — |
-| `CLASS_INVALID` | `VALIDATION_FAILED` | `CODE_INVALID` | — |
-| Capacidad | `ENTITLEMENT_LIMIT` / `INTERNAL` | `ENTITLEMENT_LIMIT` / `INTERNAL` | `details.key = max_students` |
-| `ROLE_MISMATCH` | **Eliminado** (R-1) | | |
+- **`DESVIACIONES.md`:**
+  - D-3 y D-4 quedan **eliminadas**.
+  - O-12 a O-16 y O-18 quedan **resueltas**.
+  - Se añaden O-19 (X2), O-20 (estado de la inscripción en `invite_only`), O-21 (fila CON-38, X6) y O-22 (ORG_UPDATE).
+- `CLAVES_ADVISORY.md`, `COBERTURA_ADVISORY.md`, `README.md` y `DECISIONES_v038.md` (nuevo).
+- `CIERRE_v037.md` es histórico y no se reescribe.
 
-**TURN_END:**
+## 13. Verificación genérica (H26) y comprobaciones por operación
 
-| Situación | Resultado | Categoría |
-|---|---|---|
-| `reserved` vigente → `committed` | `OK` | T |
-| Ya `committed` | `ALREADY_COMMITTED` | I |
-| `reserved` vencido, o ya `expired` | `TURN_EXPIRED` (el cliente ve `TURN_FAILED`; el turno acaba `expired` por J) | E |
-| Otra conversación o turno inexistente | `NOT_FOUND` | E |
+**Antes del commit** (en `Op.finish`, cuando termina el cuerpo, en la misma transacción):
 
-Las pruebas que llaman a **M1 directamente** (kscen, V-I, mezcla `M1_rejoin`) se declaran **pruebas del núcleo interno** y lo
-dicen en su nombre. La mezcla usa B5 y C6 como rutas públicas.
+1. **Escrituras propias por tabla** (`pg_stat_xact_user_tables`): I y E → 0 en todas las tablas; T → exactamente las tablas de la
+   fila del contrato, con al menos una escritura.
+2. **Postcondición** de la fila. Las entidades están bloqueadas en X por la operación, así que lo leído es lo que se confirma.
+3. Para las altas: recuento ≤ límite y `use_count ≤ max_uses`.
+4. **V5**, solo E8a en la mezcla:
+   - `DEFERRED(active/pending_enrollment)`: la relación existe; está protegida por R7 X y R4 C de E8a.
+   - `DEFERRED(in_flight_turn)`: existe un turno de M con `expires_at > t` que no está `released`. M está bajo R3 X, así que F1 no
+     puede crear turnos de M durante E8a.
 
-## 6. Decisiones cerradas
+**Después del commit:**
 
-D5-a, D5-b, D5-c, D5-d, R-1 (a), R-2, R-3, H24, H25, H26, X1 (a), X2 (a), X3 (a), X4 (b), X5, las categorías T/I/E (§1) y la regla
-de consumo de usos (§C).
+- V5: `ANONYMIZED` ⇒ `anonymized_at` no nulo y estado `removed`; `DEFERRED` ⇒ `anonymized_at` nulo.
+- V11–V14 de la organización.
 
-**Abierta:** solo **X6**.
+**Dónde se aplica:** V-I, celdas de `rscen`, `pscen`, `capscen` y `x38`, y **cada operación de la mezcla**.
 
-## 7. Limitaciones explícitas de la PoC
+**Controles negativos** (todos deben detectarse):
+
+| Mutación | Qué simula |
+|---|---|
+| MUT-H26-ARCHIVE | `OK` sin escribir |
+| MUT-H26-IDEM | C4 devuelve `OK` cuando ya era titular |
+| MUT-H26-IDEMW | C6 devuelve `ALREADY_PENDING` **escribiendo** (I con escrituras) |
+| MUT-V5-ANON | E8a dice `ANONYMIZED` sin anonimizar |
+| MUT-V5-DEF | E8a dice `DEFERRED` sin la relación |
+
+## 14. Decisiones cerradas y abiertas
+
+**Cerradas:** D5-a a D5-d, R-1 a R-3, H24 a H26, X1 a X6, categorías T/I/E (§2), regla de usos (§7), V13 y V14 (§1), B5 sin
+perfil previo (§4), tablas de B7 (§5) y C6 (§6).
+
+**Conservación de decisiones anteriores.** Verifiqué cada una contra esta revisión:
+
+| Decisión | Estado en v0.3.8 |
+|---|---|
+| v0.3.7 D1 (C6 `removed` → `pending` gasta uso; idempotente sin uso) | §6.3 y §7 |
+| D2 (C7) | §9.2 |
+| D3 (B3/B7 dejan la inscripción `active`) | B3 sin cambios; B7-1 a B7-3. La única fila de B7 que caía fuera (`ALREADY_ENROLLED`) era inalcanzable |
+| D4 (M1 `klass` con membresía activa) | §9.1. Nuevo: con membresía `pending` → `INVALID_STATE_TRANSITION` por V14 |
+| D5 (M1: sin cambio de rol; `klass` solo estudiante; excepción B5) | El cambio de rol es imposible por R-1; `klass` solo estudiante; la excepción B5 la sustituye la B5 pública (§4) |
+| D6 (sin `audit_events`) | Se conserva la limitación |
+| D7 (UNENROLL) | Sin cambios |
+| H15–H18 | Sin cambios; F1 se amplía (§9.2) |
+| R7/R4 al reactivar | Sin cambios |
+| Cierre D1 (R2 C de M1, V-P) | V-P con P-B7-M1a + P-B7-C6 |
+| Cierre D2 (privacidad) | Se amplía con H24 |
+| Cierre D3 (catálogo, resultado en el `outcome`) | Categorías §2 |
+| Cierre D4 (`audit_events` obligatorio en producción) | §15 |
+| v0.3.6: K-1, K-2, K-7, K-8, T-1 a T-3, O-1 | Sin cambios; la ranura de K-2 incluye el rol |
+
+**Abiertas:** **ninguna de diseño.** La implementación queda pendiente de tu autorización.
+
+## 15. Limitaciones explícitas de la PoC
 
 - **B3 no crea ni reactiva membresías (X2).** Esa parte del maestro, con su capacidad, **no está implementada ni validada**.
-- No hay actor ni autorización por rol (`FORBIDDEN` solo donde la PoC recibe el titular). No hay RLS.
-- No hay `audit_events`: el historial de retiradas puede perderse (D4 de v0.3.7). Es un requisito obligatorio de producción.
-- `max_students` es una columna de `organizations`, no el modelo de planes (cuatro tablas, excepciones, periodos).
-- No se modelan B4, B6, A4, B8, `claim_nonce`, `RATE_LIMITED`, presupuesto ni consentimiento de F1, ni `dedupe_key` de F5.
-- No se puede rebajar `max_students` (ORG_UPDATE no lo cambia).
-- El rechazo conservador por bajas concurrentes (§B.4) es un comportamiento aceptado, no un defecto.
-- La capacidad serializa las altas de estudiantes de cada organización (coste medido, sin umbral, §10).
-- Todo es PostgreSQL 16 local con operaciones **de prueba**. No es Supabase ni son las funciones reales.
+- No hay actor ni autorización por rol, ni RLS. `FORBIDDEN` solo donde la PoC recibe el titular.
+- No hay `audit_events`: el historial de retiradas se puede perder. Es obligatorio en producción.
+- `max_students` es una columna, no el modelo de planes. No se puede rebajar (ORG_UPDATE no lo cambia).
+- No se modelan A4, B4, B6, B8, C5 (revocación de códigos), `claim_nonce`, `RATE_LIMITED`, presupuesto ni consentimiento de F1,
+  ni `dedupe_key` de F5.
+- **El rechazo conservador por bajas concurrentes** es un comportamiento aceptado.
+- **Las alertas** (D5-b) se registran en el resultado; no hay sistema de alertas.
+- Todo es PostgreSQL 16 local con operaciones de prueba.
 
-## 8. Desviaciones respecto al maestro que permanecen
+## 16. Desviaciones que permanecen
 
 | Id | Desviación |
 |---|---|
-| D-2 | `invitations.membership_id` (invitación vinculada a la membresía para los códigos de activación) |
+| D-2 | `invitations.membership_id` |
 | D-5 | Índices de infraestructura de prueba |
-| O-17 | B7 devuelve `INVITATION_INVALID` (el maestro: `CODE_INVALID` / `CLAIM_EXPIRED`); no hay `claim_nonce` |
-| O-19 (nueva) | B3 sin creación ni reactivación de membresías (X2) |
-| O-20 (nueva) | C6 en `invite_only` deja la inscripción `pending` (el maestro no fija ese estado; se conserva el contrato de CON-37b) |
-| O-21 (nueva) | Corrección de la fila CON-38 de C.6 (si apruebas X6) |
-| O-22 (nueva) | ORG_UPDATE es auxiliar de prueba, no una función del maestro |
-| — | TURN_END modela F5 sin `dedupe_key` |
+| O-17 | B7: `INVITATION_INVALID` en lugar de `CODE_INVALID`/`CLAIM_EXPIRED`; sin `claim_nonce` |
+| O-19 | B3 sin creación de membresía (X2) |
+| O-20 | C6 `invite_only` deja la inscripción `pending` (el maestro no lo fija) |
+| O-21 | Fila CON-38 de C.6 corregida (X6) |
+| O-22 | ORG_UPDATE auxiliar |
+| O-23 | `INTERNAL` por integridad (V13/V14) en B7 y C6: el maestro no define el tratamiento de estados corruptos |
 
-**Desaparecen:** D-3 y D-4 (X4, X1), O-12 (R-1), O-13 a O-16 (H24 a H26, R-2) y O-18 (V5 en la mezcla).
-
-## 9. Ficheros y contratos que cambian
+## 17. Ficheros y contratos que cambian
 
 | Fichero | Cambio |
 |---|---|
-| `sql/schema.sql` | Estados de perfil y membresía; `organizations.student_onboarding_mode` y `max_students`; `class_join_codes.max_uses`; índice único por rol; índice parcial de recuento; `pocg_akey_slot(org, usuario, rol)` |
-| `sql/guard_advisory.sql` | Ranura con rol; capacidad X para entrar en el conjunto contado; R1 X para `organizations` UPDATE |
-| `pocg/ops.py` | M1, B5 (nueva), C6, B3, B7, C7, C8, F1, C1, C3, C4, ARCHIVE, TURN_END, ORG_UPDATE (nueva); `final_state`; ganchos antes y después del commit; banderas de mutación nuevas |
-| `pocg/verify.py` | V7 por rol; V10–V13; V5 en la mezcla; `check_category` (§D) |
-| `pocg/fixtures.py` | Modo y límite por defecto; `max_uses` |
-| `pocg/scenarios.py` | CON-37b/e, CON-38 (X6), V-P, kscen, `s_r`; escenarios nuevos T-CAP, T-USE, T-MODE, T-ROLE, T-ACT, B7/M1 (§11); MUT-* nuevas |
+| `sql/schema.sql` | Estados; `student_onboarding_mode` y `max_students`; `max_uses`; índice único por rol; índice de recuento; ranura con rol |
+| `sql/guard_advisory.sql` | §10 |
+| `pocg/ops.py` | B5 y ORG_UPDATE (nuevas); M1, C6, B3, B7, C7, C8, F1, C1, C3, C4, ARCHIVE, TURN_END; `final_state`; ganchos antes y después del commit; banderas de mutación |
+| `pocg/verify.py` | V7; V10–V14; V5 en la mezcla; `check_category` |
+| `pocg/fixtures.py` | Modo, límite y `max_uses` |
+| `pocg/scenarios.py` | §12.1; escenarios T-CAP, T-USE, T-MODE, T-ORG-C6, T-ACT, T-ROLE, R-C6-C8, R-C6-M1, R-B7-*, R-M1-*; MUT-* nuevas |
 | `pocg/det.py` | Datos de CON-38v; CON-38p y CON-38q |
-| `pocg/integrity.py` | Casos de §11 |
-| `pocg/mix.py` | B5, C6 por modo, ORG_UPDATE, límites; V5, V10–V13 y categoría en cada operación; resultados permitidos |
-| `pocg/starvation.py` | Guion F1 de `c3` (§E.3) |
-| `pocg/coverage.py` | SPEC, guardia esperada, escrituras, rutas `*_re`, R1², ranura con rol, omisiones nuevas |
-| `pocg/int19.py` | Corrupciones V10–V13 |
-| `pocg/stages.py`, `pocg/verdict.py` | Etapas `capscen` y `x38` (V-38P); criterios V-CAP, V-USE, V-MODE, V-ROLE, V-38P, V-H26; C9-5 sin cambios |
-| `pocg/behaviors.py`, `pocg/temporal.py`, `pocg/cost.py` | TURN_END (J-3/J-4), entrada de C6 (T-C6-1), celda de coste de la capacidad |
-| `tools/xaudit_dynamic.py`, `tools/xaudit_static.py` | Recetas y rutas nuevas; lista de escrituras de `memberships` esperadas |
-| `tools/v036_report.py` | Sin cambios de lógica (consolida lo que encuentre); se invoca sobre `results/v038` |
-| `scripts/v038.sh` (nuevo) | Bloques A–D con todas las etapas, incluidas `pscen`, `capscen` y `x38` |
-| Documentación | `DESVIACIONES.md`, `CLAVES_ADVISORY.md`, `COBERTURA_ADVISORY.md`, `README.md`, `DECISIONES_v038.md` (nuevo) |
+| `pocg/integrity.py` | Casos de §19.2 |
+| `pocg/mix.py` | B5, C6 por modo, ORG_UPDATE, límites, comprobaciones por operación |
+| `pocg/starvation.py` | Guion F1 de `c3` |
+| `pocg/coverage.py` | SPEC, guardia esperada, escrituras, rutas, R1², ranura, omisiones |
+| `pocg/int19.py` | Corrupciones V10–V14 |
+| `pocg/stages.py`, `pocg/verdict.py` | Etapas `capscen` y `x38`; criterios V-CAP, V-USE, V-MODE, V-ROLE, V-38P, V-H26; **C9-1 a C9-7 sin cambios de definición** |
+| `pocg/behaviors.py`, `pocg/temporal.py`, `pocg/cost.py` | TURN_END, entrada de C6, celda de coste |
+| `tools/xaudit_dynamic.py`, `tools/xaudit_static.py` | Recetas, rutas, escrituras de `memberships` esperadas (M1, B5, B7, C8, E8a) y de `profiles` (B5, B7) |
+| `scripts/v038.sh` (nuevo) | Bloques A–D con todas las etapas |
+| Documentación | §12.3 |
 
-**Contratos que cambian:** los de §F.1, además de la fila CON-38 (X6).
+**Contratos que cambian:** B5 (nueva), B7, C6, C7, C8, F1, C1, C3, C4, ARCHIVE, TURN_END, M1 (interno), ORG_UPDATE (nueva) y la
+fila CON-38.
 
-## 10. Riesgos de concurrencia pendientes
+## 18. Riesgos
+
+### 18.1 Riesgos de concurrencia que la PoC sí ejercita, con su tratamiento
 
 | Riesgo | Tratamiento |
 |---|---|
-| La clave de capacidad serializa **todas** las altas de estudiantes de una organización, incluidas las idempotentes | Celda de coste: rendimiento de B5 por organización con W = 8 y 32, con y sin la clave. **Solo medición** (no hay umbral en la especificación). E8a y C3 no la toman, así que C9-7 no debería cambiar, pero se repite completo |
-| C6 descubre la clase y la organización sin bloqueo | Columnas inmutables (guardia). Código inexistente: solo R6 X |
-| Bloqueos de C6 condicionados al modo | El modo se lee bajo R1 C; T-MODE-4 + MUT-MODE |
-| ORG_UPDATE (R1 X) bloquea a F1, B3, M1 y C6 de esa organización (R1 C) | Es auxiliar y de baja frecuencia en la mezcla. No está en las celdas de C9-7 |
-| Rechazo conservador | §B.4, T-CAP-4 |
-| `pg_stat_xact_user_tables` como contador de escrituras de §D | Cuenta las escrituras de la transacción actual. Se valida con los controles MUT-H26 y con un caso positivo |
-| La ranura con rol cambia las claves | COL-0 (colisiones), COV-audit y D1 con las rutas nuevas |
-| Las mutaciones sin guardia (MUT-CAP, MUT-USE) escriben estados inválidos | Se ejecutan en esquemas de iteración que se vacían; nunca se mezclan con la evidencia válida |
+| R1² serializa todas las altas de estudiantes de una organización, incluidas las idempotentes de M1 y C6 | Celda de coste (W = 8 y 32, con y sin la clave), solo medición. C9-7 completo |
+| C6 toma más bloqueos (R2 C y ranura siempre) | Mismo orden global; D1 y la omisión de cada nuevo paso |
+| ORG_UPDATE (R1 X) bloquea a F1, B3, B5, M1 y C6 de esa organización | Baja frecuencia en la mezcla; fuera de las celdas C9-7 |
+| Rechazos conservadores | T-CAP-4 |
+| Mutaciones sin guardia escriben estados inválidos | Esquemas de iteración que se vacían; registros separados |
 
-## 11. Matriz de pruebas y mutaciones actualizada
+### 18.2 Riesgos que la PoC **no** demuestra
 
-**Se conservan** todas las etapas y mutaciones de v0.3.7 (las 22 combinaciones de C9-5, C9-1 a C9-7, V-ADV, V-K, V-R, V-P, V-I,
-V-T, V-A1), con los datos adaptados de §F.2. **No se elimina ninguna mutación.**
+- **Comportamiento con funciones reales.** No se prueban `SECURITY DEFINER`, RLS, roles de Supabase, el *pooler* en modo
+  transacción (los bloqueos de aviso de transacción deben funcionar; no comprobado) ni la latencia de red.
+- **El coste de la capacidad en producción:** organizaciones grandes, altas en lote de B5 y contención real.
+- **La parte de B3 que crea membresías (X2)** y su capacidad.
+- **El modelo de planes real** (`effective_entitlement`, excepciones, cambios de plan, rebajar el límite).
+- **A4** (suspender, retirar, reactivar) y sus efectos en la capacidad y en las inscripciones (V14 lo exige; no se ejercita).
+- **Colisiones de claves de 56 bits a escala.** COL-0 prueba la detección y los empates, no la probabilidad con millones de
+  recursos.
+- **Trazabilidad (`audit_events`), alertas, límite de tasa y `claim_nonce`.**
+- **Relojes:** el instante efectivo es `clock_timestamp()` de un solo servidor.
 
-### 11.1 Concurrencia
+## 19. Matriz de pruebas y mutaciones
 
-Órdenes A/B × 200 y carrera × 10.000 por pasada.
+**Se conservan** todas las etapas, criterios y mutaciones de v0.3.7, con los datos de §12.1. **No se elimina ninguna mutación.**
+
+### 19.1 Concurrencia
+
+Órdenes A/B × 200 y carrera × 10.000 por pasada. En todas, comprobaciones antes y después de **cada** commit (§8.4).
 
 | Id | Escenario | Mutaciones |
 |---|---|---|
-| T-CAP-1 | Última plaza: B5 frente a B5 (estudiantes distintos) | MUT-CAP-B5 (con y sin guardia) |
-| T-CAP-2 | Última plaza: C6 `code_auto` frente a B5 | MUT-CAP-B5, MUT-CAP-C6 |
-| T-CAP-3 | Última plaza: C6 `code_with_approval` frente a C6, **clases distintas** | MUT-CAP-C6 (con y sin guardia) |
-| T-CAP-4 | E8a (baja) frente a B5 al límite: nunca hay exceso | — |
-| T-USE-1 | Último uso: C6 frente a C6, mismo código, estudiantes distintos | MUT-USE (con y sin guardia) |
-| T-USE-2 | Reactivación que gasta el último uso frente a una alta | MUT-USE |
-| T-MODE-4 | ORG_UPDATE (cambio de modo) frente a C6 | MUT-MODE (C6 sin R1) |
-| T-ACT-2 | ARCHIVE frente a B3 y frente a B7 | existentes (R4) |
-| T-ROLE-1 | Dos M1 del mismo usuario con roles distintos (sin espera, dos filas) y con el mismo rol (espera, una fila) | MUT-ROLE (ranura sin rol) |
+| T-CAP-1 | B5 frente a B5 (última plaza) | MUT-CAP-B5 (con y sin guardia) |
+| T-CAP-2 | C6 `code_auto` frente a B5 (última plaza) | MUT-CAP-C6, MUT-CAP-B5 |
+| T-CAP-3 | C6 frente a C6, `code_with_approval`, **clases K1 y K3** | MUT-CAP-C6 (con y sin guardia) |
+| T-CAP-4 | E8a (baja) frente a B5 al límite | MUT-CAP-B5 |
+| T-CAP-5 | M1 con `klass` K1 frente a C6 en K3 (rutas y clases distintas) | MUT-CAP-C6 |
+| T-USE-1 | C6 frente a C6, mismo código (último uso) | MUT-USE (con y sin guardia) |
+| T-USE-2 | Reactivación (C6-10) que gasta el último uso frente a un alta (C6-9) | MUT-USE |
+| T-MODE-4 | ORG_UPDATE (modo) frente a C6 | MUT-MODE |
+| T-ORG-C6 | ORG_UPDATE (suspender) frente a C6 | MUT-MODE |
+| T-ACT-C6, T-ACT-B3, T-ACT-B7 | ARCHIVE frente a C6, B3 y B7 | Omisión de R4 (existente) |
+| T-ROLE-1 | M1 frente a M1, mismo usuario: roles distintos (sin espera, dos filas) y el mismo rol (espera, una fila) | MUT-ROLE |
 | T-ROLE-2 | E8a (estudiante) frente a M1 (profesor) del mismo usuario | — |
-| R-B7-E8a, R-B7-C7 | B7 frente a E8a y frente a C7 | MUT-R1, MUT-R2 |
-| R-M1-UN, R-M1-C7 | M1 con `klass` frente a UNENROLL y frente a C7 | MUT-R2 |
-| CON-38p, CON-38q | P2 bajo concurrencia (§E.2) | E8a sin R3, E8a sin R4 |
-| V-P | P-B7-B5, P-B7-M1a | MUT-P1 |
+| R-C6-C8 | C6 frente a C8 sobre la misma membresía `pending` | MUT-R2 |
+| R-C6-M1 | C6 `code_with_approval` frente a M1, mismo usuario y rol (ranura) | MUT-K2_sin_ranura |
+| R-UN-B7 (rehecho), R-B7-E8a, R-B7-C7 | §12.1; B7 frente a E8a y frente a C7 | MUT-R1, MUT-R2 |
+| R-M1-UN, R-M1-C7 | M1 `klass` frente a UNENROLL y frente a C7 | MUT-R2 |
+| CON-38p, CON-38q | §11 | E8a sin R3, E8a sin R4 |
+| V-P | P-B7-M1a, P-B7-C6 | MUT-P1, MUT-P2 |
+| Existentes | CON-36 a CON-40, K1/K2, R-* de v0.3.7 | Todas las existentes |
 
-### 11.2 Secuenciales (V-I, × 200)
+### 19.2 Secuenciales (V-I, × 200)
 
-- Todas comprueban el estado final completo y la categoría (§D).
-- **Cobertura:**
-  - casos 1–27 de §A.2;
-  - §B (`I-CAP-*`);
-  - §C;
-  - `I-ROLE-*`;
-  - B7 idempotente;
-  - B7 `PROMOTED` con el estado completo;
-  - M1 `ALREADY_MEMBER/PROMOTED` y `REACTIVATED/{CREATED, PROMOTED, ALREADY_ENROLLED, ALREADY_PENDING}`;
-  - M1 con clase archivada, organización suspendida y `pending` con membresía existente;
-  - H24, H25 y H26;
-  - R-2 (C8 + membresía `pending`);
-  - N-F1 (§E.3).
+Cada caso comprueba el **estado final completo** y la **categoría** (§13).
 
-### 11.3 Invariantes, controles negativos y verificaciones de la mezcla
-
-| Comprobación | Control negativo |
+| Grupo | Casos |
 |---|---|
-| V10, V11, V12, V13 | Corrupción en INT-19 (debe detectarse; cero hallazgos con los datos válidos) |
-| V5 en la mezcla | MUT-V5-ANON (E8a devuelve `ANONYMIZED` sin anonimizar), MUT-V5-DEF (`DEFERRED` sin relación) |
-| Categoría (§D) | MUT-H26-ARCHIVE, MUT-H26-IDEM |
-| Capacidad, usos y modo | MUT-CAP-B5, MUT-CAP-C6, MUT-USE, MUT-MODE; omisiones `M1`/`B5`/`C6 sin R1²` en COV |
-| Roles | MUT-ROLE |
+| C6 | C6-1 a C6-31 (C6-15, C6-17, C6-19 y C6-25 con sus dos subvariantes) |
+| B7 | B7-1 a B7-15 |
+| B5 | Las 5 filas de §4 |
+| Capacidad | Todas las filas de §8.2 y §8.3 |
+| Usos | Todas las filas de §7 |
+| M1 | Las 5 filas de §9.1, con `klass`: `ALREADY_MEMBER/PROMOTED`, `REACTIVATED/{CREATED, PROMOTED, ALREADY_ENROLLED, ALREADY_PENDING}`, membresía `pending` + `klass` → `INVALID_STATE_TRANSITION`, clase archivada, organización suspendida |
+| Roles | `I-ROLE-*` (coexistencia, transiciones de un rol sin efecto en el otro, B7, C8, E8a) |
+| Resto | C7 (H24), C1/C4 (H25), C3/ARCHIVE/C4/TURN_END (H26, X5), C8 (R-2), B3 (organización y clase), F1 (§9.2), datos corruptos (C6-30, C6-31, B7-14, B7-15) |
 
-### 11.4 Batería formal
+### 19.3 Invariantes y controles negativos
 
-- **Bloques:** A–D, en dos pasadas (semillas 1001 y 2002), todo desde **un solo commit**.
+| Comprobación | Control |
+|---|---|
+| V10–V14 | Corrupción propia en INT-19 (detectada; cero hallazgos con los datos válidos) |
+| V5 en la mezcla, categorías | MUT-V5-ANON, MUT-V5-DEF, MUT-H26-ARCHIVE, MUT-H26-IDEM, MUT-H26-IDEMW |
+| Capacidad, usos, modo, perfil, roles | MUT-CAP-B5, MUT-CAP-C6, MUT-USE, MUT-MODE, MUT-P2, MUT-ROLE; omisiones COV de R1², R2 de C6 y ranura de C6 |
+
+### 19.4 Batería formal
+
+- **Bloques:** A–D, dos pasadas (1001 y 2002), un solo commit.
 - **Después:**
-  - consolidado (`--expect-commit`);
-  - 15 pruebas negativas del informe;
-  - D1, D1b (con las rutas nuevas), D2, D5 y D6;
+  - consolidado con `--expect-commit`;
+  - pruebas negativas del informe;
+  - D1, D1b, D2, D5 y D6;
   - análisis estático;
   - coste de la capacidad;
   - C9-7;
   - conciliación de unidades;
   - manifiestos SHA-256.
-- No se reutiliza evidencia de `9f20376`, `a1a2e05` ni de ningún commit anterior.
+- Ninguna evidencia anterior cuenta.
