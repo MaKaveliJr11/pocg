@@ -89,3 +89,13 @@ Criterios de C.9 en `pocg/verdict.py`. Pruebas de validez del arnes: confirmacio
 ## Documentos
 `docs/TRAZABILIDAD.md` (CON-36..40, INT-19, V1-V6 -> archivos), `docs/DESVIACIONES.md` (decisiones y su estado), `docs/RIESGOS.md`, `docs/DEADLOCK.md`,
 `docs/RESOLUCION_v035.md` (O-1, D-1..D-3, C9-3), `docs/MECANISMOS.md` (compuerta frente a bloqueos de aviso), `INFORME_v035.md` (resultados).
+
+### v0.3.6 (correcciones K-1, K-2, T-1..T-3, A-1, A-2, claves de 64 bits, guardia default-deny)
+
+- Batería formal: `scripts/v036.sh A|B|C|D`, solo `advisory`, dos pasadas (semillas 1001 y 2002), en `results/v036/`.
+  Consolidado con `tools/v036_report.py`.
+- Verificaciones posteriores, que no forman parte de la batería: `tools/xaudit_dynamic.py`, `tools/xaudit_static.py` y
+  `tools/verdict_regress.py`.
+- Documentos: `docs/DECISIONES_v036.md` (decisiones), `docs/AUDITORIA_COBERTURA_v036.md` y `docs/INFORME_v036.md`
+  (veredicto por criterio y limitaciones).
+- Resultado: todos los criterios aprobados en PostgreSQL 16 **local** con `advisory`. No valida Supabase ni producción.

@@ -22,3 +22,19 @@
 20. **Adquisicion por id derivada de una lectura (K-1)**: `pocg_alock` calcula las claves a partir de las filas existentes; para un id inexistente no bloquea nada. Las funciones reales deben bloquear por el parametro, no por el resultado de una lectura previa.
 21. **Alta de membresia fuera de la matriz (K-2)**: escribe `memberships` sin bloqueos de aviso y no esta en el inventario C.5.
 22. **Configuracion de la instancia de prueba**: `fsync`, `synchronous_commit` y `full_page_writes` desactivados; los tiempos no son de produccion y no se prueba la durabilidad.
+
+## Estado en v0.3.6 (commit a7daefa; batería en `results/v036`, informe en `docs/INFORME_v036.md`)
+
+- 12: sustituido. Las claves son de 64 bits, `((rango<<3)|sub)<<56 | hash56`; R6 ya no se comparte (sub 1 invitaciones,
+  sub 2 códigos). Colisiones probadas con el hash truncado (V-ADV-3).
+- 14: sigue vigente para las funciones reales. El arnés no toma bloqueos dentro de EXCEPTION ni de SAVEPOINT (escaneo
+  estático en la etapa `coverage`).
+- 15 y 16: siguen vigentes. Guardia default-deny; límites en `AUDITORIA_COBERTURA_v036.md` §2.
+- 17: resuelto en local (`pocg_clock()` después del último bloqueo; V-T aprobado en las 2 pasadas).
+- 18: resuelto (criterio A-2 por `t_ref`; D5/D5b).
+- 19: resuelto (A-1; V-A1 aprobado en las 2 pasadas).
+- 20: resuelto en local (opción A, V-K1). Las funciones reales deben bloquear por parámetro.
+- 21: resuelto en el modelo (M1 + ranura + índice único + V7; V-K2). **Nuevo riesgo 23:** A2 y B5 no tienen operación
+  propia en el arnés. En producción sus INSERT de `memberships` deben tomar la ranura R3 X y R3 X del id nuevo.
+- 24 (nuevo): la máquina anfitriona cambió durante la batería v0.3.6 (reinicio del contenedor). Los tiempos de las dos
+  pasadas no son comparables.

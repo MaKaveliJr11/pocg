@@ -74,3 +74,16 @@ Herramienta: `tools/xaudit_dynamic.py` (codigo del arnes de dfd6c3e sin modifica
 | mezcla | D5 / D5b recuento de pendientes | con now(): 196/200 y 3/200; con el instante de J: 0/200 y 0/200 | A-2 reproducido |
 | mezcla `rows` | analisis de ticks | corrupciones de INT-19 heredadas | A-1 confirmado |
 
+
+## v0.3.6
+
+| Hallazgo | Decisión | Código | Prueba | Evidencia |
+|---|---|---|---|---|
+| K-1 | DECISIONES_v036 §1 | `ops.Op.L` (por parámetro) | kscen K1-NF, MUT-K1, D1b | `advisory_pass{1,2}/kscen.jsonl`, `posterior/*/posterior.json` |
+| K-2 | §2 | `ops.M1`, `pocg_akey_slot`, índice `memberships_live_org_user`, V7 | K2-1, K2-1b, K2-2, MUT-K2 ×2, INT-19-V7 | `kscen.jsonl`, `int19.jsonl` |
+| T-1..T-3 | §3 | `pocg_clock()`, E8a/C6/F1/UNENROLL | temporal T-* | `temporal.jsonl` |
+| Claves 64 bits | §4 | `pocg_akey`, `pocg_alock`, `coverage.key_of` | toda la batería; V-ADV-3 | `coverage.jsonl` |
+| A-1 | §5 | `stages.stage_mix`, `stage_int19`, `mix._InvalidHarness` | a1reg | `a1reg*.jsonl` |
+| A-2 | §5 | `mix` `j_final_check` | mezcla, D5/D5b | `mix.jsonl`, `posterior.json` |
+| Guardia default-deny | §6 | `sql/guard_advisory.sql` | coverage (guardia 111/111), D2c, D6 | `coverage.jsonl`, `posterior.json` |
+| C9-1 histórico | — | `verdict.foreign_stages`, `DEPENDS` | `tools/verdict_regress.py` | `results/v036/regress_verdict/` |

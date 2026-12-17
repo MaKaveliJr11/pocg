@@ -945,7 +945,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 95,
+   "line": 108,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [
@@ -955,7 +955,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 111,
+   "line": 124,
    "op": "UPDATE",
    "table": "memberships",
    "enclosing": [
@@ -965,7 +965,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 112,
+   "line": 125,
    "op": "UPDATE",
    "table": "profiles",
    "enclosing": [
@@ -975,7 +975,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 123,
+   "line": 136,
    "op": "INSERT",
    "table": "profiles",
    "enclosing": [
@@ -986,7 +986,7 @@
   },
   {
    "file": "pocg/coverage.py",
-   "line": 495,
+   "line": 508,
    "op": "UPDATE",
    "table": "classes",
    "enclosing": [

@@ -123,3 +123,9 @@ relevante, la clave podría ser de 64 bits (`pg_advisory_xact_lock(bigint)` con 
 | Mezcla | Al parar cada ejecución de 30 min se cuentan los vencidos aún `reserved` (pendientes), se ejecuta una pasada final y debe quedar 0. |
 
 La guardia también impone que la única escritura sin bloqueo sobre `help_turns` sea `reserved` vencido → `expired`.
+
+---
+
+> **v0.3.6:** esta matriz es la de v0.3.5 (claves de 32 bits, sin M1). La vigente está en `DECISIONES_v036.md` §2–§4 y en
+> `AUDITORIA_COBERTURA_v036.md` §1 (matriz con M1, subespacios R3 sub 0 y sub 1 y R6 sub 1 y sub 2, escrituras observadas
+> por D6), y en el código `coverage.SPEC` / `coverage.WRITES` del commit a7daefa.
