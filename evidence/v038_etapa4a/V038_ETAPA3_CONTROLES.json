@@ -1,0 +1,977 @@
+{
+ "suite": "v0.3.8 etapa 3: controles de X1/V13",
+ "datetime_utc": "2026-12-18T02:13:33.457505+00:00",
+ "commit": "4cb51deb6c8ae3d2bbfa1d027cbf7a1832dd2e2b",
+ "target": "PostgreSQL LOCAL 16 (no es Supabase)",
+ "overall": "APROBADO",
+ "mutation_matrix": [
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en B7 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en B7 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:perfil=provisioned, esperado active",
+    "post:membresia=pending, esperado active"
+   ]
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en B7 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en B7 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:perfil=provisioned, esperado active"
+   ]
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-V13-C8P",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en C8 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en C8 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:motivo=None, esperado profile_not_active"
+   ]
+  },
+  {
+   "config": "guard+T",
+   "mutation": "MUT-V14-C8",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:membresia=pending, esperado active",
+    "invariant:{'V14': 1} esperado {}"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "SIN MUTACION",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en B7 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en B7 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:perfil=provisioned, esperado active",
+    "post:membresia=pending, esperado active"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en B7 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en B7 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:perfil=provisioned, esperado active"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-V13-C8P",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:23514 en C8 (CheckViolation"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:23514 en C8 (CheckViolation: V13: membresia viva no pending de un perfil no activo)",
+    "post:motivo=None, esperado profile_not_active"
+   ]
+  },
+  {
+   "config": "noguard+T",
+   "mutation": "MUT-V14-C8",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:membresia=pending, esperado active",
+    "invariant:{'V14': 1} esperado {}"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:PX001 en B7 (ProgrammingError"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:PX001 en B7 (ProgrammingError: POCG_GUARD UPDATE memberships: falta G-V13c: perfil no activo para membresia viva no pending)",
+    "post:perfil=provisioned, esperado active",
+    "post:membresia=pending, esperado active"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:PX001 en B7 (ProgrammingError"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:PX001 en B7 (ProgrammingError: POCG_GUARD UPDATE memberships: falta G-V13c: perfil no activo para membresia viva no pending)",
+    "post:perfil=provisioned, esperado active"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-V13-C8P",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "post,sqlstate:PX001 en C8 (ProgrammingError"
+   ],
+   "control": "PASS",
+   "example": [
+    "sqlstate:PX001 en C8 (ProgrammingError: POCG_GUARD UPDATE memberships: falta G-V13c: perfil no activo para membresia viva no pending)",
+    "post:motivo=None, esperado profile_not_active"
+   ]
+  },
+  {
+   "config": "guard+noT",
+   "mutation": "MUT-V14-C8",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:membresia=pending, esperado active",
+    "invariant:{'V14': 1} esperado {}"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "SIN MUTACION",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "no detectada"
+   ],
+   "control": "PASS",
+   "example": []
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-23",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-B7-NOGLOBAL",
+   "case": "N-B7-24",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:B7 devolvio OK, esperado INTERNAL",
+    "post:motivo=None, esperado integrity_v13",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-1",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:perfil=provisioned, esperado active",
+    "invariant:{'V13': 1} esperado {}"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-V13-B7",
+   "case": "I-B7-4",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:perfil=provisioned, esperado active",
+    "invariant:{'V13': 1} esperado {}"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-V13-C8P",
+   "case": "N-C8-3",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post,result_mismatch"
+   ],
+   "control": "PASS",
+   "example": [
+    "result_mismatch:C8 devolvio OK, esperado INVALID_STATE_TRANSITION",
+    "post:motivo=None, esperado profile_not_active",
+    "post:membresia=active, esperado pending"
+   ]
+  },
+  {
+   "config": "noguard+noT",
+   "mutation": "MUT-V14-C8",
+   "case": "I-C8-2",
+   "counts": {
+    "PASS": 0,
+    "FAIL": 3,
+    "INCONCLUSIVE": 0
+   },
+   "channels": [
+    "invariant,post"
+   ],
+   "control": "PASS",
+   "example": [
+    "post:membresia=pending, esperado active",
+    "invariant:{'V14': 1} esperado {}"
+   ]
+  }
+ ],
+ "r_b7_unguarded": [
+  {
+   "config": "T-V13 instalado",
+   "order": "A",
+   "b7": "OK",
+   "b7_sqlstate": null,
+   "w": "23514 v13_provisioned_profile",
+   "w_seconds": 0.001,
+   "post": [
+    "active",
+    "active",
+    0
+   ],
+   "v13_after_w_commit": 0,
+   "v13_final": 0,
+   "expected": {
+    "w": "23514 v13_provisioned_profile",
+    "b7": "OK",
+    "after_w": 0,
+    "final": 0
+   },
+   "control": "PASS",
+   "note": null
+  },
+  {
+   "config": "T-V13 instalado",
+   "order": "A'",
+   "b7": "OK",
+   "b7_sqlstate": null,
+   "w": "23514 v13_provisioned_profile",
+   "w_seconds": 0.002,
+   "post": [
+    "active",
+    "active",
+    0
+   ],
+   "v13_after_w_commit": 0,
+   "v13_final": 0,
+   "expected": {
+    "w": "23514 v13_provisioned_profile",
+    "b7": "OK",
+    "after_w": 0,
+    "final": 0
+   },
+   "control": "PASS",
+   "note": null
+  },
+  {
+   "config": "T-V13 instalado",
+   "order": "B",
+   "b7": "OK",
+   "b7_sqlstate": null,
+   "w": "OK",
+   "w_seconds": 0.002,
+   "post": [
+    "active",
+    "active",
+    1
+   ],
+   "v13_after_w_commit": 0,
+   "v13_final": 0,
+   "expected": {
+    "w": "OK",
+    "b7": "OK",
+    "after_w": 0,
+    "final": 0
+   },
+   "control": "PASS",
+   "note": null
+  },
+  {
+   "config": "T-V13 instalado",
+   "order": "carrera",
+   "reps": 200,
+   "results": {
+    "W_OK": 10,
+    "W_23514": 190,
+    "other": 0
+   },
+   "failures": [],
+   "control": "PASS"
+  },
+  {
+   "config": "MUT-V13-PERM-OFF",
+   "order": "A",
+   "b7": "INTERNAL",
+   "b7_sqlstate": null,
+   "w": "OK",
+   "w_seconds": 0.002,
+   "post": [
+    "provisioned",
+    "pending",
+    1
+   ],
+   "v13_after_w_commit": 1,
+   "v13_final": 1,
+   "expected": {
+    "w": "OK",
+    "b7": "INTERNAL",
+    "after_w": 1,
+    "final": 1
+   },
+   "control": "PASS",
+   "note": "violacion confirmada por W y detectada por la auditoria"
+  },
+  {
+   "config": "MUT-V13-PERM-OFF",
+   "order": "A'",
+   "b7": "OK",
+   "b7_sqlstate": null,
+   "w": "OK",
+   "w_seconds": 0.002,
+   "post": [
+    "active",
+    "active",
+    1
+   ],
+   "v13_after_w_commit": 1,
+   "v13_final": 0,
+   "expected": {
+    "w": "OK",
+    "b7": "OK",
+    "after_w": 1,
+    "final": 0
+   },
+   "control": "PASS",
+   "note": "violacion confirmada por W y detectada por la auditoria"
+  },
+  {
+   "config": "MUT-V13-PERM-OFF",
+   "order": "B",
+   "b7": "OK",
+   "b7_sqlstate": null,
+   "w": "OK",
+   "w_seconds": 0.002,
+   "post": [
+    "active",
+    "active",
+    1
+   ],
+   "v13_after_w_commit": 0,
+   "v13_final": 0,
+   "expected": {
+    "w": "OK",
+    "b7": "OK",
+    "after_w": 0,
+    "final": 0
+   },
+   "control": "PASS",
+   "note": null
+  }
+ ],
+ "dr7_control": [
+  {
+   "control": "PASS",
+   "clean_before": [],
+   "after_injection": [
+    [
+     "44fa2503-dee8-446e-9390-1a5f47031a10",
+     "b4561121-12d2-47ae-9401-7ecc0e24b2eb"
+    ]
+   ]
+  }
+ ]
+}
