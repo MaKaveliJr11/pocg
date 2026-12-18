@@ -27,6 +27,22 @@
    un aviso con la información de la cuenta afectada (identificadores, operación y motivo interno) para revisarlo. PoC-G no
    tiene interfaz: solo registra el motivo interno (`details.reason`).
 
+## Decisión de producto del 2026-12-18 (capacidad) — cambia la 4c respecto a la revisión 7
+
+- **Lo que pidió Ignacio:** el límite es **por clase**, no por organización. Cada clase tiene un límite base (ejemplo: 25
+  alumnos). Si hacen falta más plazas, se compran **paquetes de plazas extra** para esa clase (ejemplo: +5, +10, +20, cada uno
+  con su precio), que se suman al límite.
+- **Diferencia con la revisión 7 (§9):** allí el recuento es de membresías de estudiante de toda la organización, con la clave
+  `capacidad(O)`. Con esta decisión se cuentan las **inscripciones de cada clase**, y la clave pasa a ser una por clase. Esto
+  cambia qué operaciones consumen plaza: crear o reactivar una inscripción (C6, C7, B3, B7, M1 con clase), no crear una
+  membresía. Es una enmienda al diseño congelado; se redacta al empezar la 4c.
+- **En PoC-G:** el límite efectivo de una clase = base + suma de sus paquetes vigentes. El cobro, los precios y la pasarela de
+  pago son de la fase de app. PoC-G solo prueba que nunca se pasa del límite bajo concurrencia, y que comprar o perder un paquete
+  mientras alguien se inscribe no rompe nada.
+- **Preguntas abiertas** (se resuelven antes de escribir la enmienda): si un alumno pendiente de aprobación ocupa plaza; qué
+  pasa si un paquete vence con la clase por encima del límite; si el límite base es fijo o depende del plan; quién compra los
+  paquetes (escuela o maestro).
+
 ## Etapas de implementación
 
 | Etapa | Contenido | Estado |
@@ -36,6 +52,6 @@
 | 3 | Estados X1 en `schema.sql` y T-V13 en el arnés; V13/V14 en el verificador; G-V13b/c; B7, C8 y M1 en su parte de modelo de estados; `mix.py:148`; V13-INI/AUDIT por etapa | Ver `evidence/v038_etapa3/` |
 | 4a | Invitaciones con vencimiento y revocación (DA-2, REVOKE_INV); B7 con R1 C y organización activa (DA-3); B3 según §11.2; ORG_UPDATE | Ver `evidence/v038_etapa4a/` |
 | 4b | Códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1), sin capacidad; V12; T-INV-1 y fronteras `expires_at = t` | Ver `evidence/v038_etapa4b/` |
-| 4c | Membresías por rol (R-1); capacidad (R1², `max_students`; paso 7 de C6, filas A15/A16/U15/U16/N4); B5 | Pendiente |
+| 4c | Membresías por rol (R-1); capacidad **por clase con paquetes de plazas** (decisión del 2026-12-18, enmienda a §9; paso 7 de C6, filas A15/A16/U15/U16/N4); B5 | Pendiente |
 | 4d | Contratos de F1, C7, C1, C3, C4 y TURN_END | Pendiente |
 | 5 | Batería formal completa (perfil full, 2 pasadas) | Pendiente |
