@@ -17,7 +17,7 @@ import array, hashlib, os, random, re, threading, time, traceback, uuid
 import psycopg
 from . import config, db, det, fixtures as F, verify, ops as OPS
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate, RevokeCode
 from .scenarios import Scn, p39, BY_ID
 
 # ------------------------------------------------------------------ 1. matriz (de C.5)
@@ -29,7 +29,11 @@ SPEC = {
     "C1": [("R1", "C", "org"), ("R3", "C", "teacher")],
     "C3": [("R3", "C", "teacher"), ("R4", "X", "klass")],
     "C4": [("R3", "C", "new_teacher"), ("R4", "X", "klass")],
-    "C6": [("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "code")],
+    # v0.3.8 (DISENO_v038 §12.1): C6(profile, code): R1 C -> R2 C -> ranura X -> R3 X (viva + nueva) -> R4 C -> R6 X -> R7 X
+    # v0.3.8 4b: los recursos de C6 se derivan del codigo (clase y organizacion inmutables) y del actor (profile, o el user_id de
+    # student en las llamadas de compatibilidad), como hace la propia operacion
+    "C6": [("R1", "C", "c6_org"), ("R2", "C", "c6_profile"), ("R3S", "X", "c6_slot"), ("R3", "X", "c6_members"), ("R4", "C", "c6_klass"),
+           ("R6", "X", "code")],
     "C7": [("R3", "C", "student"), ("R4", "C", "klass")],
     "C8": [("R2", "C", "profile_of_student"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],   # v0.3.8 DA-1
     "B3": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
@@ -48,7 +52,9 @@ SPEC = {
     "F7": [("R3", "C", "student"), ("R4", "C", "klass")],
     # v0.3.7: rutas de REACTIVACION de una inscripcion retirada. Mismos bloqueos que la ruta de alta + R7 X de la fila (clase,
     # estudiante) existente, descubierta sin bloquear y bloqueada por id antes de HOLD (el id es unico, inmutable y no se borra).
-    "C6_re": [("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "code"), ("R7", "X", "pair_enrollment")],
+    "C6_re": [("R1", "C", "c6_org"), ("R2", "C", "c6_profile"), ("R3S", "X", "c6_slot"), ("R3", "X", "c6_members"),
+              ("R4", "C", "c6_klass"), ("R6", "X", "code"), ("R7", "X", "c6_pair")],
+    "REVOKE_CODE": [("R6", "X", "code")],   # v0.3.8 DA-5
     "C7_re": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "pair_enrollment")],
     "B3_re": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
     "B7_re": [("R1", "C", "org_of_student"), ("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"),
@@ -62,7 +68,7 @@ SPEC = {
 OP_CLASS = {"E8a_student": E8a, "E8a_teacher": E8a, "C1": C1, "C3": C3, "C4": C4, "C6": C6, "C7": C7, "C8": C8, "B3": B3,
             "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll,
             "M1": M1, "M1_class": M1, "C6_re": C6, "C7_re": C7, "B3_re": B3, "B7_re": B7, "M1_class_re": M1,
-            "REVOKE_INV": RevokeInvitation, "ORG_UPDATE": OrgUpdate}
+            "REVOKE_INV": RevokeInvitation, "ORG_UPDATE": OrgUpdate, "REVOKE_CODE": RevokeCode}
 EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED/CREATED",
                    "C6_re": "REACTIVATED_PENDING", "C7_re": "REACTIVATED", "B3_re": "REACTIVATED", "B7_re": "REACTIVATED",
                    "M1_class_re": "ALREADY_MEMBER/REACTIVATED"}   # resto: OK
@@ -82,14 +88,15 @@ GUARD_EXPECTED = {
     ("B3_re", "R3"), ("B3_re", "R4"), ("B3_re", "R6"), ("B3_re", "R7"),
     ("B7_re", "R2"), ("B7_re", "R3"), ("B7_re", "R4"), ("B7_re", "R6"), ("B7_re", "R7"),
     ("M1_class_re", "R3"), ("M1_class_re", "R4"), ("M1_class_re", "R7"),
-    ("REVOKE_INV", "R6"), ("ORG_UPDATE", "R1"),   # v0.3.8: R6 X protege el UPDATE de invitations; R1 X el de organizations
+    ("REVOKE_INV", "R6"), ("ORG_UPDATE", "R1"), ("REVOKE_CODE", "R6"),   # v0.3.8: R6 X protege el UPDATE de invitations; R1 X el de organizations
 }
 # Escrituras DECLARADAS por operacion (tabla, operacion). v0.3.6: la auditoria D6 (tools/xaudit_dynamic.py) las contrasta con las
 # escrituras REGISTRADAS por un disparador instalado desde el catalogo (fuente independiente de SPEC).
 WRITES = {
     "E8a_student": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")}, "E8a_teacher": {("memberships", "UPDATE")},
     "C1": {("classes", "INSERT")}, "C3": {("classes", "UPDATE")}, "C4": {("classes", "UPDATE")},
-    "C6": {("class_enrollments", "INSERT"), ("class_join_codes", "UPDATE")}, "C7": {("class_enrollments", "INSERT")},
+    "C6": {("class_enrollments", "INSERT"), ("class_join_codes", "UPDATE"), ("memberships", "INSERT"), ("memberships", "UPDATE")},
+    "C7": {("class_enrollments", "INSERT")},
     "C8": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")},   # v0.3.8: C8 activa S si esta pending (C8-2)
     "B3": {("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
     "B7": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
@@ -98,11 +105,12 @@ WRITES = {
     "M1": {("memberships", "INSERT"), ("memberships", "UPDATE")},
     "M1_class": {("memberships", "INSERT"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT")},
     # v0.3.7: la reactivacion de inscripciones es un UPDATE de class_enrollments
-    "C6_re": {("class_enrollments", "UPDATE"), ("class_join_codes", "UPDATE")}, "C7_re": {("class_enrollments", "UPDATE")},
+    "C6_re": {("class_enrollments", "UPDATE"), ("class_join_codes", "UPDATE"), ("memberships", "UPDATE")}, "C7_re": {("class_enrollments", "UPDATE")},
     "B3_re": {("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
     "B7_re": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
     "M1_class_re": {("memberships", "UPDATE"), ("class_enrollments", "UPDATE")},   # D6 (v0.3.7) detecto la omision del UPDATE de memberships
     "REVOKE_INV": {("invitations", "UPDATE")}, "ORG_UPDATE": {("organizations", "UPDATE")},
+    "REVOKE_CODE": {("class_join_codes", "UPDATE")},
 }
 # (rango, subespacio) de la clave de cada recurso de SPEC: la tabla del recurso decide el subespacio (R6: invitacion 1, codigo 2).
 RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1), "new_teacher": (3, 1), "student": (3, 1),
@@ -110,14 +118,38 @@ RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1),
           "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
           "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1),
           "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1), "profile_of_student": (2, 1),
-          "org_of_student": (1, 1)}
+          "org_of_student": (1, 1), "c6_org": (1, 1), "c6_profile": (2, 1), "c6_slot": SLOT_NS, "c6_members": (3, 1),
+          "c6_klass": (4, 1), "c6_pair": (7, 1)}
 
 
 def _ids(c, sql, *a):
     return [r[0] for r in c.execute(sql, a).fetchall()]
 
 
+def _c6_ctx(c, p):
+    """(clase, organizacion, perfil) de una llamada a C6, derivados como en C6.body (sin bloqueo; columnas inmutables)."""
+    r = c.execute("SELECT d.class_id, k.organization_id FROM class_join_codes d JOIN classes k ON k.id = d.class_id WHERE d.id=%s",
+                  (p["code"],)).fetchone()
+    prof = p.get("profile")
+    if prof is None and p.get("student") is not None:
+        u = c.execute("SELECT user_id FROM memberships WHERE id=%s", (p["student"],)).fetchone()
+        prof = u[0] if u else None
+    return (r[0], r[1], prof) if r else (None, None, prof)
+
+
+def _c6_members(c, p):
+    K, org, prof = _c6_ctx(c, p)
+    return sorted({str(p["new_id"])} | {str(u) for u in _ids(
+        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", org, prof)})
+
+
 RESOLVE = {
+    "c6_org": lambda c, p: [_c6_ctx(c, p)[1]], "c6_klass": lambda c, p: [_c6_ctx(c, p)[0]],
+    "c6_profile": lambda c, p: [_c6_ctx(c, p)[2]],
+    "c6_slot": lambda c, p: [("slot", _c6_ctx(c, p)[1], _c6_ctx(c, p)[2])],
+    "c6_members": _c6_members,
+    "c6_pair": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id::text = ANY(%s)",
+                                 _c6_ctx(c, p)[0], _c6_members(c, p)),
     "org": lambda c, p: [p["org"]], "member": lambda c, p: [p["member"]], "teacher": lambda c, p: [p["teacher"]],
     "new_teacher": lambda c, p: [p["new_teacher"]], "student": lambda c, p: [p["student"]], "klass": lambda c, p: [p["klass"]],
     "code": lambda c, p: [p["code"]], "enrollment": lambda c, p: [p["enrollment"]], "invitation": lambda c, p: [p["invitation"]],
@@ -155,7 +187,7 @@ def _fixture(c, opname):
     if opname == "C1": return dict(org=x.org, teacher=x.P1)
     if opname == "C3": return dict(teacher=x.PM, klass=x.K2)
     if opname == "C4": return dict(new_teacher=x.PM, klass=x.K1)
-    if opname == "C6": F.add_code(c, x); return dict(student=x.S1, klass=x.K1, code=x.code)
+    if opname == "C6": F.add_code(c, x); return dict(org=x.org, profile=x.prof_S1, student=x.S1, klass=x.K1, code=x.code, new_id=F.U())
     if opname == "C7": return dict(student=x.S1, klass=x.K1)
     if opname == "C8": return dict(student=x.S1, klass=x.K1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "pending"))
     if opname == "B3": F.add_invitation(c, x); return dict(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv)
@@ -172,6 +204,7 @@ def _fixture(c, opname):
         cv = F.add_conversation(c, x, x.S1); return dict(conversation=cv, turn=F.add_turn(c, cv, "reserved"))
     if opname == "F7": return dict(student=x.S1, klass=x.K1)
     if opname == "REVOKE_INV": F.add_invitation(c, x); return dict(invitation=x.inv)
+    if opname == "REVOKE_CODE": F.add_code(c, x); return dict(code=x.code)
     if opname == "ORG_UPDATE": return dict(org=x.org, status="suspended")
     if opname in ("M1", "M1_class"):       # usuario nuevo sin membresia en la organizacion: ruta CREATED
         prof = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (prof,))
@@ -182,7 +215,7 @@ def _fixture(c, opname):
     if opname.endswith("_re"):
         e = F.add_enrollment(c, x, x.S1, x.K1, "removed")
         c.execute("UPDATE class_enrollments SET removed_at=now(), removal_reason='manual' WHERE id=%s", (e,))
-        if opname == "C6_re": F.add_code(c, x); return dict(student=x.S1, klass=x.K1, code=x.code)
+        if opname == "C6_re": F.add_code(c, x); return dict(org=x.org, profile=x.prof_S1, student=x.S1, klass=x.K1, code=x.code, new_id=F.U())
         if opname == "C7_re": return dict(student=x.S1, klass=x.K1)
         if opname == "B3_re": F.add_invitation(c, x); return dict(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv)
         if opname == "B7_re":

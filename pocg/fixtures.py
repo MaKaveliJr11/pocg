@@ -41,10 +41,16 @@ def make_pending_activation(c, x):
     return x
 
 
-def add_code(c, x, klass=None):
+def add_code(c, x, klass=None, max_uses=None, use_count=0, status="active", expires="now()+interval '1 day'"):
+    """v0.3.8 DA-4: max_uses NULL (ilimitado) por defecto (DISENO_v038 §8, datos)."""
     x.code = U()
-    c.execute("INSERT INTO class_join_codes (id, class_id, status, expires_at) VALUES (%s,%s,'active', now()+interval '1 day')",
-              (x.code, klass or x.K1))
+    c.execute(f"INSERT INTO class_join_codes (id, class_id, status, expires_at, use_count, max_uses) VALUES (%s,%s,%s,{expires},%s,%s)",
+              (x.code, klass or x.K1, status, use_count, max_uses))
+
+
+def set_mode(c, org, mode):
+    """v0.3.8: modo de canje de la organizacion (fixture, sin guardia)."""
+    c.execute("UPDATE organizations SET mode=%s WHERE id=%s", (mode, org))
 
 
 def add_invitation(c, x, klass=None, member=None, expires="now() + interval '1 day'", status="pending"):

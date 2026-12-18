@@ -30,6 +30,9 @@ _Q = {
         "JOIN assignments a ON a.id = v.assignment_id JOIN classes k ON k.id = a.class_id "
         "WHERE k.organization_id <> m.organization_id{w}"),
 
+ # V12 (v0.3.8 DA-4, DISENO_v038 §8): ningun codigo con limite supera sus usos.
+ "V12": ("SELECT d.id FROM class_join_codes d JOIN classes k ON k.id = d.class_id "
+         "WHERE d.max_uses IS NOT NULL AND d.use_count > d.max_uses{wk}"),
  # V13 (v0.3.8, DISENO_v038 §1): un perfil que no esta 'active' (provisioned o inexistente) no tiene membresias vivas que no
  # esten 'pending'. Es la consulta V13-AUDIT (§16). Las membresias con user_id nulo quedan fuera (L-NULL, DR7-2).
  "V13": ("SELECT m.id, m.user_id FROM memberships m LEFT JOIN profiles p ON p.id = m.user_id "
@@ -48,9 +51,11 @@ def run_v(conn, org=None):
     out = {}
     for k, q in _Q.items():
         if org is None:
-            out[k] = conn.execute(q.format(w="", w2="")).fetchall()
+            out[k] = conn.execute(q.format(w="", w2="", wk="")).fetchall()
         else:
-            if k in ("V6",):
+            if k == "V12":
+                out[k] = conn.execute(q.format(wk=" AND k.organization_id=%s"), (org,)).fetchall()
+            elif k in ("V6",):
                 out[k] = conn.execute(q.format(w="", w2=" AND m.organization_id=%s"), (org,)).fetchall()
             else:
                 out[k] = conn.execute(q.format(w=" AND m.organization_id=%s"), (org,)).fetchall()

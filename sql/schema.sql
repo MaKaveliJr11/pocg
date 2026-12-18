@@ -5,7 +5,9 @@
 --   D-5: indices sobre columnas de FK (infraestructura de prueba).
 CREATE TABLE organizations (
   id uuid PRIMARY KEY,
-  status text NOT NULL CHECK (status IN ('active','suspended'))
+  status text NOT NULL CHECK (status IN ('active','suspended')),
+  mode text NOT NULL DEFAULT 'invite_only'                       -- v0.3.8: modo de canje de C6 (DISENO_v038 §7.1)
+       CHECK (mode IN ('invite_only','code_with_approval','code_auto'))
 );
 CREATE TABLE profiles (
   id uuid PRIMARY KEY,
@@ -46,7 +48,8 @@ CREATE TABLE class_join_codes (
   class_id uuid NOT NULL REFERENCES classes(id),
   status text NOT NULL CHECK (status IN ('active','revoked')),
   expires_at timestamptz NOT NULL,
-  use_count integer NOT NULL DEFAULT 0
+  use_count integer NOT NULL DEFAULT 0,
+  max_uses integer CHECK (max_uses IS NULL OR max_uses > 0)      -- v0.3.8 DA-4: NULL = ilimitado
 );
 CREATE TABLE invitations (
   id uuid PRIMARY KEY,

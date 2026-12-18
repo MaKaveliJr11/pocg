@@ -7,11 +7,12 @@ T-P2-2  turno vigente al comprobar                          -> DEFERRED(in_fligh
 T-P2-3  frontera: expires_at = t exacto (no vigente)        -> ANONYMIZED, V3 limpio; t+1us -> DEFERRED; t-1us -> ANONYMIZED
         (instante fijado con pocg.fixed_clock SOLO en la sesion de esta prueba)
 T-C6-1  codigo que vence durante la espera de C6            -> CODE_INVALID, sin inscripcion; t > expires_at
+T-INV-1 invitacion que vence durante la espera de B7     -> INVITATION_INVALID (expired), perfil provisioned; t > expires_at (v0.3.8 4b)
 T-F1-1  F1 espera antes de crear el turno                   -> expires_at - 10 min = t >= commit del retenedor; la espera no consume vigencia
 Cada iteracion registra los instantes relevantes (BEGIN, vencimiento, commit del retenedor, instante efectivo)."""
 import time, traceback, datetime
 from . import config, db, fixtures as F, verify
-from .ops import E8a, C6, C8, F1, ReadPoll
+from .ops import E8a, C6, C8, F1, B7, ReadPoll
 from .harness import PASS, FAIL, INCONCLUSIVE
 
 EXPIRE_IN_S = 0.5          # el turno/codigo vence 0,5 s despues de crearse (la operacion ya esta esperando)
@@ -211,4 +212,38 @@ def t_f1_1(rig, it, hold_s=0.8):
     return _finish(rig, rec)
 
 
-TESTS = [t_p2_1, t_p2_2, t_p2_3, t_c6_1, t_f1_1]
+def t_inv_1(rig, it):
+    """v0.3.8 etapa 4b (pendiente de 4a, DA-2): la invitacion de activacion vence mientras B7 espera en R3."""
+    rec = _rec("T-INV-1 invitacion vence durante la espera", it)
+    try:
+        with rig.fx.transaction():
+            x = F.base(rig.fx); F.make_pending_activation(rig.fx, x)
+            F.add_invitation(rig.fx, x, expires=f"clock_timestamp() + interval '{EXPIRE_IN_S} seconds'")
+        exp = rig.fx.execute("SELECT expires_at FROM invitations WHERE id=%s", (x.inv,)).fetchone()[0]
+        holder = ReadPoll(student=x.S1, klass=x.K1)                     # R3 C sobre S1: B7 (R3 X) espera
+        h = rig.s2.submit(holder.run_hold).result(config.OP_TIMEOUT)
+        if h["state"] != "held": raise RuntimeError(f"retenedor: {h}")
+        op = B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv)
+        f = rig.s1.submit(op.run_all)
+        obs = rig.obs.wait_blocked(rig.s1.pid, rig.s2.pid, f, "R3", config.T_MAX_HARNESS)
+        rec["lock_observed"] = obs["status"] == "blocked"
+        if obs["status"] != "blocked": rec["failures"].append(f"expected_lock_absent:{obs['status']}")
+        _wait_server_past(rig.fx, exp)
+        hr = rig.s2.submit(holder.run_rest).result(config.OP_TIMEOUT)
+        r = f.result(config.OP_TIMEOUT)
+        pf = rig.fx.execute("SELECT account_status FROM profiles WHERE id=%s", (x.prof_S1,)).fetchone()[0]
+        st = rig.fx.execute("SELECT status FROM invitations WHERE id=%s", (x.inv,)).fetchone()[0]
+        rec.update(expires_at=exp.isoformat(), holder_commit=_ts(hr["commit_ts"]).isoformat() if hr["commit_ts"] else None,
+                   b7_result=r["result"], reason=r.get("reason"), t_effective=r["t_effective"], profile=pf, invitation=st)
+        if r["sqlstate"]: rec["failures"].append(f"sqlstate:{r['sqlstate']} {r['error']}")
+        if (r["result"], r.get("reason")) != ("INVITATION_INVALID", "expired"):
+            rec["failures"].append(f"result_mismatch:{r['result']}/{r.get('reason')} (esperado INVITATION_INVALID/expired)")
+        if (pf, st) != ("provisioned", "pending"): rec["failures"].append(f"temporal:escrituras con invitacion vencida {(pf, st)}")
+        te = datetime.datetime.fromisoformat(r["t_effective"]) if r["t_effective"] else None
+        if te is None or not te > exp: rec["failures"].append("temporal:el instante de la comprobacion no es posterior al vencimiento")
+    except Exception as e:
+        rec["inconclusive"].append(f"error del arnes: {type(e).__name__}: {e}"); rec["traceback"] = traceback.format_exc()[-1200:]
+    return _finish(rig, rec)
+
+
+TESTS = [t_p2_1, t_p2_2, t_p2_3, t_c6_1, t_f1_1, t_inv_1]

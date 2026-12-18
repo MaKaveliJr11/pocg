@@ -7,13 +7,13 @@ referencia de la pasada final de J-expire, con evidencia por turno."""
 import random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
-from .ops import RevokeInvitation, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
+from .ops import RevokeInvitation, RevokeCode, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
 J_EXPIRE_EVERY_S = 5.0     # O-1: el job de caducidad corre en su propio hilo/conexion cada 5 s durante la mezcla
 from .harness import PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS
 
 WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 12), ("C7", 12), ("C8", 8), ("B3", 6),
            ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("M1_new", 3), ("M1_rejoin", 3), ("M1_class", 2),
-           ("REVOKE_INV", 2)]   # v0.3.8 DA-2: revocacion con baja frecuencia (DISENO_v038 §15)
+           ("REVOKE_INV", 2), ("REVOKE_CODE", 1)]   # v0.3.8 DA-2/DA-5: revocaciones con baja frecuencia (DISENO_v038 §15)
 ALLOWED = {
     "E8a": {"ANONYMIZED", "ALREADY_ANONYMIZED", "NOT_FOUND", "NOT_ELIGIBLE"},   # + DEFERRED(*)
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
@@ -27,7 +27,8 @@ ALLOWED = {
     "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK", "INVALID_STATE_TRANSITION"},
     "TURN_END": {"OK", "NOT_RESERVED", "TURN_EXPIRED"},
     "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ROLE_MISMATCH"},
-    "REVOKE_INV": {"OK", "INVALID_STATE_TRANSITION"},   # v0.3.8: revoca invitaciones recientes (puede llegar tarde: ya aceptada)
+    "REVOKE_INV": {"OK", "INVALID_STATE_TRANSITION"},
+    "REVOKE_CODE": {"OK", "INVALID_STATE_TRANSITION"},   # v0.3.8 DA-5: un codigo revocado da CODE_INVALID en C6   # v0.3.8: revoca invitaciones recientes (puede llegar tarde: ya aceptada)
 }
 M1_ENROLL = {"CREATED", "REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING"}
 
@@ -52,17 +53,21 @@ class World:
         with c.transaction(), c.cursor() as cur:
             cur.executemany("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'teacher','active')",
                             [(t, self.org) for t in self.teachers])
-            cur.executemany("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'student','active')",
-                            [(s, self.org) for s in self.students])
+            # v0.3.8: C6 identifica al actor por su perfil (DISENO_v038 §7), asi que cada estudiante tiene un perfil active
+            self.prof_of = {s: F.U() for s in self.students}
+            cur.executemany("INSERT INTO profiles VALUES (%s,'active')", [(p,) for p in self.prof_of.values()])
+            cur.executemany("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','active')",
+                            [(s, self.org, self.prof_of[s]) for s in self.students])
             cl, asg, codes = [], [], []
             for i in range(n_classes):
                 k = F.U(); self.classes.append(k)
                 cl.append((k, self.org, rng.choice(self.teachers), "active" if rng.random() < 0.8 else "archived"))
                 a = F.U(); self.asg[k] = a; asg.append((a, k))
-                cd = F.U(); self.code[k] = cd; codes.append((cd, k))
+                cd = F.U(); self.code[k] = cd
+                codes.append((cd, k, None if rng.random() < 0.7 else rng.randint(1, 5)))   # v0.3.8 §8: 70 % NULL, 30 % 1..5
             cur.executemany("INSERT INTO classes (id, organization_id, teacher_membership_id, status) VALUES (%s,%s,%s,%s)", cl)
             cur.executemany("INSERT INTO assignments VALUES (%s,%s,'published')", asg)
-            cur.executemany("INSERT INTO class_join_codes (id, class_id, status, expires_at) VALUES (%s,%s,'active', now()+interval '1 day')", codes)
+            cur.executemany("INSERT INTO class_join_codes (id, class_id, status, expires_at, max_uses) VALUES (%s,%s,'active', now()+interval '1 day', %s)", codes)
             enr = []
             self.actives, self.pendings, self.turn_pairs = [], [], []
             for s in self.students:
@@ -122,7 +127,7 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
     if kind in ("C6", "C7", "B3"):
         pr = _pick(w, w.removed, rng) if rng.random() < 0.3 else None      # v0.3.7: reinscripcion de pares retirados
         k, s = pr if pr else (_pick(w, w.classes, rng), _pick(w, w.students, rng))
-        if kind == "C6": o = C6(student=s, klass=k, code=w.code[k], label_steps=False)
+        if kind == "C6": o = C6(profile=w.prof_of.get(s), student=s, klass=k, code=w.code[k], label_steps=False)
         elif kind == "C7": o = C7(student=s, klass=k, label_steps=False)
         else:
             inv = F.U()
@@ -145,6 +150,10 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         if out["result"] == "OK":
             with w.lock: w.actives.append((k, s))
         return o.name, out
+    if kind == "REVOKE_CODE":
+        k = _pick(w, w.classes, rng)
+        o = RevokeCode(code=w.code[k], label_steps=False)
+        return o.name, run(o)
     if kind == "REVOKE_INV":
         inv = _pick(w, w.invs, rng)
         if not inv: return "REVOKE_INV", dict(result="SKIP", sqlstate=None, error=None)

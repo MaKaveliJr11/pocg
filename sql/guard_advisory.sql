@@ -97,8 +97,9 @@ BEGIN
 
   ELSIF TG_TABLE_NAME = 'class_join_codes' AND TG_OP = 'UPDATE' THEN  -- C6
     IF NOT pocg_has_alock(6, 2, NEW.id, true) THEN miss := array_append(miss, 'R6 X codigo'::text); END IF;
-    IF NEW.id <> OLD.id OR NEW.class_id <> OLD.class_id OR NEW.expires_at <> OLD.expires_at THEN
-      miss := array_append(miss, 'cambio de identidad o caducidad del codigo no previsto'::text); END IF;
+    IF NEW.id <> OLD.id OR NEW.class_id <> OLD.class_id OR NEW.expires_at <> OLD.expires_at
+       OR NEW.max_uses IS DISTINCT FROM OLD.max_uses THEN          -- v0.3.8 DA-4: max_uses no lo cambia ninguna operacion
+      miss := array_append(miss, 'cambio de identidad, caducidad o max_uses del codigo no previsto'::text); END IF;
 
   ELSIF TG_TABLE_NAME = 'conversations' AND TG_OP = 'INSERT' THEN    -- F1
     IF NOT pocg_has_alock(3, 1, NEW.student_membership_id, false) THEN miss := array_append(miss, 'R3 C/X estudiante'::text); END IF;

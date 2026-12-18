@@ -309,7 +309,7 @@ def stage_integrity(run_, prof, seed):
 
 
 def stage_temporal(run_, prof, seed):
-    """T-1..T-3 (v0.3.6): T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, det_reps iteraciones cada una."""
+    """T-1..T-3 (v0.3.6): T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1 y T-INV-1 (v0.3.8), det_reps iteraciones cada una."""
     rig = db.Rig(run_.schema); w = run_.writer("temporal"); off = run_.log.offset(); res = {}
     try:
         for fn in temporal.TESTS:

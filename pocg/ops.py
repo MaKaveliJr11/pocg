@@ -75,6 +75,9 @@ class Op:
         self.t_effective = None        # instante efectivo usado (T-1..T-3), si la operacion lo toma
         self.enrollment_result = None  # v0.3.7: resultado de la inscripcion (C6, C7, B3, B7, M1 con klass)
         self.reason = None             # v0.3.8: motivo interno (details.reason); NO es contrato publico
+        self.membership_status = None  # v0.3.8 C6 (DR5-1, H-1): estado persistido de la membresia en todo resultado T/I
+        self.enrollment_status = None  # v0.3.8 C6: estado persistido de la inscripcion en todo resultado T/I
+        self.membership_change = None  # v0.3.8 C6: created | reactivated | unchanged (solo en T)
         self._r7 = set()               # v0.3.7: ids de inscripcion con R7 X ya tomado
 
     # ---- utilidades de pasos ----
@@ -257,7 +260,9 @@ class Op:
         return dict(op=self.name, result=self.result, sqlstate=self.sqlstate, error=self.error,
                     xid=self.xid, commit_ts=self.commit_ts, t_start=self.t_start, t_end=self.t_end,
                     locks=list(self.lock_log), t_effective=(self.t_effective.isoformat() if self.t_effective else None),
-                    enrollment_result=self.enrollment_result, reason=self.reason)
+                    enrollment_result=self.enrollment_result, reason=self.reason,
+                    membership_status=self.membership_status, enrollment_status=self.enrollment_status,
+                    membership_change=self.membership_change)
 
 
 # ---------------------------------------------------------------- E8a
@@ -395,29 +400,128 @@ T_M1 = {"active": {"active": (None, "ALREADY_ENROLLED"), "pending": ("active", "
 
 
 class C6(Op):
-    """Canjear codigo: L(R3,X,S) L(R4,C,K) L(R6,X,codigo) [L(R7,X,inscripcion (K,S) si existe)] RD.
-    v0.3.7: el codigo debe ser de K y el estudiante de la organizacion de K (H7); D1: removed -> pending gastando un uso;
-    active/pending -> exito idempotente SIN gastar uso."""
+    """Canjear codigo (v0.3.8, DISENO_v038 §7 y §8). Parametros: profile (actor), code; opcionales klass (si se da, debe ser la
+    clase del codigo: H7 de v0.3.7), new_id (id de la membresia si se crea) y, por compatibilidad con las pruebas de v0.3.7,
+    student (membresia: el actor es su user_id, columna inmutable).
+    Bloqueos (§12.1): R1 C org -> [R1^2 X: capacidad, etapa 4c] -> R2 C perfil -> ranura X (org, perfil) -> R3 X membresia
+    (viva de estudiante, o la nueva) -> R4 C clase -> R6 X codigo -> R7 X inscripcion. Codigo inexistente: solo R6 X.
+    La clase y la organizacion se descubren desde el codigo sin bloqueo (columnas inmutables).
+    Orden (§7.2), con t el instante efectivo: 1 codigo existe, active, expires_at > t; clase y organizacion active ->
+    CODE_INVALID; 2 perfil active -> CODE_INVALID; 3 modo: invite_only exige membresia active, los modos con codigo rechazan
+    suspended -> CODE_INVALID; 4 V14 de la pareja -> INTERNAL; 5 idempotencia -> ALREADY_ENROLLED / ALREADY_PENDING;
+    6 usos (max_uses NULL = ilimitado) -> CODE_INVALID; 7 capacidad (etapa 4c); 8 escritura (§7.1) y exactamente un uso.
+    Respuesta (H-1): membership_status y enrollment_status persistidos en todo T/I; membership_change en T."""
     name = "C6"
+    def __init__(self, **p):
+        p.setdefault("new_id", str(uuid.uuid4()))
+        super().__init__(**p)
+    def gate_key(self):
+        return "member", self.p.get("student") or self.p["new_id"]
     def body(self, c):
-        S, K, code = self.p["student"], self.p["klass"], self.p["code"]
-        self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
+        code, new_id, Kp = self.p["code"], self.p["new_id"], self.p.get("klass")
+        prof = self.p.get("profile")
+        if prof is None and self.p.get("student") is not None:                 # compatibilidad v0.3.7
+            u = self.RD(c, "SELECT user_id FROM memberships WHERE id=%s", (self.p["student"],))
+            prof = u[0][0] if u else None
+        cd0 = self.RD(c, "SELECT d.class_id, k.organization_id FROM class_join_codes d JOIN classes k ON k.id = d.class_id "
+                         "WHERE d.id=%s", (code,))                             # descubrimiento sin bloqueo (inmutable)
+        m = None
+        if not cd0 or prof is None:                                            # G1 (o actor desconocido): solo R6 X
+            self.L(c, "R6", "X", "SELECT id FROM class_join_codes WHERE id=%s", (code,))
+            yield HOLD
+            self.reason = "missing" if not cd0 else "actor_unknown"
+            return "CODE_INVALID"
+        K, org = cd0[0]
+        self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
+        self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (prof,))
+        self.L_slot(c, org, prof)
+        live = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", (org, prof))
+        ids = sorted({str(new_id)} | {str(r[0]) for r in live})
+        self.L_ids(c, "R3", "X", "memberships", ids)
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R6", "X", "SELECT id FROM class_join_codes WHERE id=%s", (code,))
-        self.L_enr(c, K, [S])
+        self.L_enr(c, K, ids)
         yield HOLD
-        s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
-        k = self.RD(c, "SELECT status, organization_id FROM classes WHERE id=%s", (K,))
-        t = self.clock(c)                                                                            # T-2
+        t = self.clock(c)
         self.t_effective = t
-        cd = self.RD(c, "SELECT status, expires_at > %s, class_id FROM class_join_codes WHERE id=%s", (t, code))
-        if (not s or s[0][:2] != ("active", "student") or not k or k[0][0] != "active" or not cd or cd[0][:2] != ("active", True)
-                or str(cd[0][2]) != str(K) or str(s[0][2]) != str(k[0][1])):
-            return "CODE_INVALID"
-        res, _, _ = self.ensure_enrollment(c, K, S, "pending", T_C6)
+        # paso 1: codigo, clase, organizacion
+        cmp = ">=" if self.p.get("_mut_expiry_ge") else ">"                    # MUT-C6-EXPIRY-GE: frontera expires_at = t
+        cd = self.RD(c, f"SELECT status, expires_at {cmp} %s, use_count, max_uses FROM class_join_codes WHERE id=%s", (t, code))
+        k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
+        o = self.RD(c, "SELECT status, mode FROM organizations WHERE id=%s", (org,))
+        if cd[0][0] != "active":
+            self.reason = "revoked"; return "CODE_INVALID"
+        if not cd[0][1]:
+            self.reason = "expired"; return "CODE_INVALID"
+        if Kp is not None and str(Kp) != str(K):
+            self.reason = "mismatch"; return "CODE_INVALID"
+        if k[0][0] != "active":
+            self.reason = "class_not_active"; return "CODE_INVALID"
+        if o[0][0] != "active":
+            self.reason = "org_not_active"; return "CODE_INVALID"
+        mode = o[0][1]
+        # paso 2: actor
+        pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,))
+        if not pf or pf[0][0] != "active":
+            self.reason = "profile_not_active"; return "CODE_INVALID"
+        # paso 3: autorizacion por modo (la membresia viva de estudiante, si existe; otra de otro rol: etapa 4c, R-1)
+        mm = self.RD(c, "SELECT id, status, role FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
+                     (org, prof))
+        if mm and mm[0][2] != "student":
+            self.reason = "other_role"; return "CODE_INVALID"
+        m = mm[0] if mm else None
+        mst = m[1] if m else None
+        if mode == "invite_only" and mst != "active":
+            self.reason = "not_authorized"; return "CODE_INVALID"
+        if mst == "suspended":
+            self.reason = "suspended"; return "CODE_INVALID"
+        # paso 4: V14 de la pareja
+        e = self.RD(c, "SELECT id, status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, m[0])) if m else []
+        est = e[0][1] if e else None
+        if (mst == "pending" and est == "active") or (mst == "removed" and est in ("pending", "active")):
+            self.reason = "integrity_v14"; return "INTERNAL"
+        # paso 5: idempotencia (ninguna entidad cambia)
+        if est in ("active", "pending"):
+            self.membership_status, self.enrollment_status = mst, est
+            res = "ALREADY_ENROLLED" if est == "active" else "ALREADY_PENDING"
+            if self.p.get("_mut_use_idem"):                                     # MUT-USE-IDEM
+                c.execute("UPDATE class_join_codes SET use_count = use_count + 1 WHERE id=%s", (code,))
+            return res
+        # paso 6: usos
+        use_count, max_uses = cd[0][2], cd[0][3]
+        if self.p.get("_mut_use_null"):                                         # MUT-USE-NULL: NULL tratado como agotado
+            available = max_uses is not None and use_count < max_uses
+        else:
+            available = (max_uses is None) or (use_count < max_uses)
+        if not available:
+            self.reason = "exhausted"; return "CODE_INVALID"
+        # paso 7: capacidad -> etapa 4c (R1^2 X, max_students)
+        # paso 8: escritura
+        if m is None:
+            mnew = "active" if mode == "code_auto" else "pending"
+            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student',%s)",
+                      (new_id, org, prof, mnew))
+            mid, mfinal, change = new_id, mnew, "created"
+        elif mst == "removed":                                                  # X3: reingreso -> pending, tambien code_auto
+            c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (m[0],))
+            mid, mfinal, change = m[0], "pending", "reactivated"
+        else:                                                                   # pending o active: se conserva
+            mid, mfinal, change = m[0], mst, "unchanged"
+        if self.p.get("_mut_auto_promote") and mode == "code_auto" and mfinal == "pending":   # MUT-C6-AUTO-PROMOTE
+            c.execute("UPDATE memberships SET status='active' WHERE id=%s", (mid,)); mfinal = "active"
+        if est is None:                                                          # crear la inscripcion
+            enew = "active" if (mode == "code_auto" and mfinal == "active" and change != "reactivated") else "pending"
+            if self.p.get("_mut_approval_active") and mode == "code_with_approval":           # MUT-C6-APPROVAL-ACTIVE
+                enew = "active"
+            res, _, efinal = self.ensure_enrollment(c, K, mid, enew, T_C6)
+        else:                                                                    # removed -> pending (D1)
+            res, _, efinal = self.ensure_enrollment(c, K, mid, "pending", T_C6)
         self.enrollment_result = res
-        if res in ("CREATED", "REACTIVATED_PENDING"):
-            c.execute("UPDATE class_join_codes SET use_count = use_count + 1 WHERE id=%s", (code,))
+        uses = 2 if (self.p.get("_mut_use_double") and change == "reactivated") else 1          # MUT-USE-DOUBLE
+        c.execute("UPDATE class_join_codes SET use_count = use_count + %s WHERE id=%s", (uses, code))
+        self.membership_status, self.enrollment_status, self.membership_change = mfinal, efinal, change
+        if self.p.get("_mut_status"):                                           # MUT-C6-STATUS: respuesta que no es lo persistido
+            self.enrollment_status = "active" if efinal == "pending" else "pending"
         return "OK" if res == "CREATED" else res
 
 
@@ -717,24 +821,45 @@ class RevokeInvitation(Op):
         return "OK"
 
 
+class RevokeCode(Op):
+    """REVOKE_CODE (v0.3.8 DA-5, auxiliar minima): L(R6,X,codigo) HOLD; active -> revoked (OK); otro estado ->
+    INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND."""
+    name = "REVOKE_CODE"
+    def gate_key(self):
+        return "member", self.p["code"]
+    def body(self, c):
+        code = self.p["code"]
+        self.L(c, "R6", "X", "SELECT id FROM class_join_codes WHERE id=%s", (code,))
+        yield HOLD
+        d = self.RD(c, "SELECT status FROM class_join_codes WHERE id=%s", (code,))
+        if not d:
+            return "NOT_FOUND"
+        if d[0][0] != "active":
+            return "INVALID_STATE_TRANSITION"
+        c.execute("UPDATE class_join_codes SET status='revoked' WHERE id=%s", (code,))
+        return "OK"
+
+
 class OrgUpdate(Op):
-    """ORG_UPDATE (auxiliar, DISENO_v038 §11.2): L(R1,X,org) HOLD; cambia el estado (active/suspended). Mismo estado ->
-    INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND. El modo de C6 se anade en la etapa 4b; no cambia max_students."""
+    """ORG_UPDATE (auxiliar, DISENO_v038 §11.2): L(R1,X,org) HOLD; cambia el estado (active/suspended) y/o el modo de C6.
+    Sin ningun cambio efectivo -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND. No cambia max_students."""
     name = "ORG_UPDATE"
     def gate_key(self):
         return "member", self.p["org"]
     def body(self, c):
-        org, status = self.p["org"], self.p["status"]
-        if status not in ("active", "suspended"):
-            raise ValueError(f"ORG_UPDATE: estado no valido {status!r} (error del arnes, no un resultado)")
+        org, status, mode = self.p["org"], self.p.get("status"), self.p.get("mode")
+        if status not in (None, "active", "suspended") or mode not in (None, "invite_only", "code_with_approval", "code_auto") \
+                or (status is None and mode is None):
+            raise ValueError(f"ORG_UPDATE: parametros no validos {status!r}/{mode!r} (error del arnes, no un resultado)")
         self.L(c, "R1", "X", "SELECT id FROM organizations WHERE id=%s", (org,))
         yield HOLD
-        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
+        o = self.RD(c, "SELECT status, mode FROM organizations WHERE id=%s", (org,))
         if not o:
             return "NOT_FOUND"
-        if o[0][0] == status:
+        new_status, new_mode = status or o[0][0], mode or o[0][1]
+        if (new_status, new_mode) == tuple(o[0]):
             return "INVALID_STATE_TRANSITION"
-        c.execute("UPDATE organizations SET status=%s WHERE id=%s", (status, org))
+        c.execute("UPDATE organizations SET status=%s, mode=%s WHERE id=%s", (new_status, new_mode, org))
         return "OK"
 
 

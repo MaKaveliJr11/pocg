@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import psycopg
 from pocg import config, db, harness, ops as OPS, coverage as COV, fixtures as F, verify, mix
-from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, OrgUpdate
+from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, RevokeCode, OrgUpdate
 
 OPS.set_mech("advisory")
 EARLY_EXIT = {   # (op, resultado) -> rangos que la operacion alcanza antes de decidir SIN escribir (derivado del codigo)
@@ -51,7 +51,8 @@ def spec_key(op, fx):
         return "M1_class_re" if COV.RESOLVE["m1_pair_enrollments"](fx, op.p) else "M1_class"
     base = {c.name: k for k, c in COV.OP_CLASS.items()
             if k not in ("E8a_student", "E8a_teacher", "M1", "M1_class") and not k.endswith("_re")}[op.name]
-    if base + "_re" in COV.SPEC and COV.RESOLVE["pair_enrollment"](fx, op.p):
+    pair = "c6_pair" if op.name == "C6" else "pair_enrollment"           # v0.3.8 4b: C6(profile, code) sin student/klass
+    if base + "_re" in COV.SPEC and COV.RESOLVE[pair](fx, op.p):
         return base + "_re"
     return base
 
@@ -196,7 +197,9 @@ def enumerate_routes():
 
 # Rutas del producto que el codigo NO puede producir (justificacion revisable). Membresia recien creada: id nuevo, sin inscripciones.
 INFEASIBLE = {"M1": {f"CREATED/{e}": "una membresia CREATED tiene un id nuevo, sin ninguna inscripcion previa"
-                     for e in ("REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING")}}
+                     for e in ("REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING")},
+            # v0.3.8 4b: el literal CREATED viene de ensure_enrollment; C6 lo traduce (`return "OK" if res == "CREATED" else res`)
+            "C6": {"CREATED": "C6 responde OK cuando ensure_enrollment devuelve CREATED; CREATED nunca sale de C6"}}
 
 
 def _recipes():
@@ -243,7 +246,10 @@ def _recipes():
     @reg("C4", "TEACHER_INVALID")
     def _(c): x = F.base(c); return C4(new_teacher=x.S1, klass=x.K1, **nl)
     @reg("C6", "OK")
-    def _(c): x = F.base(c); F.add_code(c, x); return C6(student=x.S1, klass=x.K1, code=x.code, **nl)
+    def _(c):   # v0.3.8 4b: fila A1 (alta de membresia pending + inscripcion pending); las filas I1/U7 siguen en las demas recetas
+        x = F.base(c); F.set_mode(c, x.org, "code_with_approval"); F.add_code(c, x)
+        p = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (p,))
+        return C6(profile=p, code=x.code, **nl)
     @reg("C6", "CODE_INVALID")
     def _(c):
         x = F.base(c); F.add_code(c, x); c.execute("UPDATE class_join_codes SET status='revoked' WHERE id=%s", (x.code,))
@@ -282,6 +288,18 @@ def _recipes():
     def _(c): x = F.base(c); F.add_invitation(c, x, status="accepted"); return RevokeInvitation(invitation=x.inv, **nl)
     @reg("REVOKE_INV", "NOT_FOUND")
     def _(c): F.base(c); return RevokeInvitation(invitation=F.U(), **nl)
+    # v0.3.8 etapa 4b: C6 por modo (§7), REVOKE_CODE (DA-5)
+    @reg("C6", "INTERNAL")
+    def _(c):   # A12: S1 pending con inscripcion active (V14) en code_with_approval
+        x = F.base(c); F.set_mode(c, x.org, "code_with_approval"); F.add_code(c, x)
+        c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,)); F.add_enrollment(c, x, x.S1, x.K1, "active")
+        return C6(profile=x.prof_S1, code=x.code, **nl)
+    @reg("REVOKE_CODE", "OK")
+    def _(c): x = F.base(c); F.add_code(c, x); return RevokeCode(code=x.code, **nl)
+    @reg("REVOKE_CODE", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); F.add_code(c, x, status="revoked"); return RevokeCode(code=x.code, **nl)
+    @reg("REVOKE_CODE", "NOT_FOUND")
+    def _(c): F.base(c); return RevokeCode(code=F.U(), **nl)
     @reg("ORG_UPDATE", "OK")
     def _(c): x = F.base(c); return OrgUpdate(org=x.org, status="suspended", **nl)
     @reg("ORG_UPDATE", "INVALID_STATE_TRANSITION")

@@ -8,7 +8,7 @@ exito) con un estado final que no lo respalda es un fallo ('resultado OK enganos
 import traceback
 from . import fixtures as F, verify
 from .harness import PASS, FAIL, INCONCLUSIVE
-from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate
+from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate, RevokeCode
 
 
 def _one(c, sql, *a):
@@ -451,6 +451,241 @@ case("I-ORG-UPDATE", "v0.3.8 §11.2: ORG_UPDATE suspender, repetir, reactivar; i
                 (OrgUpdate(org=x.org, status="active"), "OK"), (OrgUpdate(org=F.U(), status="suspended"), "NOT_FOUND")],
      lambda c, x: [("organizacion", _one(c, "SELECT status FROM organizations WHERE id=%s", x.org), "active")])
 
+
+# --- v0.3.8 etapa 4b: C6 por modo (DISENO_v038 §7), max_uses (§8), REVOKE_CODE (DA-5), reintentos (§7.3.6) y fronteras de tiempo.
+# Las filas de capacidad (A15, A16, U15, U16 y la parte de capacidad de N4) son de la etapa 4c.
+class SetClock:
+    """Paso de prueba (no es una operacion): fija pocg.fixed_clock en la sesion de las operaciones. run_case lo suelta siempre."""
+    name = "CLOCK"
+    def __init__(self, expr, params=()):
+        self.expr, self.params, self.label_steps = expr, params, False
+    def run_all(self, c):
+        c.execute(f"SELECT set_config('pocg.fixed_clock', ({self.expr})::text, false)", self.params)
+        return dict(result="CLOCK", sqlstate=None, error=None, enrollment_result=None)
+
+
+def _c6w(mode, m, e, max_uses=None, use_count=0, code="active", expires="now()+interval '1 day'", klass="active",
+         org="active", prof="active"):
+    """Mundo de C6: el actor es x.actor. m: none | pending | active | suspended | removed (S1); e: none | pending | active |
+    removed (inscripcion de S1 en K1). prof='provisioned' crea un actor nuevo sin membresia (G6)."""
+    def f(c):
+        x = _world(c, None)
+        F.set_mode(c, x.org, mode)
+        if prof != "active" or m == "none":
+            x.actor = F.U(); c.execute("INSERT INTO profiles VALUES (%s,%s)", (x.actor, prof))
+            x.mem = None
+        else:
+            x.actor, x.mem = x.prof_S1, x.S1
+            if m != "active":
+                c.execute("UPDATE memberships SET status=%s WHERE id=%s", (m, x.S1))
+            if e != "none":
+                x.E = F.add_enrollment(c, x, x.S1, x.K1, e)
+                if e == "removed":
+                    c.execute("UPDATE class_enrollments SET removed_at=now() - interval '1 day', removal_reason='manual' WHERE id=%s", (x.E,))
+        F.add_code(c, x, max_uses=max_uses, use_count=use_count, status=code, expires=expires)
+        x.uc0 = use_count
+        if klass != "active":
+            c.execute("UPDATE classes SET status=%s WHERE id=%s", (klass, x.K1))
+        if org != "active":
+            c.execute("UPDATE organizations SET status=%s WHERE id=%s", (org, x.org))
+        x.NEWM = F.U()
+        return x
+    return f
+
+
+def _c6op(x, **k):
+    return _op(x, C6(profile=x.actor, code=x.code, new_id=x.NEWM, **k))
+
+
+def _mfinal(c, x):
+    return _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
+                x.org, x.actor)
+
+
+def _efinal(c, x):
+    return _one(c, "SELECT e.status FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
+                   "WHERE e.class_id=%s AND m.organization_id=%s AND m.user_id=%s AND m.anonymized_at IS NULL",
+                x.K1, x.org, x.actor)
+
+
+def _duso(c, x):
+    return _one(c, "SELECT use_count FROM class_join_codes WHERE id=%s", x.code) - x.uc0
+
+
+def _c6checks(cat, mf, ef, duso, change):
+    """Comprobaciones de una fila de §7.3: estado final, Δuso y, en T/I, los campos de respuesta frente a lo persistido."""
+    def f(c, x):
+        m_db, e_db = _mfinal(c, x), _efinal(c, x)
+        out = [("m final", m_db, mf), ("e final", e_db, ef), ("Δuso", _duso(c, x), duso)]
+        if cat in ("T", "I"):
+            out += [("respuesta membership_status = persistido", x.op.membership_status, m_db),
+                    ("respuesta enrollment_status = persistido", x.op.enrollment_status, e_db)]
+        else:
+            out += [("sin campos de estado (E)", (x.op.membership_status, x.op.enrollment_status), (None, None))]
+        out.append(("membership_change", x.op.membership_change, change if cat == "T" else None))
+        return out
+    return f
+
+
+_EXP = "now() - interval '1 minute'"
+# (id, modo, m, e, condiciones, resultado, cat, m final, e final, Δuso, membership_change)
+C6_ROWS = [
+    ("G1", "code_auto", "active", "active", dict(code="missing"), "CODE_INVALID", "E", "active", "active", 0, None),
+    ("G2", "code_auto", "active", "active", dict(code="revoked"), "CODE_INVALID", "E", "active", "active", 0, None),
+    ("G3", "code_auto", "active", "active", dict(expires=_EXP), "CODE_INVALID", "E", "active", "active", 0, None),
+    ("G4", "code_auto", "active", "none", dict(klass="archived"), "CODE_INVALID", "E", "active", None, 0, None),
+    ("G5", "code_auto", "active", "none", dict(org="suspended"), "CODE_INVALID", "E", "active", None, 0, None),
+    ("G6", "code_auto", "none", "none", dict(prof="provisioned"), "CODE_INVALID", "E", None, None, 0, None),
+    ("I1", "invite_only", "active", "none", {}, "OK", "T", "active", "pending", 1, "unchanged"),
+    ("I2", "invite_only", "active", "removed", {}, "REACTIVATED_PENDING", "T", "active", "pending", 1, "unchanged"),
+    ("I3", "invite_only", "active", "pending", {}, "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("I3-agotado", "invite_only", "active", "pending", dict(max_uses=1, use_count=1), "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("I4", "invite_only", "active", "active", {}, "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("I4-agotado", "invite_only", "active", "active", dict(max_uses=1, use_count=1), "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("I5-ninguna", "invite_only", "active", "none", dict(max_uses=1, use_count=1), "CODE_INVALID", "E", "active", None, 0, None),
+    ("I5-removed", "invite_only", "active", "removed", dict(max_uses=1, use_count=1), "CODE_INVALID", "E", "active", "removed", 0, None),
+    ("I6-ninguna", "invite_only", "none", "none", {}, "CODE_INVALID", "E", None, None, 0, None),
+    ("I6-pending", "invite_only", "pending", "none", {}, "CODE_INVALID", "E", "pending", None, 0, None),
+    ("I6-suspended", "invite_only", "suspended", "none", {}, "CODE_INVALID", "E", "suspended", None, 0, None),
+    ("I6-removed", "invite_only", "removed", "none", {}, "CODE_INVALID", "E", "removed", None, 0, None),
+    ("A1", "code_with_approval", "none", "none", {}, "OK", "T", "pending", "pending", 1, "created"),
+    ("A2", "code_with_approval", "removed", "none", {}, "OK", "T", "pending", "pending", 1, "reactivated"),
+    ("A3", "code_with_approval", "removed", "removed", {}, "REACTIVATED_PENDING", "T", "pending", "pending", 1, "reactivated"),
+    ("A4", "code_with_approval", "pending", "none", {}, "OK", "T", "pending", "pending", 1, "unchanged"),
+    ("A5", "code_with_approval", "pending", "removed", {}, "REACTIVATED_PENDING", "T", "pending", "pending", 1, "unchanged"),
+    ("A6", "code_with_approval", "pending", "pending", {}, "ALREADY_PENDING", "I", "pending", "pending", 0, None),
+    ("A6-agotado", "code_with_approval", "pending", "pending", dict(max_uses=1, use_count=1), "ALREADY_PENDING", "I", "pending", "pending", 0, None),
+    ("A7", "code_with_approval", "active", "none", {}, "OK", "T", "active", "pending", 1, "unchanged"),
+    ("A8", "code_with_approval", "active", "removed", {}, "REACTIVATED_PENDING", "T", "active", "pending", 1, "unchanged"),
+    ("A9", "code_with_approval", "active", "pending", {}, "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("A9-agotado", "code_with_approval", "active", "pending", dict(max_uses=1, use_count=1), "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("A10", "code_with_approval", "active", "active", {}, "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("A10-agotado", "code_with_approval", "active", "active", dict(max_uses=1, use_count=1), "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("A11", "code_with_approval", "suspended", "active", {}, "CODE_INVALID", "E", "suspended", "active", 0, None),
+    ("A12", "code_with_approval", "pending", "active", {}, "INTERNAL", "E", "pending", "active", 0, None),
+    ("A13-pending", "code_with_approval", "removed", "pending", {}, "INTERNAL", "E", "removed", "pending", 0, None),
+    ("A13-active", "code_with_approval", "removed", "active", {}, "INTERNAL", "E", "removed", "active", 0, None),
+    ("U1", "code_auto", "none", "none", {}, "OK", "T", "active", "active", 1, "created"),
+    ("U2", "code_auto", "removed", "none", {}, "OK", "T", "pending", "pending", 1, "reactivated"),
+    ("U3", "code_auto", "removed", "removed", {}, "REACTIVATED_PENDING", "T", "pending", "pending", 1, "reactivated"),
+    ("U4", "code_auto", "pending", "none", {}, "OK", "T", "pending", "pending", 1, "unchanged"),
+    ("U5", "code_auto", "pending", "removed", {}, "REACTIVATED_PENDING", "T", "pending", "pending", 1, "unchanged"),
+    ("U6", "code_auto", "pending", "pending", {}, "ALREADY_PENDING", "I", "pending", "pending", 0, None),
+    ("U6-agotado", "code_auto", "pending", "pending", dict(max_uses=1, use_count=1), "ALREADY_PENDING", "I", "pending", "pending", 0, None),
+    ("U7", "code_auto", "active", "none", {}, "OK", "T", "active", "active", 1, "unchanged"),
+    ("U8", "code_auto", "active", "removed", {}, "REACTIVATED_PENDING", "T", "active", "pending", 1, "unchanged"),
+    ("U9", "code_auto", "active", "pending", {}, "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("U9-agotado", "code_auto", "active", "pending", dict(max_uses=1, use_count=1), "ALREADY_PENDING", "I", "active", "pending", 0, None),
+    ("U10", "code_auto", "active", "active", {}, "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("U10-agotado", "code_auto", "active", "active", dict(max_uses=1, use_count=1), "ALREADY_ENROLLED", "I", "active", "active", 0, None),
+    ("U11", "code_auto", "suspended", "active", {}, "CODE_INVALID", "E", "suspended", "active", 0, None),
+    ("U12", "code_auto", "pending", "active", {}, "INTERNAL", "E", "pending", "active", 0, None),
+    ("U13-pending", "code_auto", "removed", "pending", {}, "INTERNAL", "E", "removed", "pending", 0, None),
+    ("U13-active", "code_auto", "removed", "active", {}, "INTERNAL", "E", "removed", "active", 0, None),
+]
+# A14 / U14: las filas T sin cambio de capacidad... y con alta, con el codigo AGOTADO -> CODE_INVALID sin cambios
+for _base, _mode, _m, _e in (("A1", "code_with_approval", "none", "none"), ("A2", "code_with_approval", "removed", "none"),
+                             ("A3", "code_with_approval", "removed", "removed"), ("A4", "code_with_approval", "pending", "none"),
+                             ("A5", "code_with_approval", "pending", "removed"), ("A7", "code_with_approval", "active", "none"),
+                             ("A8", "code_with_approval", "active", "removed"), ("U1", "code_auto", "none", "none"),
+                             ("U2", "code_auto", "removed", "none"), ("U3", "code_auto", "removed", "removed"),
+                             ("U4", "code_auto", "pending", "none"), ("U5", "code_auto", "pending", "removed"),
+                             ("U7", "code_auto", "active", "none"), ("U8", "code_auto", "active", "removed")):
+    C6_ROWS.append((("A14-" if _base[0] == "A" else "U14-") + _base, _mode, _m, _e, dict(max_uses=2, use_count=2), "CODE_INVALID", "E",
+                    None if _m == "none" else _m, None if _e == "none" else _e, 0, None))
+# N1 (max_uses NULL con use_count 10^6) y N2 (max_uses = N, use_count = N - 1)
+for _base, _mode, _m in (("I1", "invite_only", "active"), ("A1", "code_with_approval", "none"), ("U1", "code_auto", "none"),
+                         ("U7", "code_auto", "active")):
+    _r = next(r for r in C6_ROWS if r[0] == _base)
+    C6_ROWS.append(("N1-" + _base, _mode, _m, "none", dict(use_count=10 ** 6), _r[5], _r[6], _r[7], _r[8], 1, _r[10]))
+    if _base != "U7":
+        C6_ROWS.append(("N2-" + _base, _mode, _m, "none", dict(max_uses=3, use_count=2), _r[5], _r[6], _r[7], _r[8], 1, _r[10]))
+
+for (_id, _mode, _m, _e, _cond, _res, _cat, _mf, _ef, _du, _ch) in C6_ROWS:
+    _cond = dict(_cond); _missing = _cond.pop("code", None) == "missing"
+    if _id == "G2":
+        _cond["code"] = "revoked"
+    case(f"C6-{_id}", f"v0.3.8 §7.3 fila {_id} ({_mode}, m={_m}, e={_e})", _c6w(_mode, _m, _e, **_cond),
+         (lambda x, _missing=_missing, _res=_res: [((_op(x, C6(profile=x.actor, code=F.U(), new_id=x.NEWM)) if _missing
+                                                   else _c6op(x)), _res)]),
+         (lambda c, x, _cat=_cat, _mf=_mf, _ef=_ef, _du=_du, _ch=_ch, _missing=_missing, _res=_res:
+             ([("m final", _mfinal(c, x), _mf), ("e final", _efinal(c, x), _ef)] if _missing
+              else _c6checks(_cat, _mf, _ef, _du, _ch)(c, x))
+             + ([("motivo", x.op.reason, "integrity_v14")] if _res == "INTERNAL" else [])),
+         expect_v={"V14": 1} if _res == "INTERNAL" else None)
+
+# Reintentos (§7.3.6): primer canje T confirmado y segundo canje identico -> I, sin escrituras, Δuso total = 1
+RETRIES = [("I1", "invite_only", "active", "none", "OK", "ALREADY_PENDING", "active", "pending"),
+           ("I2", "invite_only", "active", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "active", "pending"),
+           ("A1", "code_with_approval", "none", "none", "OK", "ALREADY_PENDING", "pending", "pending"),
+           ("A2", "code_with_approval", "removed", "none", "OK", "ALREADY_PENDING", "pending", "pending"),
+           ("A3", "code_with_approval", "removed", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "pending", "pending"),
+           ("A4", "code_with_approval", "pending", "none", "OK", "ALREADY_PENDING", "pending", "pending"),
+           ("A5", "code_with_approval", "pending", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "pending", "pending"),
+           ("A7", "code_with_approval", "active", "none", "OK", "ALREADY_PENDING", "active", "pending"),
+           ("A8", "code_with_approval", "active", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "active", "pending"),
+           ("U1", "code_auto", "none", "none", "OK", "ALREADY_ENROLLED", "active", "active"),
+           ("U2", "code_auto", "removed", "none", "OK", "ALREADY_PENDING", "pending", "pending"),
+           ("U3", "code_auto", "removed", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "pending", "pending"),
+           ("U4", "code_auto", "pending", "none", "OK", "ALREADY_PENDING", "pending", "pending"),
+           ("U5", "code_auto", "pending", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "pending", "pending"),
+           ("U7", "code_auto", "active", "none", "OK", "ALREADY_ENROLLED", "active", "active"),
+           ("U8", "code_auto", "active", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "active", "pending")]
+for (_b, _mode, _m, _e, _r1, _r2, _mf, _ef) in RETRIES:
+    for _suffix, _cond in (("", {}), ("-lastuse", dict(max_uses=1)) if _b in ("A1", "U1") else (None, None)):
+        if _suffix is None:
+            continue
+        case(f"I-C6-retry-{_b}{_suffix}", f"v0.3.8 §7.3.6: {_b} y reintento identico (I, sin escrituras, sin uso)",
+             _c6w(_mode, _m, _e, **_cond),
+             (lambda x, _r1=_r1, _r2=_r2: [(_c6op(x), _r1), (C6(profile=x.actor, code=x.code, new_id=F.U()), _r2),
+                                          (_op(x, C6(profile=x.actor, code=x.code, new_id=F.U())), _r2)]),
+             (lambda c, x, _mf=_mf, _ef=_ef: [("m final", _mfinal(c, x), _mf), ("e final", _efinal(c, x), _ef),
+                                             ("Δuso total", _duso(c, x), 1),
+                                             ("respuesta del reintento = persistido",
+                                              (x.op.membership_status, x.op.enrollment_status), (_mf, _ef)),
+                                             ("reintento sin membership_change", x.op.membership_change, None)]))
+
+_REVOKE = lambda x: RevokeCode(code=x.code)
+_CLOCK_PAST_CODE = lambda x: SetClock("SELECT expires_at + interval '1 second' FROM class_join_codes WHERE id = %s", (x.code,))
+for _cid, _mode, _m, _r1, _mid, _want_e in (
+        ("I-C6-retry-revoked", "code_auto", "none", "OK", _REVOKE, "active"),
+        ("I-C6-retry-revoked-pending", "code_with_approval", "none", "OK", _REVOKE, "pending"),
+        ("I-C6-retry-expired", "code_auto", "none", "OK", _CLOCK_PAST_CODE, "active"),
+        ("I-C6-retry-expired-pending", "code_with_approval", "none", "OK", _CLOCK_PAST_CODE, "pending")):
+    case(_cid, "v0.3.8 §7.3.6: la idempotencia no salta la revocacion ni el vencimiento", _c6w(_mode, _m, "none"),
+         (lambda x, _r1=_r1, _mid=_mid: [(_c6op(x), _r1), (_mid(x), "OK" if _mid is _REVOKE else "CLOCK"),
+                                        (_op(x, C6(profile=x.actor, code=x.code, new_id=F.U())), "CODE_INVALID")]),
+         (lambda c, x, _want_e=_want_e: [("e final", _efinal(c, x), _want_e), ("Δuso total", _duso(c, x), 1),
+                                        ("sin campos de estado (E)", (x.op.membership_status, x.op.enrollment_status), (None, None))]))
+case("I-C6-retry-lastuse-expired", "v0.3.8 §7.3.6: agotado y vencido -> CODE_INVALID (el paso 1 va antes que la idempotencia)",
+     _c6w("code_with_approval", "none", "none", max_uses=1),
+     lambda x: [(_c6op(x), "OK"), (_CLOCK_PAST_CODE(x), "CLOCK"), (_op(x, C6(profile=x.actor, code=x.code, new_id=F.U())), "CODE_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "expired"), ("Δuso total", _duso(c, x), 1)])
+
+# Fronteras de tiempo (pendientes de la etapa 4a para invitaciones; tambien para codigos): vencida si expires_at <= t
+case("T-INV-boundary", "v0.3.8 DA-2: invitacion con expires_at = t -> vencida (B7)", _w4(),
+     lambda x: [(SetClock("SELECT expires_at FROM invitations WHERE id = %s", (x.inv,)), "CLOCK"), (_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "expired")] + _NO_WRITES_B7(c, x))
+case("T-INV-boundary-1us", "v0.3.8 DA-2: invitacion con expires_at = t + 1 microsegundo -> vigente (B7)", _w4(),
+     lambda x: [(SetClock("SELECT expires_at - interval '1 microsecond' FROM invitations WHERE id = %s", (x.inv,)), "CLOCK"),
+                (_B7(x), "OK")],
+     lambda c, x: [("perfil", _pf(c, x.prof_S1), "active")])
+case("T-CODE-boundary", "v0.3.8: codigo con expires_at = t -> vencido (C6)", _c6w("code_auto", "none", "none"),
+     lambda x: [(SetClock("SELECT expires_at FROM class_join_codes WHERE id = %s", (x.code,)), "CLOCK"), (_c6op(x), "CODE_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "expired"), ("Δuso", _duso(c, x), 0)])
+
+# REVOKE_CODE (DA-5) y ORG_UPDATE con modo
+case("I-REVOKE-CODE", "v0.3.8 DA-5: REVOKE_CODE active -> revoked; repetir -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND",
+     _c6w("code_auto", "active", "none"),
+     lambda x: [(RevokeCode(code=x.code), "OK"), (RevokeCode(code=x.code), "INVALID_STATE_TRANSITION"),
+                (RevokeCode(code=F.U()), "NOT_FOUND"), (_c6op(x), "CODE_INVALID")],
+     lambda c, x: [("codigo", _one(c, "SELECT status FROM class_join_codes WHERE id=%s", x.code), "revoked"),
+                   ("motivo de C6", x.op.reason, "revoked")])
+case("I-ORG-UPDATE-mode", "v0.3.8 §11.2: ORG_UPDATE cambia el modo; el mismo modo -> INVALID_STATE_TRANSITION",
+     lambda c: _world(c, None),
+     lambda x: [(OrgUpdate(org=x.org, mode="code_auto"), "OK"), (OrgUpdate(org=x.org, mode="code_auto"), "INVALID_STATE_TRANSITION")],
+     lambda c, x: [("modo", _one(c, "SELECT mode FROM organizations WHERE id=%s", x.org), "code_auto")])
+
 def _orgs(x):
     return [x.org] + ([x.orgB] if hasattr(x, "orgB") else [])
 
@@ -488,6 +723,8 @@ def run_case(rig, cs, it):
         try: rig.recover()
         except Exception: pass
     finally:
+        try: rig.s1.submit(lambda c: c.execute("SELECT set_config('pocg.fixed_clock', '', false)")).result(30)   # SetClock
+        except Exception: pass
         try: rig.reset()
         except Exception as e: rec["inconclusive"].append(f"reset fallido: {e}")
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)

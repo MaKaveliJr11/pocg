@@ -117,6 +117,8 @@ def _view(op, outcome):
     """Objeto con .result/.xid para las comprobaciones posteriores."""
     class V: pass
     v = V(); v.result = outcome["result"]; v.xid = outcome["xid"]
+    for k in ("reason", "membership_status", "enrollment_status", "membership_change"):    # v0.3.8 etapa 4b (H-1)
+        setattr(v, k, outcome.get(k))
     return v
 
 

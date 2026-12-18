@@ -267,13 +267,13 @@ def compute(prof, S, current_harness=None):
             crit[label] = _grade(f, i, comp, True, f"{it_['n_cases']} casos x {it_['reps']}; "
                                  + ("; ".join(f"{k}: {v['PASS']}/{v['n']}" for k, v in it_["cells"].items() if v["PASS"] != v["n"]) or "todos PASS"))
         tm = S.get("temporal")
-        label = "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1)"
+        label = "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1)"
         if not tm:
             crit[label] = _grade(0, 0, False, False)
         else:
             f = [f"{k}: {v['failures']}" for k, v in tm["cells"].items() if v["FAIL"]]
             i = [k for k, v in tm["cells"].items() if v["INCONCLUSIVE"]]
-            crit[label] = _grade(f, i, prof.complete and tm["reps"] >= 200 and len(tm["cells"]) == 5, True,
+            crit[label] = _grade(f, i, prof.complete and tm["reps"] >= 200 and len(tm["cells"]) == 6, True,
                                  "; ".join(f"{k}: {v['PASS']}/{v['n']}" for k, v in tm["cells"].items()))
         a1 = S.get("a1reg")
         label = "V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada)"

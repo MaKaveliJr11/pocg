@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import RevokeInvitation, OrgUpdate, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
+from .ops import RevokeInvitation, RevokeCode, OrgUpdate, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -530,9 +530,150 @@ EXTRA_V = [
         t1=_ORGS, note="DA-3: B7 toma R1 C de la organizacion de S. A: B7 activa y la suspension espera; B: suspendida antes, "
                        "B7 espera en R1 y responde ORG_UNAVAILABLE"),
 ]
+
+
+# --- v0.3.8 etapa 4b: C6 concurrente (DISENO_v038 §7, §8, §12.1, §22). En todos, T2 es C6 (las mutaciones omiten pasos de T2).
+def _newprof(c):
+    p = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (p,)); return p
+
+
+def s_use(max_uses, mode="code_with_approval", reactivate=False):
+    """Dos actores nuevos P1 y P2 (perfiles active) canjean el mismo codigo de K1. reactivate: P1 tiene una membresia removed."""
+    def f(c):
+        x = F.base(c); F.set_mode(c, x.org, mode)
+        x.PA, x.PB, x.NA, x.NB = _newprof(c), _newprof(c), F.U(), F.U()
+        if reactivate:
+            x.MA = F.U()
+            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','removed')",
+                      (x.MA, x.org, x.PA))
+        F.add_code(c, x, max_uses=max_uses)
+        return x
+    return f
+
+
+def _live(c, org, prof):
+    return _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", org, prof)
+
+
+def _uses(c, x):
+    return _one(c, "SELECT use_count FROM class_join_codes WHERE id=%s", x.code)
+
+
+_C6A = lambda x, skip=(): C6(profile=x.PA, code=x.code, new_id=x.NA, skip=skip)
+_C6B = lambda x: C6(profile=x.PB, code=x.code, new_id=x.NB)
+_r_use = lambda c, x: [_live(c, x.org, x.PA), _live(c, x.org, x.PB), _uses(c, x)]
+
+
+def s_rev_c6(c):
+    x = F.base(c); F.set_mode(c, x.org, "code_auto"); x.PB, x.NB = _newprof(c), F.U(); F.add_code(c, x); return x
+
+
+def s_c6_c8(c):
+    """S1 pending (perfil active) con E pending en K1; codigo de K1 (code_auto: fila U6) y codigo de K3 (fila A4/A7)."""
+    x = F.base(c); F.set_mode(c, x.org, "code_auto")
+    c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,))
+    x.E = F.add_enrollment(c, x, x.S1, x.K1, "pending")
+    F.add_code(c, x); x.codeK1 = x.code
+    F.add_code(c, x, klass=x.K3); x.codeK3 = x.code
+    return x
+
+
+def p_c6_c8(c, x, order, o1, o2):
+    errs = _post_v({"A": ["active", "active"], "B": ["active", "active"]},
+                   lambda c, x: [_one(c, "SELECT status FROM memberships WHERE id=%s", x.S1),
+                                 _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E)])(c, x, order, o1, o2)
+    want = {"A": ("pending", "pending"), "B": ("active", "active")}[order]     # lo que C6 persistio/vio en su instante
+    if (o2.membership_status, o2.enrollment_status) != want:
+        errs.append(f"respuesta de C6 {(o2.membership_status, o2.enrollment_status)}, esperado {want}")
+    return errs
+
+
+def p_c6_c8_k3(c, x, order, o1, o2):
+    errs = _post_v({"A": ["active", "active", "pending"], "B": ["active", "active", "active"]},
+                   lambda c, x: [_one(c, "SELECT status FROM memberships WHERE id=%s", x.S1),
+                                 _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E),
+                                 _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s",
+                                      x.K3, x.S1)])(c, x, order, o1, o2)
+    want = {"A": "pending", "B": "active"}[order]
+    if o2.membership_status != want:
+        errs.append(f"C6.membership_status={o2.membership_status}, esperado {want} (lo persistido en su instante)")
+    return errs
+
+
+def s_c6_m1(c):
+    x = F.base(c); F.set_mode(c, x.org, "code_with_approval"); x.PB, x.NB, x.NM = _newprof(c), F.U(), F.U(); F.add_code(c, x)
+    return x
+
+
+def s_act_c6(c):
+    x = s_rev_b7(c); F.set_mode(c, x.org, "code_auto"); F.add_code(c, x, klass=x.K3); return x
+
+
+_K3e = lambda c, x: _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K3, x.S1)
+
+EXTRA_V += [
+    Scn("T-USE-1", s_use(1), _C6B, _S1, {"A": A("CODE_INVALID", "OK"), "B": A("OK", "CODE_INVALID")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": [None, "pending", 1], "B": ["pending", None, 1]}, _r_use),
+        t1=_C6A, note="DA-4: ultimo uso disputado por dos altas nuevas (I1/I1 en code_with_approval: A1/A1); R6 X serializa; "
+                      "use_count nunca supera max_uses"),
+    Scn("T-USE-2", s_use(1, reactivate=True), _C6B, _S1, {"A": A("CODE_INVALID", "OK"), "B": A("OK", "CODE_INVALID")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["removed", "pending", 1], "B": ["pending", None, 1]}, _r_use),
+        t1=_C6A, note="DA-4: ultimo uso, reactivacion (A2) frente a alta nueva (A1)"),
+    Scn("T-USE-3", s_use(None), _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "OK")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["pending", "pending", 2], "B": ["pending", "pending", 2]}, _r_use),
+        t1=_C6A, note="DA-4: max_uses NULL (ilimitado): los dos OK y exactamente +2 usos"),
+    Scn("T-REV-C6", s_rev_c6, _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "CODE_INVALID")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")},
+        _post_v({"A": ["revoked", "active", 1], "B": ["revoked", None, 0]},
+                lambda c, x: [_one(c, "SELECT status FROM class_join_codes WHERE id=%s", x.code), _live(c, x.org, x.PB), _uses(c, x)]),
+        t1=lambda x, skip=(): RevokeCode(code=x.code, skip=skip),
+        note="DA-5: R6 X serializa REVOKE_CODE y C6. A: C6 canjea y la revocacion llega despues; B: revocado antes -> CODE_INVALID"),
+    Scn("T-MODE-4", s_rev_c6, _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "CODE_INVALID")},
+        {"A": ("T1", "R1"), "B": ("T2", "R1")},
+        _post_v({"A": ["invite_only", "active"], "B": ["invite_only", None]},
+                lambda c, x: [_one(c, "SELECT mode FROM organizations WHERE id=%s", x.org), _live(c, x.org, x.PB)]),
+        t1=lambda x, skip=(): OrgUpdate(org=x.org, mode="invite_only", skip=skip),
+        note="§7.2 paso 3 bajo R1 C: ORG_UPDATE(modo) toma R1 X. A: C6 (U1) crea y el cambio espera; B: invite_only antes -> "
+             "CODE_INVALID (sin membresia)"),
+    Scn("T-ORG-C6", s_rev_c6, _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "CODE_INVALID")},
+        {"A": ("T1", "R1"), "B": ("T2", "R1")},
+        _post_v({"A": ["suspended", "active"], "B": ["suspended", None]},
+                lambda c, x: [_one(c, "SELECT status FROM organizations WHERE id=%s", x.org), _live(c, x.org, x.PB)]),
+        t1=_ORGS, note="DA-3: suspender la organizacion frente a C6 (U1); R1 serializa"),
+    Scn("R-C6-AUTO-C8", s_c6_c8, lambda x: C6(profile=x.prof_S1, code=x.codeK1), _S1,
+        {"A": A("OK", "ALREADY_PENDING"), "B": A("OK", "ALREADY_ENROLLED")}, {"A": ("T1", "R3"), "B": ("T2", "R3")}, p_c6_c8,
+        t1=lambda x, skip=(): C8(student=x.S1, klass=x.K1, enrollment=x.E, skip=skip),
+        note="U6 frente a C8: C6 no promueve (code_auto no activa una membresia pending); su respuesta es lo persistido en su instante"),
+    Scn("R-C6-C8", s_c6_c8, lambda x: C6(profile=x.prof_S1, code=x.codeK3), _S1,
+        {"A": A("OK", "OK"), "B": A("OK", "OK")}, {"A": ("T1", "R3"), "B": ("T2", "R3")}, p_c6_c8_k3,
+        t1=lambda x, skip=(): C8(student=x.S1, klass=x.K1, enrollment=x.E, skip=skip),
+        note="U4 frente a C8 que activa S1 (codigo de K3, code_auto). A: C6 primero -> fila U4, K3 pending y membership_status "
+             "pending; C8 activa S1 y E de K1, K3 sigue pending. B: C8 primero -> C6 ve S1 active -> fila U7, K3 active"),
+    Scn("R-C6-M1", s_c6_m1, lambda x: C6(profile=x.PB, code=x.code, new_id=x.NB), _S1,
+        {"A": A("ALREADY_MEMBER", "OK"), "B": A("CREATED", "OK")}, {"A": ("T1", "R3"), "B": ("T2", "R3")},
+        _post_v({"A": ["pending", "pending"], "B": ["active", "pending"]},
+                lambda c, x: [_live(c, x.org, x.PB),
+                              _one(c, "SELECT e.status FROM class_enrollments e JOIN memberships m ON m.id=e.student_membership_id "
+                                      "WHERE e.class_id=%s AND m.user_id=%s", x.K1, x.PB)]),
+        t1=lambda x, skip=(): M1(org=x.org, profile=x.PB, new_id=x.NM, skip=skip),
+        note="K-2: la ranura (org, usuario) serializa M1 y C6 (A1/A7). A: C6 crea pending y M1 -> ALREADY_MEMBER (nunca activa); "
+             "B: M1 crea active y C6 -> OK con inscripcion pending (code_with_approval)"),
+    Scn("T-ACT-C6", s_act_c6, lambda x: C6(profile=x.prof_S1, code=x.code), _S1,
+        {"A": A("OK", "CODE_INVALID"), "B": A("OK", "OK")}, {"A": ("T1", "R2"), "B": ("T2", "R2")},
+        _post_v({"A": ["active", None], "B": ["active", "active"]},
+                lambda c, x: [_one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1), _K3e(c, x)]),
+        t1=_B7, note="§7.2 paso 2 bajo R2 C: B7 activa el perfil con R2 X. A: C6 ve provisioned -> CODE_INVALID; B: B7 primero, "
+                     "C6 ve perfil y S1 active -> U7 (inscripcion active en K3)"),
+]
 EXTRA_V_BY_ID = {x.id: x for x in EXTRA_V}
 MUT_V = {
     "MUT-REV-B7-R6": dict(name="MUT-REV-B7-R6", skip_t2=("R6",), required=["T-REV-B7"]),
     "MUT-REV-B3-R6": dict(name="MUT-REV-B3-R6", skip_t2=("R6",), required=["T-REV-B3"]),
     "MUT-ORG-B7": dict(name="MUT-ORG-B7", skip_t2=("R1",), required=["T-ORG-B7"]),
+    # v0.3.8 etapa 4b (T2 = C6)
+    "MUT-USE": dict(name="MUT-USE", skip_t2=("R6",), required=["T-USE-1", "T-USE-2", "T-REV-C6"]),
+    "MUT-MODE": dict(name="MUT-MODE", skip_t2=("R1",), required=["T-MODE-4", "T-ORG-C6"]),
+    "MUT-C6-R3": dict(name="MUT-C6-R3", skip_t2=("R3",), required=["R-C6-AUTO-C8", "R-C6-C8"]),
+    "MUT-C6-SLOT": dict(name="MUT-C6-SLOT", skip_t2=("R3S",), required=["R-C6-M1"]),
+    "MUT-C6-R2": dict(name="MUT-C6-R2", skip_t2=("R2",), required=["T-ACT-C6"]),
 }
