@@ -39,9 +39,17 @@
 - **En PoC-G:** el límite efectivo de una clase = base + suma de sus paquetes vigentes. El cobro, los precios y la pasarela de
   pago son de la fase de app. PoC-G solo prueba que nunca se pasa del límite bajo concurrencia, y que comprar o perder un paquete
   mientras alguien se inscribe no rompe nada.
-- **Preguntas abiertas** (se resuelven antes de escribir la enmienda): si un alumno pendiente de aprobación ocupa plaza; qué
-  pasa si un paquete vence con la clase por encima del límite; si el límite base es fijo o depende del plan; quién compra los
-  paquetes (escuela o maestro).
+- **Respuestas de Ignacio (2026-12-18, 17:15):**
+  1. **Un pendiente ocupa plaza.** El profesor ve la lista de ingresos pendientes de su clase y puede cancelarlos, para que un
+     pendiente olvidado no ocupe la plaza para siempre. Hace falta una operación nueva: rechazar o cancelar una solicitud
+     pendiente, que libera la plaza.
+  2. **Si la clase queda por encima del límite** (porque venció un paquete): no se saca a nadie. Se bloquean temporalmente los
+     mensajes al tutor en esa clase hasta que se vuelva a pagar o se saquen alumnos hasta regresar al límite. Esto añade una
+     condición a F1 (enviar un turno), que entra en la 4d.
+  3. **Límite base fijo o por plan:** pendiente. Ignacio pidió primero ver cómo están definidos los planes.
+  4. **Quién compra los paquetes:** pendiente, por la misma razón.
+  5. **Candado para V14:** se deja a criterio de Claude → **sí**: disparador permanente, comprobado al confirmar la
+     transacción (no a mitad de la operación), en la 4c.
 
 ## Etapas de implementación
 
