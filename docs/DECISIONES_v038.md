@@ -33,5 +33,6 @@
 |---|---|---|
 | 1 | Roles nuevos; estados X1 (en un fichero aparte); T-V13-1/2; instalador por roles; inyección explícita; V13-AUDIT; INT-V13-perm aislada | Ver `evidence/v038_etapa1/` |
 | 2 | Migrar el arnés a los roles (operaciones y pgbench `pocg_app`; fixtures y reinicio `pocg_fixture`; lectura y señales `pocg_observer`, nuevo; DDL auxiliar `pocg_owner`); retirar `pocg_test`. Regresión: la batería v0.3.7 debe dar los mismos resultados que antes de migrar | Ver `evidence/v038_etapa2/` |
-| 3 | Estados X1 en `schema.sql` y T-V13 en el arnés, **junto con** las operaciones que los usan; corregir `mix.py:148`; V13-INI/AUDIT en todas las etapas. **Movido desde la etapa 2:** con los estados de v0.3.7, el fixture de B7 de `mix.py` (perfil `pending` + membresía `suspended`) es correcto y V13 lo marcaría; adelantarlo habría roto la batería sin aportar nada | Pendiente |
-| 4+ | Resto de operaciones de v0.3.8 (B5, C6, C8, M1, REVOKE_*), con sus pruebas; batería formal | Pendiente |
+| 3 | Estados X1 en `schema.sql` y T-V13 en el arnés; V13/V14 en el verificador; G-V13b/c; B7, C8 y M1 en su parte de modelo de estados; `mix.py:148`; V13-INI/AUDIT por etapa | Ver `evidence/v038_etapa3/` |
+| 4 | Funciones nuevas: invitaciones con vencimiento y revocación (DA-2, REVOKE_INV); B7 con R1 C y organización activa (DA-3); membresías por rol (R-1); capacidad (R1²); códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1); B5; contratos de F1, C7, B3, C1, C3, C4 y TURN_END | Pendiente |
+| 5 | Batería formal completa (perfil full, 2 pasadas) | Pendiente |
