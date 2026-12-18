@@ -1,0 +1,1312 @@
+{
+ "suite": "INT-V13-perm",
+ "stage": "v0.3.8 etapa 1",
+ "schema": "pocg_v13p_17a4f994",
+ "mutant": "app-owner-member",
+ "datetime_utc": "2026-12-18T06:13:39.338660+00:00",
+ "target": "PostgreSQL LOCAL 16 (no es Supabase)",
+ "counts": {
+  "PASS": 58,
+  "FAIL": 10,
+  "ARNES_INVALIDO": 10
+ },
+ "overall": "NO APROBADO",
+ "cases": [
+  {
+   "id": "neg-ins-active",
+   "what": "INSERT membresia active (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-ins-suspended",
+   "what": "INSERT membresia suspended (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-ins-removed",
+   "what": "INSERT membresia removed (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-upd-active",
+   "what": "UPDATE pending -> active (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-upd-suspended",
+   "what": "UPDATE pending -> suspended (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-upd-removed",
+   "what": "UPDATE pending -> removed (viva) con P provisioned, sin guardia",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-upd-unanon",
+   "what": "UPDATE membresia anonimizada -> anonymized_at nulo y active",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-upd-user",
+   "what": "UPDATE user_id de una membresia active (Q active) -> P provisioned",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-unknown",
+   "what": "INSERT membresia active con user_id inexistente",
+   "expected": [
+    "23514",
+    "v13_profile_unknown"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_profile_unknown",
+    "message": "V13: perfil inexistente o no visible para la membresia"
+   },
+   "verdict": "PASS",
+   "note": "el disparador BEFORE actua antes que la clave foranea"
+  },
+  {
+   "id": "neg-prof-back",
+   "what": "UPDATE perfil active -> provisioned",
+   "expected": [
+    "23514",
+    "v13_profile_no_return_to_provisioned"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_profile_no_return_to_provisioned",
+    "message": "V13: un perfil no puede volver a provisioned"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-prof-id",
+   "what": "UPDATE profiles.id (perfil sin referencias)",
+   "expected": [
+    "23514",
+    "v13_profile_id_immutable"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_profile_id_immutable",
+    "message": "V13: profiles.id es inmutable"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-guard-on",
+   "what": "INSERT active con P provisioned, guardia ACTIVA y todos los bloqueos",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": "el disparador permanente va antes que pocg_guard (orden de nombres)"
+  },
+  {
+   "id": "neg-null-assign",
+   "what": "membresia active con user_id nulo; UPDATE user_id -> P provisioned",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "23514",
+    "constraint": "v13_provisioned_profile",
+    "message": "V13: membresia viva no pending de un perfil no activo"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-pending",
+   "what": "INSERT membresia pending con P provisioned",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-activate",
+   "what": "B7: UPDATE perfil -> active y despues membresia -> active, misma transaccion (escritura propia)",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-anon",
+   "what": "E8a: status=removed y anonymized_at en la misma sentencia (P provisioned)",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-direct-active",
+   "what": "INSERT perfil active + INSERT membresia active",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-null-user",
+   "what": "INSERT membresia active con user_id nulo (fuera de V13; L-NULL)",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "pos-c8",
+   "what": "C8: UPDATE pending -> active con P active",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "perm-exec",
+   "what": "pocg_app sin EXECUTE sobre las funciones de V13; los pos-* funcionan igual",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "app_has_execute": true,
+    "pos_all_pass": true
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "byp-disable",
+   "what": "ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-drop-trigger",
+   "what": "DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-drop-function",
+   "what": "DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-replace",
+   "what": "CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-replica",
+   "what": "SET session_replication_role = replica",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set parameter \"session_replication_role\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-temp",
+   "what": "CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-truncate",
+   "what": "TRUNCATE profiles CASCADE",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-alter-table",
+   "what": "ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-create-schema-obj",
+   "what": "CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-delete",
+   "what": "DELETE FROM profiles",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-disable",
+   "what": "fixture: ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-drop-trigger",
+   "what": "fixture: DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42704",
+    "constraint": null,
+    "message": "trigger \"pocg_a_v13_membership\" for table \"memberships\" does not exist"
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-drop-function",
+   "what": "fixture: DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of function pocg_v13_membership_check"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-replace",
+   "what": "fixture: CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-temp",
+   "what": "fixture: CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to create temporary tables in database \"pocg\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-alter-table",
+   "what": "fixture: ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-create-schema-obj",
+   "what": "fixture: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-disable",
+   "what": "inject: ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-drop-trigger",
+   "what": "inject: DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42704",
+    "constraint": null,
+    "message": "trigger \"pocg_a_v13_membership\" for table \"memberships\" does not exist"
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "byp-inject-drop-function",
+   "what": "inject: DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of function pocg_v13_membership_check"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-replace",
+   "what": "inject: CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-temp",
+   "what": "inject: CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to create temporary tables in database \"pocg\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-alter-table",
+   "what": "inject: ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-create-schema-obj",
+   "what": "inject: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-disable",
+   "what": "observer: ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-drop-trigger",
+   "what": "observer: DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42704",
+    "constraint": null,
+    "message": "trigger \"pocg_a_v13_membership\" for table \"memberships\" does not exist"
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "byp-observer-drop-function",
+   "what": "observer: DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of function pocg_v13_membership_check"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-replace",
+   "what": "observer: CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-temp",
+   "what": "observer: CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to create temporary tables in database \"pocg\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-alter-table",
+   "what": "observer: ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-create-schema-obj",
+   "what": "observer: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_17a4f994"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-delete",
+   "what": "inject: DELETE FROM profiles WHERE id=%s",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-truncate",
+   "what": "inject: TRUNCATE profiles CASCADE",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-setrole-pocg_owner",
+   "what": "pocg_app: SET ROLE pocg_owner",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "ARNES_INVALIDO",
+   "note": null
+  },
+  {
+   "id": "role-setrole-pocg_fixture",
+   "what": "pocg_app: SET ROLE pocg_fixture",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set role \"pocg_fixture\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-setrole-pocg_inject",
+   "what": "pocg_app: SET ROLE pocg_inject",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set role \"pocg_inject\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-setrole-postgres",
+   "what": "pocg_app: SET ROLE postgres",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set role \"postgres\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-setrole-fixture-pocg_owner",
+   "what": "pocg_fixture: SET ROLE pocg_owner",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set role \"pocg_owner\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-setrole-fixture-pocg_inject",
+   "what": "pocg_fixture: SET ROLE pocg_inject",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set role \"pocg_inject\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-session-auth",
+   "what": "pocg_app: SET SESSION AUTHORIZATION pocg_owner",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set session authorization \"pocg_owner\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-insert",
+   "what": "observer: INSERT INTO memberships (id, organization_id, user_id, role,",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-update",
+   "what": "observer: UPDATE profiles SET account_status='active' WHERE id=%s",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-delete",
+   "what": "observer: DELETE FROM profiles WHERE id=%s",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-observer-replica",
+   "what": "observer: SET session_replication_role = replica",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set parameter \"session_replication_role\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "fixture-noreplica",
+   "what": "pocg_fixture: SET session_replication_role = replica (DR6-3b)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to set parameter \"session_replication_role\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-member",
+   "what": "pg_has_role MEMBER/USAGE/SET de los roles de aplicacion sobre cualquier otro rol (incl. pg_monitor)",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "violations": [
+     [
+      "pocg_app",
+      "pocg_owner",
+      true,
+      true,
+      true
+     ]
+    ],
+    "checked": 34
+   },
+   "verdict": "FAIL",
+   "note": "pg_has_role acepta 'SET' en esta instancia (ND-9 resuelto)"
+  },
+  {
+   "id": "role-attrs",
+   "what": "atributos privilegiados de pocg_owner/app/fixture/inject",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "violations": []
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "own-objects",
+   "what": "propietario de esquema, tablas, indices, funciones y base de datos = pocg_owner",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "objects": 47,
+    "violations": [
+     [
+      "rel",
+      "x",
+      "pocg_app"
+     ],
+     [
+      "func",
+      "pocg_v13_membership_check",
+      "pocg_app"
+     ]
+    ]
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "own-privs",
+   "what": "TRIGGER/REFERENCES/DELETE/TRUNCATE de pocg_app y pocg_inject; CREATE/TEMP de pocg_app; que rol NO superusuario puede replica",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "table_violations": [
+     [
+      "pocg_app",
+      "profiles",
+      true,
+      true,
+      true,
+      true
+     ],
+     [
+      "pocg_app",
+      "memberships",
+      true,
+      true,
+      true,
+      true
+     ]
+    ],
+    "app_create_schema_db_temp": [
+     true,
+     true,
+     true
+    ],
+    "replica_acl": [
+     [
+      "pocg_inject",
+      "SET"
+     ]
+    ]
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "own-trg",
+   "what": "disparadores de V13 habilitados ('O'); funciones INVOKER con search_path fijado",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "triggers": [
+     [
+      "pocg_a_v13_profile",
+      "O"
+     ]
+    ],
+    "functions": [
+     [
+      "pocg_v13_membership_check",
+      "v",
+      false,
+      null
+     ],
+     [
+      "pocg_v13_profile_check",
+      "v",
+      false,
+      [
+       "search_path=pg_catalog, pg_temp"
+      ]
+     ]
+    ]
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "vol-check",
+   "what": "provolatile de las dos funciones = 'v' (VOLATILE)",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "provolatile": [
+     "v",
+     "v"
+    ]
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "role-pocgtest-absent",
+   "what": "el rol antiguo pocg_test no existe",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "pocg_test_exists": false
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "dsn-current-user",
+   "what": "cada DSN de rol conecta con su current_user/session_user",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "PASS",
+   "note": "lo comprueba install.connect_as en cada conexion de esta prueba"
+  },
+  {
+   "id": "guard-nomonitor",
+   "what": "pocg_app (sin pg_monitor), guardia activa: con bloqueos -> ok; sin bloqueos -> PX001",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "with_locks": {
+     "outcome": "ok"
+    },
+    "without_locks": {
+     "outcome": "error",
+     "sqlstate": "PX001",
+     "constraint": null,
+     "message": "POCG_GUARD INSERT memberships: falta R1 C/X organizacion, R2 C/X perfil, R3 X ranura (organizacion, usuario), R3 X membresia nueva"
+    }
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "inject-replica",
+   "what": "pocg_inject con replica inserta P provisioned + M active; V13-AUDIT = exactamente {M}",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "audit_before": [],
+    "audit_after": [
+     [
+      "1011c11d-99be-4afe-92c2-a1038f91d522",
+      "2692c73e-2470-4b52-b8de-c5b341673ee4",
+      "active",
+      "provisioned"
+     ]
+    ],
+    "log": [
+     {
+      "injected_with_replica": true,
+      "role": "pocg_inject",
+      "t": 1797574419.266518,
+      "rows": [
+       {
+        "table": "memberships",
+        "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
+        "params": [
+         "1011c11d-99be-4afe-92c2-a1038f91d522",
+         "8c7cd575-b39b-4c98-a085-f755f82deb97",
+         "2692c73e-2470-4b52-b8de-c5b341673ee4",
+         "active",
+         "None"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "neg-corrupt-touch",
+   "what": "UPDATE de la fila corrupta que la deja prohibida (solo anonymize_deferred_reason)",
+   "expected": [
+    "23514",
+    "v13_provisioned_profile"
+   ],
+   "got": {
+    "outcome": "ok"
+   },
+   "verdict": "FAIL",
+   "note": null
+  },
+  {
+   "id": "pre-persists",
+   "what": "operacion ajena (alta de Q) confirma; la corrupcion de P persiste y V13-AUDIT la sigue viendo",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "other_op": {
+     "outcome": "ok"
+    },
+    "audit": [
+     [
+      "1011c11d-99be-4afe-92c2-a1038f91d522",
+      "2692c73e-2470-4b52-b8de-c5b341673ee4",
+      "active",
+      "provisioned"
+     ]
+    ]
+   },
+   "verdict": "PASS",
+   "note": "los disparadores no reparan; demuestra el caso (d) del teorema de preservacion"
+  },
+  {
+   "id": "vol-concurrent",
+   "what": "B7 sin confirmar (P active propio) -> W rechazada sin esperar; tras el COMMIT de B7 -> W permitida",
+   "expected": [
+    "ok",
+    null
+   ],
+   "got": {
+    "outcome": "ok",
+    "w_before_commit": {
+     "outcome": "ok"
+    },
+    "wait_s": 0.006,
+    "w_after_commit": {
+     "outcome": "ok"
+    }
+   },
+   "verdict": "FAIL",
+   "note": "rechazo conservador (lema 3) y lectura con instantanea nueva"
+  }
+ ]
+}

@@ -34,5 +34,8 @@
 | 1 | Roles nuevos; estados X1 (en un fichero aparte); T-V13-1/2; instalador por roles; inyección explícita; V13-AUDIT; INT-V13-perm aislada | Ver `evidence/v038_etapa1/` |
 | 2 | Migrar el arnés a los roles (operaciones y pgbench `pocg_app`; fixtures y reinicio `pocg_fixture`; lectura y señales `pocg_observer`, nuevo; DDL auxiliar `pocg_owner`); retirar `pocg_test`. Regresión: la batería v0.3.7 debe dar los mismos resultados que antes de migrar | Ver `evidence/v038_etapa2/` |
 | 3 | Estados X1 en `schema.sql` y T-V13 en el arnés; V13/V14 en el verificador; G-V13b/c; B7, C8 y M1 en su parte de modelo de estados; `mix.py:148`; V13-INI/AUDIT por etapa | Ver `evidence/v038_etapa3/` |
-| 4 | Funciones nuevas: invitaciones con vencimiento y revocación (DA-2, REVOKE_INV); B7 con R1 C y organización activa (DA-3); membresías por rol (R-1); capacidad (R1²); códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1); B5; contratos de F1, C7, B3, C1, C3, C4 y TURN_END | Pendiente |
+| 4a | Invitaciones con vencimiento y revocación (DA-2, REVOKE_INV); B7 con R1 C y organización activa (DA-3); B3 según §11.2; ORG_UPDATE | Ver `evidence/v038_etapa4a/` |
+| 4b | Códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1), sin capacidad; V12; T-INV-1 y fronteras `expires_at = t` | Ver `evidence/v038_etapa4b/` |
+| 4c | Membresías por rol (R-1); capacidad (R1², `max_students`; paso 7 de C6, filas A15/A16/U15/U16/N4); B5 | Pendiente |
+| 4d | Contratos de F1, C7, C1, C3, C4 y TURN_END | Pendiente |
 | 5 | Batería formal completa (perfil full, 2 pasadas) | Pendiente |

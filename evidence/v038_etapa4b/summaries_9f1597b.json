@@ -1,0 +1,9073 @@
+{
+ "behaviors": {
+  "stage": "behaviors",
+  "total": 18,
+  "PASS": 18,
+  "FAIL": 0,
+  "INCONCLUSIVE": 0,
+  "details": {
+   "C1.modos[SHARE vs KEY SHARE]": "PASS",
+   "C1.modos[SHARE vs SHARE]": "PASS",
+   "C1.modos[SHARE vs NO KEY UPDATE]": "PASS",
+   "C1.modos[NO KEY UPDATE vs KEY SHARE]": "PASS",
+   "C1.modos[NO KEY UPDATE vs SHARE]": "PASS",
+   "C1.modos[NO KEY UPDATE vs NO KEY UPDATE]": "PASS",
+   "C1.modos[KEY SHARE vs UPDATE]": "PASS",
+   "C1.FK-KEY-SHARE": "PASS",
+   "C1.READ-COMMITTED-relectura": "PASS",
+   "C1.lock_timeout-55P03": "PASS",
+   "J-1 idempotencia y alcance": "PASS",
+   "J-2 instancias concurrentes": "PASS",
+   "J-3a J-expire primero vs TURN_END": "PASS",
+   "J-3b TURN_END primero vs J-expire (turno vencido)": "PASS",
+   "J-3c TURN_END sobre turno vigente": "PASS",
+   "J-4 carrera TURN_END vs J-expire": "PASS",
+   "J-5 P2 independiente de J-expire": "PASS",
+   "J-6 recuperacion tras SKIP LOCKED": "PASS"
+  },
+  "log_window": [
+   8242120,
+   8242451
+  ],
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 1.2297150849999525,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "coverage": {
+  "applicable": true,
+  "static": {
+   "n": 1,
+   "PASS": 1,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "audit_positive": {
+   "n": 25,
+   "PASS": 25,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "audit_negative": {
+   "n": 87,
+   "PASS": 87,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "guard_detected": 61,
+  "guard_expected": 61,
+  "tx": {
+   "n": 9,
+   "PASS": 9,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "tx_detail": {
+   "TX-1 liberacion tras COMMIT": "PASS",
+   "TX-2 liberacion tras ROLLBACK": "PASS",
+   "TX-3 error dentro de la transaccion": "PASS",
+   "TX-4 excepcion de una operacion": "PASS",
+   "TX-5 subtransacciones": "PASS",
+   "TX-6 cancelacion en espera": "PASS",
+   "TX-7 cancelacion en ejecucion": "PASS",
+   "TX-8 terminacion de la sesion": "PASS",
+   "TX-9 contraste: bloqueo de sesion": "PASS"
+  },
+  "tx5_implication": "un bloqueo tomado dentro de una subtransaccion que se deshace (SAVEPOINT/EXCEPTION) SE LIBERA: las funciones reales deben tomar los bloqueos fuera de bloques EXCEPTION",
+  "collisions_static": {
+   "n": 2,
+   "PASS": 2,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "collisions_scenarios": {
+   "CON-39-col": {
+    "A": {
+     "PASS": 5,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    },
+    "B": {
+     "PASS": 5,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    },
+    "race": {
+     "PASS": 20,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    }
+   },
+   "CON-37a-col": {
+    "A": {
+     "PASS": 5,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    },
+    "B": {
+     "PASS": 5,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    },
+    "race": {
+     "PASS": 20,
+     "FAIL": 0,
+     "INCONCLUSIVE": 0
+    }
+   }
+  },
+  "collisions_deadlock": {
+   "n": 1,
+   "PASS": 1,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "col4": {
+   "reps": 20,
+   "deadlocks": 0
+  },
+  "stage": "coverage",
+  "log_window": [
+   8242451,
+   8268735
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 2.2014672769998924,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "deadlock": {
+  "stage": "deadlock",
+  "reps": 5,
+  "inverted": {
+   "PASS": 5,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0,
+   "got_40P01": 5
+  },
+  "control": {
+   "PASS": 5,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0,
+   "got_40P01": 0
+  },
+  "server_log_deadlocks": 5,
+  "server_log_available": true,
+  "log_window": [
+   8268735,
+   8274417
+  ],
+  "log_matches_expected": true,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 5.130420816999958,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "mutations": {
+  "stage": "mutations",
+  "mutations": {
+   "E8a_sin_R3": {
+    "required": {
+     "CON-37a": true,
+     "CON-37b": true,
+     "CON-37c": true,
+     "CON-37d": true,
+     "CON-37e": true,
+     "CON-38": true
+    },
+    "cells": {
+     "CON-36a/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-36a/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-36b/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-36b/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-36c/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-36c/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-37a/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-37a/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-37b/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-37b/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-37c/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "CON-37c/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "CON-37d/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "CON-37d/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-37e/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "CON-37e/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-38/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "CON-38/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     },
+     "CON-39/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-39/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     },
+     "CON-40/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "CON-40/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "E8a_sin_R4": {
+    "required": {
+     "CON-39": true
+    },
+    "cells": {
+     "CON-36a/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-36a/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-36b/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-36b/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-36c/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-36c/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37a/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37a/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37b/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37b/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37c/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37c/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37d/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37d/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37e/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-37e/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-38/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-38/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-39/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-39/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "CON-40/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "CON-40/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     }
+    },
+    "all_required_detected": true
+   }
+  },
+  "M3_inverted_lock_order": "ver etapa deadlock (INVERTED debe dar 40P01)",
+  "log_window": [
+   8274417,
+   8313558
+  ],
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 15.731504318000134,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "deterministic": {
+  "stage": "deterministic",
+  "reps_per_combo": 10,
+  "combos": 22,
+  "cells": {
+   "CON-36a/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004536179000069751,
+     "p99": 0.009516349000023183,
+     "max": 0.009516349000023183
+    }
+   },
+   "CON-36a/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003031191999980365,
+     "p99": 0.0050792330000604125,
+     "max": 0.0050792330000604125
+    }
+   },
+   "CON-36b/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004154832000040187,
+     "p99": 0.007855079999899317,
+     "max": 0.007855079999899317
+    }
+   },
+   "CON-36b/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0032101059998694836,
+     "p99": 0.004550542999822937,
+     "max": 0.004550542999822937
+    }
+   },
+   "CON-36c/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0037303690000953793,
+     "p99": 0.005410827000105201,
+     "max": 0.005410827000105201
+    }
+   },
+   "CON-36c/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003501468999957069,
+     "p99": 0.007607348999954411,
+     "max": 0.007607348999954411
+    }
+   },
+   "CON-37a/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008024730999977692,
+     "p99": 0.009613517000161664,
+     "max": 0.009613517000161664
+    }
+   },
+   "CON-37a/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003982122000024901,
+     "p99": 0.005597432000058689,
+     "max": 0.005597432000058689
+    }
+   },
+   "CON-37b/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(pending_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007828004999964833,
+     "p99": 0.01065024599984099,
+     "max": 0.01065024599984099
+    }
+   },
+   "CON-37b/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005025830000022324,
+     "p99": 0.006929389000106312,
+     "max": 0.006929389000106312
+    }
+   },
+   "CON-37c/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005024275000096168,
+     "p99": 0.010051076000081594,
+     "max": 0.010051076000081594
+    }
+   },
+   "CON-37c/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(pending_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0034007199999450677,
+     "p99": 0.004870212000014362,
+     "max": 0.004870212000014362
+    }
+   },
+   "CON-37d/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00651418500001455,
+     "p99": 0.012737236000020857,
+     "max": 0.012737236000020857
+    }
+   },
+   "CON-37d/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004122751999830143,
+     "p99": 0.005679911000015636,
+     "max": 0.005679911000015636
+    }
+   },
+   "CON-37e/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008761044000038964,
+     "p99": 0.01115104599989536,
+     "max": 0.01115104599989536
+    }
+   },
+   "CON-37e/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00454687800015563,
+     "p99": 0.005244333000064216,
+     "max": 0.005244333000064216
+    }
+   },
+   "CON-38/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(in_flight_turn) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003912439000032464,
+     "p99": 0.006947806999960449,
+     "max": 0.006947806999960449
+    }
+   },
+   "CON-38/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0044385789999523695,
+     "p99": 0.005362990999856265,
+     "max": 0.005362990999856265
+    }
+   },
+   "CON-39/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0038545600000361446,
+     "p99": 0.006149250000134998,
+     "max": 0.006149250000134998
+    }
+   },
+   "CON-39/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004739032000088628,
+     "p99": 0.006299226000010094,
+     "max": 0.006299226000010094
+    }
+   },
+   "CON-40/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ANONYMIZED | ANONYMIZED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003503177000084179,
+     "p99": 0.0045123590000457625,
+     "max": 0.0045123590000457625
+    }
+   },
+   "CON-40/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | ALREADY_ANONYMIZED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0033901710000918683,
+     "p99": 0.00596289700001762,
+     "max": 0.00596289700001762
+    }
+   },
+   "CON-38v/pre": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-38v/post": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(in_flight_turn) | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 220,
+   "PASS": 220,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "totals_38v": {
+   "n": 20,
+   "PASS": 20,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "elapsed_s": 3.2655870409998897,
+  "log_window": [
+   8313558,
+   8313558
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 3.3140984710000794,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "kscen": {
+  "stage": "kscen",
+  "reps_per_order": 10,
+  "race_reps": 100,
+  "mut_reps": 5,
+  "race_only": [],
+  "cells": {
+   "K1-NF/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00865370599990456,
+     "p99": 0.016918377000138207,
+     "max": 0.016918377000138207
+    }
+   },
+   "K1-NF/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "NOT_FOUND | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003518510000048991,
+     "p99": 0.00452964900000552,
+     "max": 0.00452964900000552
+    }
+   },
+   "K2-1/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | REACTIVATED/CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009760598000184473,
+     "p99": 0.013427598999896873,
+     "max": 0.013427598999896873
+    }
+   },
+   "K2-1/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED/CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008057850000113831,
+     "p99": 0.013360844000089855,
+     "max": 0.013360844000089855
+    }
+   },
+   "K2-1b/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0062789080000129616,
+     "p99": 0.011360860999957367,
+     "max": 0.011360860999957367
+    }
+   },
+   "K2-1b/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005132601000013892,
+     "p99": 0.007394592000082412,
+     "max": 0.007394592000082412
+    }
+   },
+   "K2-2/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_MEMBER | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00577343099985228,
+     "p99": 0.006841658000212192,
+     "max": 0.006841658000212192
+    }
+   },
+   "K2-2/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "CREATED | ALREADY_MEMBER": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005279259999952046,
+     "p99": 0.009088945000030435,
+     "max": 0.009088945000030435
+    }
+   },
+   "K1-NF/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "NOT_FOUND | CREATED": 78,
+     "ANONYMIZED | CREATED": 22
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "K2-1/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED/CREATED": 70,
+     "DEFERRED(active_enrollment) | REACTIVATED/CREATED": 30
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "K2-1b/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | REACTIVATED": 23,
+     "ANONYMIZED | CREATED": 77
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "K2-2/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "CREATED | ALREADY_MEMBER": 50,
+     "ALREADY_MEMBER | CREATED": 50
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 480,
+   "PASS": 480,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "mutations": {
+   "MUT-K1_byid_por_lectura": {
+    "required": {
+     "K1-NF": true
+    },
+    "cells": {
+     "K1-NF/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "K1-NF/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "commit_order": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-K2_sin_ranura": {
+    "required": {
+     "K2-2": true
+    },
+    "cells": {
+     "K2-2/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     },
+     "K2-2/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-K2_reactiva_anonimizada": {
+    "required": {
+     "K2-1": true,
+     "K2-1b": true
+    },
+    "cells": {
+     "K2-1/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "K2-1/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "invariant": 10,
+       "post": 5
+      }
+     },
+     "K2-1b/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "K2-1b/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "invariant": 10,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   }
+  },
+  "elapsed_s": 6.376076491000049,
+  "log_window": [
+   8313558,
+   8321938
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 6.396315195999932,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "rscen": {
+  "stage": "rscen",
+  "reps_per_order": 10,
+  "race_reps": 100,
+  "mut_reps": 5,
+  "race_only": [
+   "R-CR-C7C7"
+  ],
+  "cells": {
+   "R-UN-C7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00461828700008482,
+     "p99": 0.009682563000069422,
+     "max": 0.009682563000069422
+    }
+   },
+   "R-UN-C7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004503790999933699,
+     "p99": 0.006921773999920333,
+     "max": 0.006921773999920333
+    }
+   },
+   "R-UN-C6/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0044655199999397155,
+     "p99": 0.005467506000059075,
+     "max": 0.005467506000059075
+    }
+   },
+   "R-UN-C6/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED_PENDING": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006896032999975432,
+     "p99": 0.008422987000130888,
+     "max": 0.008422987000130888
+    }
+   },
+   "R-UN-B3/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006556899000088379,
+     "p99": 0.007305224999981874,
+     "max": 0.007305224999981874
+    }
+   },
+   "R-UN-B3/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00724891499999103,
+     "p99": 0.00896844199996849,
+     "max": 0.00896844199996849
+    }
+   },
+   "R-UN-B7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | PROMOTED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007983608999893477,
+     "p99": 0.01456612199990559,
+     "max": 0.01456612199990559
+    }
+   },
+   "R-UN-B7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008808109000028708,
+     "p99": 0.009737574000155291,
+     "max": 0.009737574000155291
+    }
+   },
+   "R-RE-C7C7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ENROLLED | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0038071279998348473,
+     "p99": 0.005051555000136432,
+     "max": 0.005051555000136432
+    }
+   },
+   "R-RE-C7C7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "REACTIVATED | ALREADY_ENROLLED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003462175000095158,
+     "p99": 0.004734132000066893,
+     "max": 0.004734132000066893
+    }
+   },
+   "R-RE-C6B3/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ENROLLED | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006922918000100253,
+     "p99": 0.008607740000115882,
+     "max": 0.008607740000115882
+    }
+   },
+   "R-RE-C6B3/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "REACTIVATED_PENDING | PROMOTED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00815252600000349,
+     "p99": 0.009189968000100635,
+     "max": 0.009189968000100635
+    }
+   },
+   "R-E8a-C7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0062599909999789816,
+     "p99": 0.008522739999989426,
+     "max": 0.008522739999989426
+    }
+   },
+   "R-E8a-C7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0037394510000012815,
+     "p99": 0.007189944999936415,
+     "max": 0.007189944999936415
+    }
+   },
+   "R-E8a-C6/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(pending_enrollment) | REACTIVATED_PENDING": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007610718000023553,
+     "p99": 0.013838759000009304,
+     "max": 0.013838759000009304
+    }
+   },
+   "R-E8a-C6/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005088512999918748,
+     "p99": 0.006780279999929917,
+     "max": 0.006780279999929917
+    }
+   },
+   "R-E8a-B3/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007365423000010196,
+     "p99": 0.010840487999985271,
+     "max": 0.010840487999985271
+    }
+   },
+   "R-E8a-B3/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003912507999984882,
+     "p99": 0.0056787050000366435,
+     "max": 0.0056787050000366435
+    }
+   },
+   "R-E8a-M1/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | ALREADY_MEMBER/REACTIVATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006238045000145576,
+     "p99": 0.008934788000033222,
+     "max": 0.008934788000033222
+    }
+   },
+   "R-E8a-M1/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED/CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006940573000065342,
+     "p99": 0.010018706999971982,
+     "max": 0.010018706999971982
+    }
+   },
+   "R-X-ORG/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0052479210000910825,
+     "p99": 0.00941830800002208,
+     "max": 0.00941830800002208
+    }
+   },
+   "R-X-ORG/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003652337000175976,
+     "p99": 0.0065042200001244055,
+     "max": 0.0065042200001244055
+    }
+   },
+   "R-UN-C7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 56,
+     "OK | ALREADY_ENROLLED": 44
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-UN-C6/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED_PENDING": 83,
+     "OK | ALREADY_ENROLLED": 17
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-UN-B3/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 60,
+     "OK | ALREADY_ENROLLED": 40
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-UN-B7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | REACTIVATED": 68,
+     "OK | PROMOTED": 32
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-RE-C7C7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ENROLLED | REACTIVATED": 56,
+     "REACTIVATED | ALREADY_ENROLLED": 44
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-RE-C6B3/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "REACTIVATED_PENDING | PROMOTED": 24,
+     "ALREADY_ENROLLED | REACTIVATED": 76
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-CR-C7C7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 50,
+     "ALREADY_ENROLLED | OK": 50
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-E8a-C7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 49,
+     "DEFERRED(active_enrollment) | REACTIVATED": 51
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-E8a-C6/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 79,
+     "DEFERRED(pending_enrollment) | REACTIVATED_PENDING": 21
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-E8a-B3/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 59,
+     "DEFERRED(active_enrollment) | REACTIVATED": 41
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-E8a-M1/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CREATED/CREATED": 76,
+     "DEFERRED(active_enrollment) | ALREADY_MEMBER/REACTIVATED": 24
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-X-ORG/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 100
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 1420,
+   "PASS": 1420,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "mutations": {
+   "MUT-R1_conflicto_como_inscrito": {
+    "required": {
+     "R-UN-C7": true,
+     "R-RE-C7C7": true,
+     "R-E8a-C7": true
+    },
+    "cells": {
+     "R-UN-C7/A": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     },
+     "R-UN-C7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "R-RE-C7C7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "R-RE-C7C7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "R-E8a-C7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "R-E8a-C7/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-R2_sin_R7": {
+    "required": {
+     "R-UN-C7": true,
+     "R-RE-C7C7": true
+    },
+    "cells": {
+     "R-UN-C7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     },
+     "R-UN-C7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "invariant": 5
+      }
+     },
+     "R-RE-C7C7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     },
+     "R-RE-C7C7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 10,
+       "result_mismatch": 5,
+       "invariant": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   }
+  },
+  "elapsed_s": 16.791879117999997,
+  "log_window": [
+   8321938,
+   8333508
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 16.81962419799993,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "pscen": {
+  "stage": "pscen",
+  "reps_per_order": 10,
+  "race_reps": 100,
+  "mut_reps": 5,
+  "race_only": [],
+  "cells": {
+   "P-B7-M1s/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.011800312000104896,
+     "p99": 0.01908259300012105,
+     "max": 0.01908259300012105
+    }
+   },
+   "P-B7-M1s/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00891019799996684,
+     "p99": 0.011328501000207325,
+     "max": 0.011328501000207325
+    }
+   },
+   "P-B7-M1a/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | PROFILE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007764531000020725,
+     "p99": 0.011611510999955499,
+     "max": 0.011611510999955499
+    }
+   },
+   "P-B7-M1a/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CREATED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008984715999986292,
+     "p99": 0.01033999500009486,
+     "max": 0.01033999500009486
+    }
+   },
+   "R-C8-B7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVALID_STATE_TRANSITION": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008125780000000304,
+     "p99": 0.01020642699995733,
+     "max": 0.01020642699995733
+    }
+   },
+   "R-C8-B7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009924867999870912,
+     "p99": 0.015060033000054318,
+     "max": 0.015060033000054318
+    }
+   },
+   "P-B7-M1s/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CREATED": 100
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "P-B7-M1a/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CREATED": 39,
+     "OK | PROFILE_INVALID": 61
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-C8-B7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVALID_STATE_TRANSITION": 62,
+     "OK | OK": 38
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 360,
+   "PASS": 360,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "mutations": {
+   "MUT-P1_M1_sin_R2": {
+    "required": {
+     "P-B7-M1s": true,
+     "P-B7-M1a": true
+    },
+    "cells": {
+     "P-B7-M1s/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "P-B7-M1s/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "P-B7-M1a/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "P-B7-M1a/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-C8-R2": {
+    "required": {
+     "R-C8-B7": true
+    },
+    "cells": {
+     "R-C8-B7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "R-C8-B7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-V13-C8P": {
+    "required": {
+     "R-C8-B7": true
+    },
+    "cells": {
+     "R-C8-B7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "R-C8-B7/B": {
+      "n": 5,
+      "detected": 0,
+      "PASS": 5,
+      "FAIL": 0,
+      "INCONCLUSIVE": 0,
+      "kinds": {}
+     }
+    },
+    "all_required_detected": true
+   }
+  },
+  "elapsed_s": 6.663150373999997,
+  "log_window": [
+   8333508,
+   8344598
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 6.693051595000043,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "vscen": {
+  "stage": "vscen",
+  "reps_per_order": 10,
+  "race_reps": 100,
+  "mut_reps": 5,
+  "race_only": [],
+  "cells": {
+   "T-REV-B7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "INVALID_STATE_TRANSITION | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009935917999882804,
+     "p99": 0.02091748800012283,
+     "max": 0.02091748800012283
+    }
+   },
+   "T-REV-B7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVITATION_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005009461999861742,
+     "p99": 0.007689243999948303,
+     "max": 0.007689243999948303
+    }
+   },
+   "T-REV-B3/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "INVALID_STATE_TRANSITION | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006265648999942641,
+     "p99": 0.007348352000008163,
+     "max": 0.007348352000008163
+    }
+   },
+   "T-REV-B3/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVITATION_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003573715999891647,
+     "p99": 0.0041695179997987,
+     "max": 0.0041695179997987
+    }
+   },
+   "T-ORG-B7/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008519347000174093,
+     "p99": 0.016081674000133717,
+     "max": 0.016081674000133717
+    }
+   },
+   "T-ORG-B7/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ORG_UNAVAILABLE": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005072250000011991,
+     "p99": 0.00930914900004609,
+     "max": 0.00930914900004609
+    }
+   },
+   "T-USE-1/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "CODE_INVALID | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009319954000147845,
+     "p99": 0.013306447999866577,
+     "max": 0.013306447999866577
+    }
+   },
+   "T-USE-1/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.0077623160000257485,
+     "p99": 0.016794219000075827,
+     "max": 0.016794219000075827
+    }
+   },
+   "T-USE-2/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "CODE_INVALID | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007655698999997185,
+     "p99": 0.013925449999987904,
+     "max": 0.013925449999987904
+    }
+   },
+   "T-USE-2/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006487832000175331,
+     "p99": 0.013555781999912142,
+     "max": 0.013555781999912142
+    }
+   },
+   "T-USE-3/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009824759999901289,
+     "p99": 0.014034804000175427,
+     "max": 0.014034804000175427
+    }
+   },
+   "T-USE-3/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.009439462999807802,
+     "p99": 0.012829198999952496,
+     "max": 0.012829198999952496
+    }
+   },
+   "T-REV-C6/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006482415999926161,
+     "p99": 0.007266434000030131,
+     "max": 0.007266434000030131
+    }
+   },
+   "T-REV-C6/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.003352049999875817,
+     "p99": 0.004765638999970179,
+     "max": 0.004765638999970179
+    }
+   },
+   "T-MODE-4/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006546899999875677,
+     "p99": 0.008559457000046677,
+     "max": 0.008559457000046677
+    }
+   },
+   "T-MODE-4/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004600222000135545,
+     "p99": 0.006054767000023276,
+     "max": 0.006054767000023276
+    }
+   },
+   "T-ORG-C6/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005894821000083539,
+     "p99": 0.011522804000151154,
+     "max": 0.011522804000151154
+    }
+   },
+   "T-ORG-C6/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.004619440999931612,
+     "p99": 0.006642694999982268,
+     "max": 0.006642694999982268
+    }
+   },
+   "R-C6-AUTO-C8/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_PENDING": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.005724648000068555,
+     "p99": 0.011160081000070932,
+     "max": 0.011160081000070932
+    }
+   },
+   "R-C6-AUTO-C8/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.006135490000133359,
+     "p99": 0.00862215400002242,
+     "max": 0.00862215400002242
+    }
+   },
+   "R-C6-C8/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00795509099998526,
+     "p99": 0.00940341399996214,
+     "max": 0.00940341399996214
+    }
+   },
+   "R-C6-C8/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007368048999978782,
+     "p99": 0.011565716999939468,
+     "max": 0.011565716999939468
+    }
+   },
+   "R-C6-M1/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_MEMBER | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.007406864000131463,
+     "p99": 0.013438965000204917,
+     "max": 0.013438965000204917
+    }
+   },
+   "R-C6-M1/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "CREATED | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.00899111100011396,
+     "p99": 0.014517888999989736,
+     "max": 0.014517888999989736
+    }
+   },
+   "T-ACT-C6/A": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.008398715999874184,
+     "p99": 0.012064159000146901,
+     "max": 0.012064159000146901
+    }
+   },
+   "T-ACT-C6/B": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 10
+    },
+    "sqlstates": {},
+    "locks_expected": 10,
+    "locks_observed": 10,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 10,
+     "p50": 0.012080330999879152,
+     "p99": 0.01582410500009246,
+     "max": 0.01582410500009246
+    }
+   },
+   "T-REV-B7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVITATION_INVALID": 82,
+     "INVALID_STATE_TRANSITION | OK": 18
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-REV-B3/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | INVITATION_INVALID": 82,
+     "INVALID_STATE_TRANSITION | OK": 18
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-ORG-B7/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ORG_UNAVAILABLE": 56,
+     "OK | OK": 44
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-USE-1/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 51,
+     "CODE_INVALID | OK": 49
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-USE-2/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 57,
+     "CODE_INVALID | OK": 43
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-USE-3/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 100
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-REV-C6/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 81,
+     "OK | OK": 19
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-MODE-4/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 60,
+     "OK | OK": 40
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-ORG-C6/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 43,
+     "OK | CODE_INVALID": 57
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-C6-AUTO-C8/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | ALREADY_ENROLLED": 68,
+     "OK | ALREADY_PENDING": 32
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-C6-C8/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | OK": 100
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "R-C6-M1/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_MEMBER | OK": 42,
+     "CREATED | OK": 58
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-ACT-C6/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "OK | CODE_INVALID": 57,
+     "OK | OK": 43
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 1560,
+   "PASS": 1560,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "mutations": {
+   "MUT-REV-B7-R6": {
+    "required": {
+     "T-REV-B7": true
+    },
+    "cells": {
+     "T-REV-B7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-REV-B7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-REV-B3-R6": {
+    "required": {
+     "T-REV-B3": true
+    },
+    "cells": {
+     "T-REV-B3/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-REV-B3/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-ORG-B7": {
+    "required": {
+     "T-ORG-B7": true
+    },
+    "cells": {
+     "T-ORG-B7/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-ORG-B7/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-USE": {
+    "required": {
+     "T-USE-1": true,
+     "T-USE-2": true,
+     "T-REV-C6": true
+    },
+    "cells": {
+     "T-USE-1/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-USE-1/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "T-USE-2/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-USE-2/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "T-REV-C6/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-REV-C6/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-MODE": {
+    "required": {
+     "T-MODE-4": true,
+     "T-ORG-C6": true
+    },
+    "cells": {
+     "T-MODE-4/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-MODE-4/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     },
+     "T-ORG-C6/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "result_mismatch": 5,
+       "commit_order": 5,
+       "post": 5
+      }
+     },
+     "T-ORG-C6/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-C6-R3": {
+    "required": {
+     "R-C6-AUTO-C8": true,
+     "R-C6-C8": true
+    },
+    "cells": {
+     "R-C6-AUTO-C8/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "R-C6-AUTO-C8/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "R-C6-C8/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 10
+      }
+     },
+     "R-C6-C8/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 10
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-C6-SLOT": {
+    "required": {
+     "R-C6-M1": true
+    },
+    "cells": {
+     "R-C6-M1/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 5
+      }
+     },
+     "R-C6-M1/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5,
+       "sqlstate": 5,
+       "result_mismatch": 5,
+       "post": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   },
+   "MUT-C6-R2": {
+    "required": {
+     "T-ACT-C6": true
+    },
+    "cells": {
+     "T-ACT-C6/A": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     },
+     "T-ACT-C6/B": {
+      "n": 5,
+      "detected": 5,
+      "PASS": 0,
+      "FAIL": 5,
+      "INCONCLUSIVE": 0,
+      "kinds": {
+       "expected_lock_absent": 5
+      }
+     }
+    },
+    "all_required_detected": true
+   }
+  },
+  "elapsed_s": 29.45572762499978,
+  "log_window": [
+   8344598,
+   8367243
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 29.486828628000012,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "integrity": {
+  "stage": "integrity",
+  "reps": 10,
+  "n_cases": 188,
+  "defects": {
+   "I-C6-removed": "H1/D1",
+   "I-C6-active": "D1 idempotencia",
+   "I-C6-none": "D1 creacion + idempotencia",
+   "I-C7-removed": "H2/D2",
+   "I-C7-pending": "D2 (pending no se reactiva)",
+   "I-C7-none": "creacion + idempotencia",
+   "I-B3-removed": "H3/D3",
+   "I-B3-pending": "D3 promocion",
+   "I-B3-active": "D3 ya activa",
+   "I-B7-removed": "H4/D3",
+   "I-B7-pending": "D3 promocion",
+   "I-M1-enr-removed": "H5/D4",
+   "I-M1-member-klass": "H6/D4",
+   "I-M1-reactivate-both": "H5/D4",
+   "I-M1-enroll-pending": "D4 (enroll_status pending)",
+   "I-D6-history": "D6 (la reactivacion conserva la ultima retirada)",
+   "I-UN-cycle": "H17/D7",
+   "I-UN-missing": "H17/D7",
+   "N-C6-code-other-class": "H7",
+   "N-C6-code-other-org": "H7",
+   "N-C6-student-other-org": "H7",
+   "N-C7-other-org": "H8",
+   "N-C7-teacher": "H8 (rol)",
+   "N-B3-inv-other-class": "H9",
+   "N-B3-inv-other-student": "H9",
+   "N-B3-org-other": "H9",
+   "N-B3-cross-org-class": "H9",
+   "N-B7-profile-other": "H10",
+   "N-B7-inv-other-class": "H10",
+   "N-B7-inv-other-student": "H10",
+   "N-B7-class-other-org": "H10",
+   "N-C8-other-student": "H15",
+   "N-C8-other-class": "H15",
+   "N-C8-other-org": "H15",
+   "N-UN-other-student": "H16",
+   "N-UN-other-class": "H16",
+   "N-UN-other-org": "H16",
+   "N-F1-asg-other-class": "H18",
+   "N-F1-org-other": "H18",
+   "N-F1-enr-other-class": "H18",
+   "N-F1-enr-other-student": "H18",
+   "N-F1-asg-other-org": "H18",
+   "P-F1-valid": "control positivo de H18",
+   "N-M1-active-pending-profile": "H11/D5",
+   "P-M1-B5-pending": "v0.3.8 §11.1: alta pending con perfil provisioned (B5); control positivo",
+   "N-M1-target-suspended": "v0.3.8 §11.1: target solo active o pending (antes D5: suspended para perfil pending)",
+   "N-M1-target-removed": "H11/D5",
+   "N-M1-klass-teacher-role": "H11/D5",
+   "N-M1-role-mismatch-active": "H11/D5",
+   "N-M1-role-mismatch-removed": "H11/D5",
+   "N-M1-klass-other-org": "H11",
+   "T-TE-expired": "H12",
+   "T-TE-valid": "H12 (control positivo)",
+   "T-TE-other-conv": "H12 (relacion turno-conversacion)",
+   "I-B7-1": "v0.3.8 B7-1: activacion completa",
+   "I-B7-4": "v0.3.8 B7-4: otra membresia pending del usuario no se toca",
+   "N-B7-16": "v0.3.8 B7-16: perfil active -> not_pending_activation",
+   "N-B7-17b": "v0.3.8 B7-17b: S anonimizada (fuera de V13) -> not_pending_activation",
+   "N-B7-20-active": "v0.3.8 B7-20: S active sin anonimizar con P provisioned (corrupcion previa) -> INTERNAL",
+   "N-B7-20-suspended": "v0.3.8 B7-20: S suspended sin anonimizar con P provisioned (corrupcion previa) -> INTERNAL",
+   "N-B7-20-removed": "v0.3.8 B7-20: S removed sin anonimizar con P provisioned (corrupcion previa) -> INTERNAL",
+   "N-B7-21": "v0.3.8 B7-21: S pending con inscripcion active (V14) -> INTERNAL",
+   "N-B7-23": "v0.3.8 B7-23: otra membresia active del usuario (corrupcion previa) -> INTERNAL; B7 detecta, no repara",
+   "N-B7-24": "v0.3.8 B7-24: otra membresia suspended del usuario (corrupcion previa) -> INTERNAL; B7 detecta, no repara",
+   "I-C8-2": "v0.3.8 C8-2 (DA-1): S pending + perfil active -> OK y activa S",
+   "N-C8-3": "v0.3.8 C8-3 (DA-1): S pending + perfil provisioned -> INVALID_STATE_TRANSITION",
+   "N-C8-4": "v0.3.8 C8-4 (R-2): inscripcion no pending -> INVALID_STATE_TRANSITION",
+   "N-C8-5": "v0.3.8 C8-5: S suspended -> NOT_FOUND",
+   "I-M1-pending-already": "v0.3.8 §11.1: viva pending -> ALREADY_MEMBER (M1 nunca activa)",
+   "N-M1-DA6": "v0.3.8 DA-6: suspended + target pending -> INVALID_STATE_TRANSITION",
+   "N-M1-DA7": "v0.3.8 DA-7: klass con viva pending -> INVALID_STATE_TRANSITION",
+   "I-M1-suspended-active": "v0.3.8 §11.1: suspended + target active -> REACTIVATED",
+   "I-B7-5": "v0.3.8 B7-5 (D5-d): clase archivada no impide activar",
+   "N-B7-6": "v0.3.8 B7-6: invitacion inexistente -> missing",
+   "N-B7-8": "v0.3.8 B7-8 (DA-2): invitacion vencida -> expired",
+   "N-B7-9": "v0.3.8 B7-9 (DA-2): invitacion revocada -> revoked",
+   "N-B7-10": "v0.3.8 B7-10: reintento tras el exito -> consumed (E, no I)",
+   "N-B7-11": "v0.3.8 B7-11 (DA-3): organizacion suspendida -> ORG_UNAVAILABLE",
+   "N-B7-12": "v0.3.8 B7-12: organizacion suspendida y clase archivada -> ORG_UNAVAILABLE",
+   "N-B7-13": "v0.3.8 B7-13: vencida y clase archivada -> expired (el paso 1 va antes)",
+   "N-B3-expired": "v0.3.8 §11.2 (DA-2): B3 con invitacion vencida",
+   "N-B3-revoked": "v0.3.8 §11.2 (DA-2): B3 con invitacion revocada",
+   "N-B3-org": "v0.3.8 §11.2: B3 con organizacion suspendida -> ORG_UNAVAILABLE",
+   "N-B3-class": "v0.3.8 §11.2: B3 con clase archivada -> INVITATION_INVALID sin consumir",
+   "I-REVOKE-INV": "v0.3.8 DA-2: REVOKE_INV pending -> revoked; repetir -> INVALID_STATE_TRANSITION; B7 despues -> revoked",
+   "N-REVOKE-INV": "v0.3.8 DA-2: REVOKE_INV de una invitacion aceptada o inexistente",
+   "I-ORG-UPDATE": "v0.3.8 §11.2: ORG_UPDATE suspender, repetir, reactivar; inexistente -> NOT_FOUND",
+   "C6-G1": "v0.3.8 §7.3 fila G1 (code_auto, m=active, e=active)",
+   "C6-G2": "v0.3.8 §7.3 fila G2 (code_auto, m=active, e=active)",
+   "C6-G3": "v0.3.8 §7.3 fila G3 (code_auto, m=active, e=active)",
+   "C6-G4": "v0.3.8 §7.3 fila G4 (code_auto, m=active, e=none)",
+   "C6-G5": "v0.3.8 §7.3 fila G5 (code_auto, m=active, e=none)",
+   "C6-G6": "v0.3.8 §7.3 fila G6 (code_auto, m=none, e=none)",
+   "C6-I1": "v0.3.8 §7.3 fila I1 (invite_only, m=active, e=none)",
+   "C6-I2": "v0.3.8 §7.3 fila I2 (invite_only, m=active, e=removed)",
+   "C6-I3": "v0.3.8 §7.3 fila I3 (invite_only, m=active, e=pending)",
+   "C6-I3-agotado": "v0.3.8 §7.3 fila I3-agotado (invite_only, m=active, e=pending)",
+   "C6-I4": "v0.3.8 §7.3 fila I4 (invite_only, m=active, e=active)",
+   "C6-I4-agotado": "v0.3.8 §7.3 fila I4-agotado (invite_only, m=active, e=active)",
+   "C6-I5-ninguna": "v0.3.8 §7.3 fila I5-ninguna (invite_only, m=active, e=none)",
+   "C6-I5-removed": "v0.3.8 §7.3 fila I5-removed (invite_only, m=active, e=removed)",
+   "C6-I6-ninguna": "v0.3.8 §7.3 fila I6-ninguna (invite_only, m=none, e=none)",
+   "C6-I6-pending": "v0.3.8 §7.3 fila I6-pending (invite_only, m=pending, e=none)",
+   "C6-I6-suspended": "v0.3.8 §7.3 fila I6-suspended (invite_only, m=suspended, e=none)",
+   "C6-I6-removed": "v0.3.8 §7.3 fila I6-removed (invite_only, m=removed, e=none)",
+   "C6-A1": "v0.3.8 §7.3 fila A1 (code_with_approval, m=none, e=none)",
+   "C6-A2": "v0.3.8 §7.3 fila A2 (code_with_approval, m=removed, e=none)",
+   "C6-A3": "v0.3.8 §7.3 fila A3 (code_with_approval, m=removed, e=removed)",
+   "C6-A4": "v0.3.8 §7.3 fila A4 (code_with_approval, m=pending, e=none)",
+   "C6-A5": "v0.3.8 §7.3 fila A5 (code_with_approval, m=pending, e=removed)",
+   "C6-A6": "v0.3.8 §7.3 fila A6 (code_with_approval, m=pending, e=pending)",
+   "C6-A6-agotado": "v0.3.8 §7.3 fila A6-agotado (code_with_approval, m=pending, e=pending)",
+   "C6-A7": "v0.3.8 §7.3 fila A7 (code_with_approval, m=active, e=none)",
+   "C6-A8": "v0.3.8 §7.3 fila A8 (code_with_approval, m=active, e=removed)",
+   "C6-A9": "v0.3.8 §7.3 fila A9 (code_with_approval, m=active, e=pending)",
+   "C6-A9-agotado": "v0.3.8 §7.3 fila A9-agotado (code_with_approval, m=active, e=pending)",
+   "C6-A10": "v0.3.8 §7.3 fila A10 (code_with_approval, m=active, e=active)",
+   "C6-A10-agotado": "v0.3.8 §7.3 fila A10-agotado (code_with_approval, m=active, e=active)",
+   "C6-A11": "v0.3.8 §7.3 fila A11 (code_with_approval, m=suspended, e=active)",
+   "C6-A12": "v0.3.8 §7.3 fila A12 (code_with_approval, m=pending, e=active)",
+   "C6-A13-pending": "v0.3.8 §7.3 fila A13-pending (code_with_approval, m=removed, e=pending)",
+   "C6-A13-active": "v0.3.8 §7.3 fila A13-active (code_with_approval, m=removed, e=active)",
+   "C6-U1": "v0.3.8 §7.3 fila U1 (code_auto, m=none, e=none)",
+   "C6-U2": "v0.3.8 §7.3 fila U2 (code_auto, m=removed, e=none)",
+   "C6-U3": "v0.3.8 §7.3 fila U3 (code_auto, m=removed, e=removed)",
+   "C6-U4": "v0.3.8 §7.3 fila U4 (code_auto, m=pending, e=none)",
+   "C6-U5": "v0.3.8 §7.3 fila U5 (code_auto, m=pending, e=removed)",
+   "C6-U6": "v0.3.8 §7.3 fila U6 (code_auto, m=pending, e=pending)",
+   "C6-U6-agotado": "v0.3.8 §7.3 fila U6-agotado (code_auto, m=pending, e=pending)",
+   "C6-U7": "v0.3.8 §7.3 fila U7 (code_auto, m=active, e=none)",
+   "C6-U8": "v0.3.8 §7.3 fila U8 (code_auto, m=active, e=removed)",
+   "C6-U9": "v0.3.8 §7.3 fila U9 (code_auto, m=active, e=pending)",
+   "C6-U9-agotado": "v0.3.8 §7.3 fila U9-agotado (code_auto, m=active, e=pending)",
+   "C6-U10": "v0.3.8 §7.3 fila U10 (code_auto, m=active, e=active)",
+   "C6-U10-agotado": "v0.3.8 §7.3 fila U10-agotado (code_auto, m=active, e=active)",
+   "C6-U11": "v0.3.8 §7.3 fila U11 (code_auto, m=suspended, e=active)",
+   "C6-U12": "v0.3.8 §7.3 fila U12 (code_auto, m=pending, e=active)",
+   "C6-U13-pending": "v0.3.8 §7.3 fila U13-pending (code_auto, m=removed, e=pending)",
+   "C6-U13-active": "v0.3.8 §7.3 fila U13-active (code_auto, m=removed, e=active)",
+   "C6-A14-A1": "v0.3.8 §7.3 fila A14-A1 (code_with_approval, m=none, e=none)",
+   "C6-A14-A2": "v0.3.8 §7.3 fila A14-A2 (code_with_approval, m=removed, e=none)",
+   "C6-A14-A3": "v0.3.8 §7.3 fila A14-A3 (code_with_approval, m=removed, e=removed)",
+   "C6-A14-A4": "v0.3.8 §7.3 fila A14-A4 (code_with_approval, m=pending, e=none)",
+   "C6-A14-A5": "v0.3.8 §7.3 fila A14-A5 (code_with_approval, m=pending, e=removed)",
+   "C6-A14-A7": "v0.3.8 §7.3 fila A14-A7 (code_with_approval, m=active, e=none)",
+   "C6-A14-A8": "v0.3.8 §7.3 fila A14-A8 (code_with_approval, m=active, e=removed)",
+   "C6-U14-U1": "v0.3.8 §7.3 fila U14-U1 (code_auto, m=none, e=none)",
+   "C6-U14-U2": "v0.3.8 §7.3 fila U14-U2 (code_auto, m=removed, e=none)",
+   "C6-U14-U3": "v0.3.8 §7.3 fila U14-U3 (code_auto, m=removed, e=removed)",
+   "C6-U14-U4": "v0.3.8 §7.3 fila U14-U4 (code_auto, m=pending, e=none)",
+   "C6-U14-U5": "v0.3.8 §7.3 fila U14-U5 (code_auto, m=pending, e=removed)",
+   "C6-U14-U7": "v0.3.8 §7.3 fila U14-U7 (code_auto, m=active, e=none)",
+   "C6-U14-U8": "v0.3.8 §7.3 fila U14-U8 (code_auto, m=active, e=removed)",
+   "C6-N1-I1": "v0.3.8 §7.3 fila N1-I1 (invite_only, m=active, e=none)",
+   "C6-N2-I1": "v0.3.8 §7.3 fila N2-I1 (invite_only, m=active, e=none)",
+   "C6-N1-A1": "v0.3.8 §7.3 fila N1-A1 (code_with_approval, m=none, e=none)",
+   "C6-N2-A1": "v0.3.8 §7.3 fila N2-A1 (code_with_approval, m=none, e=none)",
+   "C6-N1-U1": "v0.3.8 §7.3 fila N1-U1 (code_auto, m=none, e=none)",
+   "C6-N2-U1": "v0.3.8 §7.3 fila N2-U1 (code_auto, m=none, e=none)",
+   "C6-N1-U7": "v0.3.8 §7.3 fila N1-U7 (code_auto, m=active, e=none)",
+   "I-C6-retry-I1": "v0.3.8 §7.3.6: I1 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-I2": "v0.3.8 §7.3.6: I2 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A1": "v0.3.8 §7.3.6: A1 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A1-lastuse": "v0.3.8 §7.3.6: A1 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A2": "v0.3.8 §7.3.6: A2 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A3": "v0.3.8 §7.3.6: A3 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A4": "v0.3.8 §7.3.6: A4 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A5": "v0.3.8 §7.3.6: A5 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A7": "v0.3.8 §7.3.6: A7 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-A8": "v0.3.8 §7.3.6: A8 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U1": "v0.3.8 §7.3.6: U1 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U1-lastuse": "v0.3.8 §7.3.6: U1 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U2": "v0.3.8 §7.3.6: U2 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U3": "v0.3.8 §7.3.6: U3 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U4": "v0.3.8 §7.3.6: U4 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U5": "v0.3.8 §7.3.6: U5 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U7": "v0.3.8 §7.3.6: U7 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-U8": "v0.3.8 §7.3.6: U8 y reintento identico (I, sin escrituras, sin uso)",
+   "I-C6-retry-revoked": "v0.3.8 §7.3.6: la idempotencia no salta la revocacion ni el vencimiento",
+   "I-C6-retry-revoked-pending": "v0.3.8 §7.3.6: la idempotencia no salta la revocacion ni el vencimiento",
+   "I-C6-retry-expired": "v0.3.8 §7.3.6: la idempotencia no salta la revocacion ni el vencimiento",
+   "I-C6-retry-expired-pending": "v0.3.8 §7.3.6: la idempotencia no salta la revocacion ni el vencimiento",
+   "I-C6-retry-lastuse-expired": "v0.3.8 §7.3.6: agotado y vencido -> CODE_INVALID (el paso 1 va antes que la idempotencia)",
+   "T-INV-boundary": "v0.3.8 DA-2: invitacion con expires_at = t -> vencida (B7)",
+   "T-INV-boundary-1us": "v0.3.8 DA-2: invitacion con expires_at = t + 1 microsegundo -> vigente (B7)",
+   "T-CODE-boundary": "v0.3.8: codigo con expires_at = t -> vencido (C6)",
+   "I-REVOKE-CODE": "v0.3.8 DA-5: REVOKE_CODE active -> revoked; repetir -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND",
+   "I-ORG-UPDATE-mode": "v0.3.8 §11.2: ORG_UPDATE cambia el modo; el mismo modo -> INVALID_STATE_TRANSITION"
+  },
+  "cells": {
+   "I-C6-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-none/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C7-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C7-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C7-none/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B3-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B3-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B3-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B7-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B7-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-enr-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-member-klass/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-reactivate-both/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-enroll-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-D6-history/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-UN-cycle/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-UN-missing/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C6-code-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C6-code-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C6-student-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C7-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C7-teacher/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-inv-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-inv-other-student/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-org-other/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-cross-org-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-profile-other/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-inv-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-inv-other-student/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-class-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-other-student/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-UN-other-student/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-UN-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-UN-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-F1-asg-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-F1-org-other/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-F1-enr-other-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-F1-enr-other-student/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-F1-asg-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "P-F1-valid/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-active-pending-profile/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "P-M1-B5-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-target-suspended/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-target-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-klass-teacher-role/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-role-mismatch-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-role-mismatch-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-klass-other-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-TE-expired/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-TE-valid/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-TE-other-conv/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B7-1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B7-4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-16/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-17b/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-20-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-20-suspended/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-20-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-21/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-23/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-24/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C8-2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-C8-5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-pending-already/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-DA6/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-M1-DA7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-M1-suspended-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-B7-5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-6/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-9/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-10/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-11/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-12/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B7-13/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-expired/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-revoked/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-org/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-B3-class/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-REVOKE-INV/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "N-REVOKE-INV/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-ORG-UPDATE/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-G6/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I3-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I4-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I5-ninguna/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I5-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I6-ninguna/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I6-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I6-suspended/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-I6-removed/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A6/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A6-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A9/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A9-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A10/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A10-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A11/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A12/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A13-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A13-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U6/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U6-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U9/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U9-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U10/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U10-agotado/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U11/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U12/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U13-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U13-active/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-A14-A8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-U14-U8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N1-I1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N2-I1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N1-A1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N2-A1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N1-U1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N2-U1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "C6-N1-U7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-I1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-I2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A1-lastuse/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-A8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U1/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U1-lastuse/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U2/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U3/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U4/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U5/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U7/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-U8/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-revoked/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-revoked-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-expired/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-expired-pending/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-C6-retry-lastuse-expired/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-INV-boundary/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-INV-boundary-1us/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "T-CODE-boundary/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-REVOKE-CODE/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "I-ORG-UPDATE-mode/-": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {},
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 1880,
+   "PASS": 1880,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "elapsed_s": 39.56038946300009,
+  "log_window": [
+   8367243,
+   8367321
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 39.59253528499994,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "temporal": {
+  "stage": "temporal",
+  "reps": 10,
+  "cells": {
+   "T-P2-1 turno vence durante la espera": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-P2-2 turno vigente al comprobar": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-P2-3 frontera expires_at = t": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-C6-1 codigo vence durante la espera": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-F1-1 la espera de F1 no consume vigencia": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-INV-1 invitacion vence durante la espera": {
+    "n": 10,
+    "PASS": 10,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   }
+  },
+  "log_window": [
+   8367321,
+   8367321
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 27.45703764300015,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "int19": {
+  "stage": "int19",
+  "valid_sets": {
+   "n": 20,
+   "PASS": 20,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "corruptions": {
+   "n": 5,
+   "PASS": 5,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "extra_checks": {
+   "n": 5,
+   "PASS": 5,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "corruption_detail": {
+   "INT-19-corruption-a": "PASS",
+   "INT-19-corruption-b": "PASS",
+   "INT-19-corruption-c": "PASS",
+   "INT-19-corruption-d": "PASS",
+   "INT-19-corruption-e": "PASS"
+  },
+  "valid_sets_with_o1_case": 5,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 0.6380585019999216,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "a1reg": {
+  "stage": "a1reg",
+  "checks": {
+   "A1-R1 int19 -> mix": "PASS",
+   "A1-R2 corrupciones dejadas -> stage_mix trunca": "PASS",
+   "A1-R3 control negativo sin truncar -> INVALID_HARNESS": "PASS",
+   "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": "PASS"
+  },
+  "detail": {
+   "A1-R1 int19 -> mix": {
+    "status": "PASS",
+    "first_tick": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "precondition": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "failures": []
+   },
+   "A1-R2 corrupciones dejadas -> stage_mix trunca": {
+    "v_left_by_int19": {
+     "V1": 2,
+     "V2": 2,
+     "V3": 2,
+     "V4": 1,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 2
+    },
+    "status": "PASS",
+    "first_tick": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    }
+   },
+   "A1-R3 control negativo sin truncar -> INVALID_HARNESS": {
+    "status": "INVALID_HARNESS",
+    "invalid_harness": [
+     "estado inicial contaminado antes de sembrar: {'organizations': 9, 'profiles': 27, 'memberships': 45, 'classes': 27, 'assignments': 9, 'class_enrollments': 5, 'conversations': 6, 'help_turns': 6}",
+     "invariantes no limpias tras sembrar: {'V1': 2, 'V2': 2, 'V3': 2, 'V4': 1, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V13': 0, 'V14': 2}"
+    ],
+    "failures": []
+   },
+   "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": {
+    "first_ticks": {
+     "0": {
+      "V1": 0,
+      "V2": 0,
+      "V3": 0,
+      "V4": 0,
+      "V6": 0,
+      "V7": 0,
+      "V8": 0,
+      "V9": 0,
+      "V12": 0,
+      "V13": 0,
+      "V14": 0
+     },
+     "1": {
+      "V1": 0,
+      "V2": 0,
+      "V3": 0,
+      "V4": 0,
+      "V6": 0,
+      "V7": 0,
+      "V8": 0,
+      "V9": 0,
+      "V12": 0,
+      "V13": 0,
+      "V14": 0
+     }
+    },
+    "statuses": [
+     "PASS",
+     "PASS"
+    ],
+    "rc": [
+     0,
+     0
+    ]
+   }
+  },
+  "log_window": [
+   8367321,
+   8367632
+  ],
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 76.53919046200008,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "race": {
+  "stage": "race",
+  "reps_per_scenario": 100,
+  "cells": {
+   "CON-36a/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 40,
+     "DEFERRED(active_class) | OK": 60
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36b/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 58,
+     "DEFERRED(active_class) | OK": 42
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36c/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 49,
+     "ANONYMIZED | TEACHER_INVALID": 51
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37a/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 52,
+     "ANONYMIZED | NOT_FOUND": 48
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37b/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 86,
+     "DEFERRED(pending_enrollment) | OK": 14
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37c/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(pending_enrollment) | OK": 63,
+     "DEFERRED(active_enrollment) | OK": 37
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37d/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 57,
+     "DEFERRED(active_enrollment) | OK": 43
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37e/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 74,
+     "DEFERRED(active_enrollment) | OK": 26
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-38/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 56,
+     "DEFERRED(in_flight_turn) | OK": 44
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-39/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 61,
+     "ANONYMIZED | OK": 39
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-40/race": {
+    "n": 100,
+    "PASS": 100,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ANONYMIZED | ANONYMIZED": 46,
+     "ANONYMIZED | ALREADY_ANONYMIZED": 54
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 1100,
+   "PASS": 1100,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "elapsed_s": 11.972279142999923,
+  "log_window": [
+   8367632,
+   8367632
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "workers": 2,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 11.997311639000145,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "mix": {
+  "stage": "mix",
+  "runs": [
+   {
+    "run_index": 0,
+    "seed": 1001,
+    "status": "PASS",
+    "failures": [],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 5958,
+    "app_skips": 81,
+    "j_expire_runs": 4,
+    "j_expired_turns": 0,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 6043,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 6043,
+     "reconciles": true
+    },
+    "sqlstates": {},
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 20.245545746999824,
+    "j_backlog_at_stop": 0,
+    "j_final_run": 0,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 0
+   },
+   {
+    "run_index": 1,
+    "seed": 1002,
+    "status": "PASS",
+    "failures": [],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 6065,
+    "app_skips": 66,
+    "j_expire_runs": 3,
+    "j_expired_turns": 0,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 6134,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 6134,
+     "reconciles": true
+    },
+    "sqlstates": {},
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 20.184462723000024,
+    "j_backlog_at_stop": 0,
+    "j_final_run": 0,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 0
+   }
+  ],
+  "seconds_each": 20,
+  "log_window": [
+   8367632,
+   8367632
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 41.31087863199991,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 20,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.019858140999986063,
+     "p99": 0.033797972999991543,
+     "max": 0.033797972999991543
+    },
+    "max_s": 0.033797972999991543,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 20
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.016790193000133513,
+     "p99": 0.02754295199997614,
+     "max": 0.02754295199997614
+    },
+    "max_s": 0.02754295199997614,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.06093374499982929,
+     "p99": 0.0800693080000201,
+     "max": 0.0800693080000201
+    },
+    "max_s": 0.0800693080000201,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 20
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.04432408399998167,
+     "p99": 0.06385261300010825,
+     "max": 0.06385261300010825
+    },
+    "max_s": 0.06385261300010825,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.22648654799991164,
+     "p99": 0.3313018049998391,
+     "max": 0.3313018049998391
+    },
+    "max_s": 0.3313018049998391,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 20
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.13093079600002966,
+     "p99": 0.32707331200003864,
+     "max": 0.32707331200003864
+    },
+    "max_s": 0.32707331200003864,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   }
+  ],
+  "log_window": [
+   8367632,
+   8439099
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 16.033561108999947,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "cost": {
+  "stage": "cost",
+  "lock_cost": {
+   "n=1": {
+    "n": 5,
+    "p50": 0.008430078000174035,
+    "p99": 0.02182360200004041,
+    "max": 0.02182360200004041
+   },
+   "n=10": {
+    "n": 5,
+    "p50": 0.012063812999940637,
+    "p99": 0.016899212999987867,
+    "max": 0.016899212999987867
+   },
+   "n=50": {
+    "n": 5,
+    "p50": 0.022957152000117276,
+    "p99": 0.033153347000052236,
+    "max": 0.033153347000052236
+   },
+   "n=200": {
+    "n": 5,
+    "p50": 0.10653063300014765,
+    "p99": 0.21814706399982242,
+    "max": 0.21814706399982242
+   }
+  },
+  "f1_latency": {
+   "sin_E8a": {
+    "n": 50,
+    "p50": 0.005303478000087125,
+    "p99": 0.022429277999890473,
+    "max": 0.022429277999890473
+   },
+   "con_E8a_concurrente": {
+    "n": 50,
+    "p50": 0.011508903000049031,
+    "p99": 0.03864016600005016,
+    "max": 0.03864016600005016
+   }
+  },
+  "note": "solo registro; sin umbral [PENDIENTE]",
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 2.1066509689999293,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c11ca262a3b51874f77dbcb8df8b471ace09bf3c4d77e19894459502b36cf27f",
+   "git_commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+   "git_dirty": false
+  },
+  "seed": 1001
+ }
+}
