@@ -1,11 +1,12 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_50f519cd",
- "datetime_utc": "2026-12-18T00:06:24.773392+00:00",
+ "schema": "pocg_v13p_af7034d5",
+ "mutant": null,
+ "datetime_utc": "2026-12-18T00:15:28.960166+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
-  "PASS": 50,
+  "PASS": 66,
   "PENDIENTE": 1
  },
  "overall": "APROBADO",
@@ -370,7 +371,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_50f519cd"
+    "message": "permission denied for schema pocg_v13p_af7034d5"
    },
    "verdict": "PASS",
    "note": null
@@ -441,7 +442,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_50f519cd.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_af7034d5.x (i int)",
    "expected": [
     "42501",
     null
@@ -450,7 +451,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_50f519cd"
+    "message": "permission denied for schema pocg_v13p_af7034d5"
    },
    "verdict": "PASS",
    "note": null
@@ -458,6 +459,262 @@
   {
    "id": "byp-delete",
    "what": "DELETE FROM profiles",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-disable",
+   "what": "fixture: ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-drop-trigger",
+   "what": "fixture: DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of relation memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-drop-function",
+   "what": "fixture: DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of function pocg_v13_membership_check"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-replace",
+   "what": "fixture: CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_af7034d5"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-temp",
+   "what": "fixture: CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to create temporary tables in database \"pocg\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-alter-table",
+   "what": "fixture: ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-fixture-create-schema-obj",
+   "what": "fixture: CREATE TABLE pocg_v13p_af7034d5.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_af7034d5"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-disable",
+   "what": "inject: ALTER TABLE memberships DISABLE TRIGGER pocg_a_v13_membership",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-drop-trigger",
+   "what": "inject: DROP TRIGGER pocg_a_v13_membership ON memberships",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of relation memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-drop-function",
+   "what": "inject: DROP FUNCTION pocg_v13_membership_check()",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of function pocg_v13_membership_check"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-replace",
+   "what": "inject: CREATE OR REPLACE FUNCTION pocg_v13_membership_check() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_af7034d5"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-temp",
+   "what": "inject: CREATE TEMP TABLE profiles (id uuid, account_status text)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied to create temporary tables in database \"pocg\""
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-alter-table",
+   "what": "inject: ALTER TABLE memberships DROP CONSTRAINT memberships_status_check",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "must be owner of table memberships"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-create-schema-obj",
+   "what": "inject: CREATE TABLE pocg_v13p_af7034d5.x (i int)",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for schema pocg_v13p_af7034d5"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-delete",
+   "what": "inject: DELETE FROM profiles WHERE id=%s",
+   "expected": [
+    "42501",
+    null
+   ],
+   "got": {
+    "outcome": "error",
+    "sqlstate": "42501",
+    "constraint": null,
+    "message": "permission denied for table profiles"
+   },
+   "verdict": "PASS",
+   "note": null
+  },
+  {
+   "id": "byp-inject-truncate",
+   "what": "inject: TRUNCATE profiles CASCADE",
    "expected": [
     "42501",
     null
@@ -787,8 +1044,8 @@
     "audit_before": [],
     "audit_after": [
      [
-      "7b18314e-122b-4b95-990a-44097e4ceeb6",
-      "f7fa31e2-353c-4142-90c0-45a6c1c140e1",
+      "1aae6347-4ab5-4133-bc1d-b5d878319ad3",
+      "87299370-e686-494a-9172-5b7649721646",
       "active",
       "provisioned"
      ]
@@ -797,15 +1054,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797552384.7075415,
+      "t": 1797552928.899773,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "7b18314e-122b-4b95-990a-44097e4ceeb6",
-         "96cc9e8d-cbb9-4ce8-ac78-2e46ad936141",
-         "f7fa31e2-353c-4142-90c0-45a6c1c140e1",
+         "1aae6347-4ab5-4133-bc1d-b5d878319ad3",
+         "cf224bb3-aac0-4865-bea3-7468ee5b8dd5",
+         "87299370-e686-494a-9172-5b7649721646",
          "active",
          "None"
         ]
@@ -847,8 +1104,8 @@
     },
     "audit": [
      [
-      "7b18314e-122b-4b95-990a-44097e4ceeb6",
-      "f7fa31e2-353c-4142-90c0-45a6c1c140e1",
+      "1aae6347-4ab5-4133-bc1d-b5d878319ad3",
+      "87299370-e686-494a-9172-5b7649721646",
       "active",
       "provisioned"
      ]
@@ -872,7 +1129,7 @@
      "constraint": "v13_provisioned_profile",
      "message": "V13: membresia viva no pending de un perfil no activo"
     },
-    "wait_s": 0.006,
+    "wait_s": 0.005,
     "w_after_commit": {
      "outcome": "ok"
     }
@@ -881,6 +1138,6 @@
    "note": "rechazo conservador (lema 3) y lectura con instantanea nueva"
   }
  ],
- "commit": "bfce3c17c5a33cbe50ef0d8a381d0da2d6d6ac75",
+ "commit": "7e8c8c9aeb0b444b2409c2565cc94f83ac7d96aa",
  "tree_clean_at_run": true
 }
