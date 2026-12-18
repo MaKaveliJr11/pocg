@@ -89,7 +89,7 @@ SHOW_PARAMS = ["server_version", "default_transaction_isolation", "log_lock_wait
 
 
 def environment(seeds, profile_name):
-    with psycopg.connect(config.DSN) as c:
+    with psycopg.connect(config.ROLE_DSN["observer"]) as c:
         ver = c.execute("SELECT version()").fetchone()[0]
         shows = {p: c.execute(f"SHOW {p}").fetchone()[0] for p in SHOW_PARAMS}
     return {
@@ -121,16 +121,12 @@ class Run:
         return self.writers[stage]
 
     def setup_schema(self):
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
-            a.execute(f"CREATE SCHEMA {self.schema} AUTHORIZATION pocg_test")
-        with db.connect(self.schema, "schema-setup") as c:
-            c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
-            from . import ops
-            if ops.MECH == "advisory":
-                c.execute(open(os.path.join(ROOT, "sql", "guard_advisory.sql")).read())
+        # v0.3.8 etapa 2 (DR6-1): propietario pocg_owner y privilegios por rol (sql/grants_v038.sql).
+        from . import install, ops
+        install.install_schema(self.schema, with_guard=(ops.MECH == "advisory"), with_v13=False, with_v038_states=False)
 
     def truncate(self):
-        with db.connect(self.schema, "truncate") as c:
+        with db.connect(self.schema, "truncate", role="fixture") as c:
             c.execute("TRUNCATE help_turns, conversations, invitations, class_join_codes, class_enrollments, "
                       "assignments, classes, memberships, profiles, organizations CASCADE")
 

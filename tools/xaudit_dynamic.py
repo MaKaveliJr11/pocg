@@ -104,8 +104,8 @@ def _install_audit(fx, stats, disc, executed=None):
 
 # ------------------------------------------------------------------ D1
 def d1_all_paths(run_, n_ops, seed, out, executed=None):
-    fx = db.connect(run_.schema, "xaudit-fx")
-    conn = db.connect(run_.schema, "xaudit-op", config.LOCK_TIMEOUT_DET_MS, guard=True)
+    fx = db.connect(run_.schema, "xaudit-fx", role="fixture")
+    conn = db.connect(run_.schema, "xaudit-op", config.LOCK_TIMEOUT_DET_MS, guard=True, role="app")
     rng = random.Random(f"{seed}:xaudit")
     w = mix.World(fx, rng)
     stats, disc = {}, []
@@ -371,8 +371,8 @@ def d1b_all_routes(run_, out, reps=30, executed=None):
     enumerated = {(op, r) for op, rs in routes.items() for r in rs}
     no_recipe = sorted(enumerated - set(R))
     recipe_not_in_code = sorted(set(R) - enumerated)
-    fx = db.connect(run_.schema, "xaudit-fx")
-    conn = db.connect(run_.schema, "xaudit-op", config.LOCK_TIMEOUT_DET_MS, guard=True)
+    fx = db.connect(run_.schema, "xaudit-fx", role="fixture")
+    conn = db.connect(run_.schema, "xaudit-op", config.LOCK_TIMEOUT_DET_MS, guard=True, role="app")
     stats, disc = {}, []; errors = {}; wrong = []
     restore = _install_audit(fx, stats, disc, executed)
     try:
@@ -437,17 +437,18 @@ def d2_equivalence(run_, out):
 def d2_pgbench_replay(run_, out, scripts_dir):
     """Ejecuta sentencia a sentencia los scripts de carga REALMENTE usados (F1, W=8) y lee pg_locks antes del COMMIT."""
     recs = []
-    fx = db.connect(run_.schema, "xaudit-fx")
+    fx = db.connect(run_.schema, "xaudit-fx", role="fixture")
     for fn in sorted(os.listdir(scripts_dir)):
         if not fn.endswith("_f1.sql") or "W8" not in fn: continue
         text = open(os.path.join(scripts_dir, fn)).read()
         with fx.transaction():
             x = F.base(fx); E = F.add_enrollment(fx, x, x.S1, x.K1, "active")
-            fx.execute("CREATE TABLE IF NOT EXISTS cur_target (target_class uuid)"); fx.execute("CREATE TABLE IF NOT EXISTS starv_students (idx int, student uuid)")
+            with db.connect(run_.schema, "xaudit-ddl", role="owner") as own:
+                own.execute("CREATE TABLE IF NOT EXISTS cur_target (target_class uuid)"); own.execute("CREATE TABLE IF NOT EXISTS starv_students (idx int, student uuid)")
             fx.execute("DELETE FROM cur_target"); fx.execute("DELETE FROM starv_students"); fx.execute("INSERT INTO cur_target VALUES (%s)", (x.K1,))
             fx.execute("INSERT INTO starv_students VALUES (1, %s)", (x.S1,))
         uniq = list(dict.fromkeys(re.findall(r"'([0-9a-f-]{36})'", text)))
-        c = db.connect(run_.schema, "xaudit-replay", 60000, guard=True)
+        c = db.connect(run_.schema, "xaudit-replay", 60000, guard=True, role="app")
         try:
             if "e8a" in fn:
                 for old, new in zip(uniq, [x.org, x.S1, x.K1, x.T1, E]): text = text.replace(old, str(new))
@@ -487,7 +488,7 @@ def d2_pgbench_replay(run_, out, scripts_dir):
 
 def d2_pgbench_guard(run_, out, scripts_dir):
     """Los mismos scripts de carga con la guardia ACTIVADA: ninguna escritura sin su bloqueo (pgbench sin transacciones fallidas)."""
-    fx = db.connect(run_.schema, "xaudit-fx")
+    fx = db.connect(run_.schema, "xaudit-fx", role="fixture")
     with fx.transaction():
         x = F.base(fx); E = F.add_enrollment(fx, x, x.S1, x.K1, "active")
     fx.close()
@@ -497,7 +498,7 @@ def d2_pgbench_guard(run_, out, scripts_dir):
     for old, new in zip(uniq, [x.org, x.S1, x.K1, x.T1, E]): text = text.replace(old, str(new))
     path = os.path.join(run_.out_dir, "guard_" + src); open(path, "w").write(text)
     env = dict(os.environ, PGOPTIONS=f"-c search_path={run_.schema} -c pocg.guard=on -c lock_timeout=60000", PGAPPNAME="xaudit_pgbench")
-    cmd = [os.path.join(config.PGBIN, "pgbench"), "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_test", "-c", "8", "-j", "2", "-t", "200", "-f", path, "pocg"]
+    cmd = [os.path.join(config.PGBIN, "pgbench"), "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_app", "-c", "8", "-j", "2", "-t", "200", "-f", path, "pocg"]
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
     failed = re.search(r"number of failed transactions: (\d+)", p.stdout)
     done = re.search(r"number of transactions actually processed: (\d+)", p.stdout)
@@ -532,7 +533,7 @@ def d2_guard_cost(run_, out, reps=300):
 def d5_backlog_check(run_, out, rounds=200, step_ms=1, label="D5"):
     """Criterio antiguo (contar con now() posterior a la pasada) frente al de A-2 (contar con t_ref del lote) con turnos que
     vencen de forma continua. El nuevo debe dar 0 pendientes; el antiguo muestra los falsos pendientes."""
-    fx = db.connect(run_.schema, "xaudit-fx"); jc = db.connect(run_.schema, "xaudit-j")
+    fx = db.connect(run_.schema, "xaudit-fx", role="fixture"); jc = db.connect(run_.schema, "xaudit-j", role="app")
     with fx.transaction():
         x = F.base(fx); cv = F.add_conversation(fx, x, x.S1)
         fx.execute("INSERT INTO help_turns (id, conversation_id, status, expires_at) "
@@ -588,20 +589,20 @@ def p1p2_columns():
 
 
 def d6_write_audit(run_, out, n_ops, seed):
-    with db.connect(run_.schema, "xaudit-wlog") as c:
+    with db.connect(run_.schema, "xaudit-wlog", role="owner") as c:
         c.execute(WLOG_SQL)
     executed, sub = [], []
     d1_all_paths(run_, n_ops, seed + 1, sub, executed)
     d1b_all_routes(run_, sub, 10, executed)
-    with db.connect(run_.schema, "xaudit-fx") as fx:
+    with db.connect(run_.schema, "xaudit-fx", role="fixture") as fx:
         x = F.base(fx); cv = F.add_conversation(fx, x, x.S1)
         for _ in range(20): F.add_turn(fx, cv, "reserved", "now() - interval '1 minute'")
-    jc = db.connect(run_.schema, "xaudit-j-expire"); OPS.j_expire_all(jc); jc.close()
+    jc = db.connect(run_.schema, "xaudit-j-expire", role="app"); OPS.j_expire_all(jc); jc.close()
     # control negativo: una escritura de columnas P1/P2 hecha FUERA de cualquier operacion debe aparecer como hallazgo
-    with db.connect(run_.schema, "xaudit-control-rogue") as rc:
+    with db.connect(run_.schema, "xaudit-control-rogue", role="app") as rc:
         rc.execute("UPDATE class_enrollments SET status='removed' WHERE id = (SELECT id FROM class_enrollments WHERE status='active' LIMIT 1)")
     rel = p1p2_columns()
-    with db.connect(run_.schema, "xaudit-read") as c:
+    with db.connect(run_.schema, "xaudit-read", role="observer") as c:
         log = c.execute("SELECT xid, app, tbl, op, cols FROM pocg_wlog").fetchall()
     by_xid = {e["xid"]: e for e in executed if e["xid"]}
     observed, outside, findings = {}, {}, []

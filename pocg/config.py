@@ -1,16 +1,17 @@
 import os
 from dataclasses import dataclass
 
-DSN = os.environ.get("POCG_DSN", "host=127.0.0.1 port=54329 dbname=pocg user=pocg_test")
 ADMIN_DSN = os.environ.get("POCG_ADMIN_DSN", "host=127.0.0.1 port=54329 dbname=pocg user=postgres")
-# v0.3.8 (DR6-1, DR6-3b): un DSN por rol. Etapa 1: solo los usan sql/*_v038 e INT-V13-perm; el arnes v0.3.7 sigue con DSN.
+# v0.3.8 (DR6-1, DR6-3b; etapa 2): un DSN por rol. El rol antiguo pocg_test esta retirado (docs/DISENO_v038.md §12.3.1).
 _BASE_DSN = "host=127.0.0.1 port=54329 dbname=pocg"
 ROLE_DSN = {
     "app": os.environ.get("POCG_APP_DSN", f"{_BASE_DSN} user=pocg_app"),          # operaciones y pgbench
     "fixture": os.environ.get("POCG_FIXTURE_DSN", f"{_BASE_DSN} user=pocg_fixture"),  # datos de prueba y reinicio
     "inject": os.environ.get("POCG_INJECT_DSN", f"{_BASE_DSN} user=pocg_inject"),    # SOLO pocg.install.inject_corruption
+    "observer": os.environ.get("POCG_OBSERVER_DSN", f"{_BASE_DSN} user=pocg_observer"),  # lectura + pg_monitor + senales
 }
-ROLE_NAME = {"app": "pocg_app", "fixture": "pocg_fixture", "inject": "pocg_inject"}
+ROLE_NAME = {"app": "pocg_app", "fixture": "pocg_fixture", "inject": "pocg_inject", "observer": "pocg_observer",
+             "owner": "pocg_owner"}
 PG_LOG = os.environ.get("POCG_PG_LOG", "/var/lib/pocg/postgres.log")
 PGBIN = os.environ.get("PGBIN", "/usr/lib/postgresql/16/bin")
 

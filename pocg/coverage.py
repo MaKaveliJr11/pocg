@@ -415,7 +415,7 @@ def tx_tests(rig):
                 except psycopg.Error as e: return e.sqlstate
             f = rig.s1.submit(waiter)
             obs = rig.obs.wait_blocked(rig.s1.pid, s0.pid, f, None, config.T_MAX_HARNESS)
-            rig.fx.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
+            rig.obs.conn.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
             st = f.result(30)
             k2_held = not rig.s2.submit(_try, K2).result(30)
             rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
@@ -433,24 +433,27 @@ def tx_tests(rig):
 
     def tx7(rec):   # cancelacion mientras ejecuta con el bloqueo tomado
         f = rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K), _sleep(c))[2])
-        t0 = time.monotonic()
+        t0 = time.monotonic(); seen_sleep = False
         while time.monotonic() - t0 < 5:
-            r = rig.fx.execute("SELECT state, left(query, 40) FROM pg_stat_activity WHERE pid=%s", (rig.s1.pid,)).fetchone()
-            if r and r[0] == "active" and "pg_sleep" in (r[1] or ""): break
+            # v0.3.8 etapa 2: lo lee el observador (pg_monitor). Con el rol de fixtures, state y query de otro rol son
+            # '<insufficient privilege>' y el bucle esperaba 5 s a ciegas (hallazgo de la comparacion con la linea base).
+            r = rig.obs.conn.execute("SELECT state, left(query, 40) FROM pg_stat_activity WHERE pid=%s", (rig.s1.pid,)).fetchone()
+            if r and r[0] == "active" and "pg_sleep" in (r[1] or ""): seen_sleep = True; break
             time.sleep(0.005)
-        rig.fx.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
+        rig.obs.conn.execute("SELECT pg_cancel_backend(%s)", (rig.s1.pid,))
         st = f.result(30)
         held = not rig.s2.submit(_try, K).result(30)
         rig.s1.submit(lambda c: c.execute("ROLLBACK")).result(30)
         free = rig.s2.submit(_try, K).result(30)
-        rec.update(sqlstate=st, held_until_rollback=held, free_after_rollback=free)
+        rec.update(sqlstate=st, held_until_rollback=held, free_after_rollback=free, observed_sleep_before_cancel=seen_sleep)
+        chk(rec, seen_sleep, "no se observo la sesion ejecutando pg_sleep antes de cancelar")
         chk(rec, st == "57014", f"cancelacion dio {st}"); chk(rec, free, "sigue tomado tras ROLLBACK")
     case("TX-7 cancelacion en ejecucion", tx7)
 
     def tx8(rec):   # terminacion de la conexion
         rig.s1.submit(lambda c: (c.execute("BEGIN"), _lockx(c, K))).result(30)
         pid = rig.s1.pid
-        rig.fx.execute("SELECT pg_terminate_backend(%s)", (pid,))
+        rig.obs.conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
         t0 = time.monotonic(); free = False
         while time.monotonic() - t0 < 10 and not free:
             free = rig.s2.submit(_try, K).result(30)
@@ -503,11 +506,11 @@ def akey_slot_py(org, usr, bits=56):
 def col_schema_setup(run_):
     """Crea <esquema>_col: mismo esquema y guardia; pocg_h56 truncada a COL_BITS bits. Devuelve su nombre."""
     aux = run_.schema + "_col"
+    from . import install
     with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
-        a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE"); a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
-    with db.connect(aux, "col-setup") as c:
-        c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
-        c.execute(open(os.path.join(ROOT, "sql", "guard_advisory.sql")).read())
+        a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
+    install.install_schema(aux, with_guard=True, with_v13=False, with_v038_states=False)   # v0.3.8 etapa 2: roles
+    with db.connect(aux, "col-setup", role="owner") as c:
         c.execute(f"CREATE OR REPLACE FUNCTION pocg_h56(t text) RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE "
                   f"AS $$ SELECT ('x' || substr(md5(t), 1, 14))::bit(56)::bigint & {(1 << COL_BITS) - 1} $$")
     return aux

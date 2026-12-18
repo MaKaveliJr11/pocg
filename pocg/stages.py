@@ -356,7 +356,7 @@ def stage_a1reg(run_, prof, seed):
         int19.run(rig, run_, seed, 2, run_.writer("a1reg_int19_left"))
     finally:
         rig.close()
-    left = verify.v_summary(verify.run_v(db.connect(run_.schema, "a1-chk"), org=None))
+    left = verify.v_summary(verify.run_v(db.connect(run_.schema, "a1-chk", role="observer"), org=None))
     m = stage_mix(run_, prof, seed, wname="a1reg_mix_R2", n_runs=1, seconds=secs)
     r = m["runs"][0]; ft = first_tick("a1reg_mix_R2")
     chk("A1-R2 corrupciones dejadas -> stage_mix trunca", any(left.values()) and not r.get("invalid_harness") and ft and not any(ft.values()),

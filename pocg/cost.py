@@ -9,7 +9,7 @@ from .ops import E8a, F1
 def lock_cost(run_, reps, writer):
     out = []
     s = db.Session(run_.schema, "T1", 60000)
-    fx = db.connect(run_.schema, "cost-fx", 60000)
+    fx = db.connect(run_.schema, "cost-fx", 60000, role="fixture")
     try:
         for n in (1, 10, 50, 200):
             durs, res = [], []
@@ -34,8 +34,8 @@ def lock_cost(run_, reps, writer):
 
 
 def f1_degradation(run_, reps, writer):
-    fx = db.connect(run_.schema, "cost-fx", 60000)
-    sF = db.Session(run_.schema, "T2", 60000); sE = db.connect(run_.schema, "cost-e8a", 60000)
+    fx = db.connect(run_.schema, "cost-fx", 60000, role="fixture")
+    sF = db.Session(run_.schema, "T2", 60000); sE = db.connect(run_.schema, "cost-e8a", 60000, role="app")
     out = []
     try:
         with fx.transaction():

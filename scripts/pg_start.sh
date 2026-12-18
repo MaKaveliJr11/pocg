@@ -44,20 +44,27 @@ else
 fi
 chmod 644 "$LOG" 2>/dev/null || true
 PSQL="$PGBIN/psql -h 127.0.0.1 -p $PORT -U postgres -X -q -v ON_ERROR_STOP=1"
-$PSQL -d postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='pocg_test'" | grep -q 1 || \
-  $PSQL -d postgres -c "CREATE ROLE pocg_test LOGIN NOSUPERUSER NOBYPASSRLS"
-$PSQL -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='pocg'" | grep -q 1 || \
-  $PSQL -d postgres -c "CREATE DATABASE pocg OWNER pocg_test"
-$PSQL -d postgres -c "GRANT pg_monitor TO pocg_test"
-# v0.3.8 (DR6-1, DR6-3b; docs/DISENO_v038.md §12.3): roles separados. pocg_test se mantiene SOLO hasta la etapa 2
-# (migracion del arnes); despues se retira con REASSIGN OWNED + DROP OWNED + DROP ROLE (§12.3.1).
-for spec in "pocg_owner NOLOGIN" "pocg_app LOGIN" "pocg_fixture LOGIN" "pocg_inject LOGIN"; do
+# v0.3.8 (DR6-1, DR6-3b; docs/DISENO_v038.md §12.3): roles separados. Ninguno es superusuario ni propietario salvo pocg_owner,
+# que no tiene login. pocg_observer: lectura + pg_monitor (pg_stat_activity/pg_locks de otras sesiones) + pg_signal_backend.
+for spec in "pocg_owner NOLOGIN" "pocg_app LOGIN" "pocg_fixture LOGIN" "pocg_inject LOGIN" "pocg_observer LOGIN"; do
   r=${spec%% *}; a=${spec#* }
   $PSQL -d postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='$r'" | grep -q 1 || \
     $PSQL -d postgres -c "CREATE ROLE $r $a NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
 done
+$PSQL -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='pocg'" | grep -q 1 || \
+  $PSQL -d postgres -c "CREATE DATABASE pocg OWNER pocg_owner"
 $PSQL -d postgres -c "ALTER DATABASE pocg OWNER TO pocg_owner"
 $PSQL -d pocg -c "REVOKE TEMPORARY ON DATABASE pocg FROM PUBLIC"
 $PSQL -d pocg -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC"
 $PSQL -d pocg -c "GRANT SET ON PARAMETER session_replication_role TO pocg_inject"
+$PSQL -d postgres -c "GRANT pg_monitor, pg_signal_backend TO pocg_observer"
+# Retirada del rol antiguo pocg_test (§12.3.1), si existe: propiedad y privilegios residuales en CADA base de datos, y despues
+# DROP ROLE. Asi, cualquier DSN o script que siga usando pocg_test falla al conectar (falla cerrada).
+if $PSQL -d postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='pocg_test'" | grep -q 1; then
+  for d in $($PSQL -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn"); do
+    $PSQL -d "$d" -c "REASSIGN OWNED BY pocg_test TO pocg_owner" -c "DROP OWNED BY pocg_test"
+  done
+  $PSQL -d postgres -c "DROP ROLE pocg_test"
+  echo "[pg_start] rol antiguo pocg_test retirado"
+fi
 echo "[pg_start] listo: $($PSQL -d pocg -Atc 'select version()')"

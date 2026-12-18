@@ -15,3 +15,13 @@ GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO pocg_inject;
 -- Funciones del protocolo (pocg_clock, pocg_akey*, pocg_alock, pocg_has_*, pocg_guard*): EXECUTE por defecto a PUBLIC.
 -- Las funciones de V13 tienen EXECUTE revocado a PUBLIC y NO se conceden: no se llaman directamente
 -- (si PostgreSQL exigiera EXECUTE al disparar, los casos pos-* de INT-V13-perm fallarian con 42501: caso perm-exec).
+
+-- Etapa 2: pocg_observer (lectura; pg_monitor y pg_signal_backend se conceden a nivel de cluster en pg_start.sh).
+GRANT USAGE ON SCHEMA {schema} TO pocg_observer;
+GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO pocg_observer;
+
+-- Tablas auxiliares que el arnes crea DESPUES de instalar (p. ej. cur_target y starv_students de starvation, pocg_wlog de
+-- xaudit_dynamic): las crea pocg_owner y reciben los mismos privilegios automaticamente.
+ALTER DEFAULT PRIVILEGES FOR ROLE pocg_owner IN SCHEMA {schema} GRANT SELECT, INSERT, UPDATE ON TABLES TO pocg_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE pocg_owner IN SCHEMA {schema} GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO pocg_fixture;
+ALTER DEFAULT PRIVILEGES FOR ROLE pocg_owner IN SCHEMA {schema} GRANT SELECT ON TABLES TO pocg_observer, pocg_inject;

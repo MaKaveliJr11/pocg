@@ -24,13 +24,13 @@ class CellMonitor:
         self.samples = 0; self.waits = {}; self.measured_waits = {}; self.max_waiting = 0
         self.probe_lat = []; self.probe_res = {}; self.errors = []
         self.t0 = time.monotonic()
-        self.conn = db.connect(schema, "starv-monitor", 5000)
+        self.conn = db.connect(schema, "starv-monitor", 5000, role="observer")
         self.turns0 = self.conn.execute("SELECT count(*) FROM help_turns").fetchone()[0]
         self.th = [threading.Thread(target=self._sample, daemon=True), threading.Thread(target=self._probe, daemon=True)]
         for t in self.th: t.start()
 
     def _sample(self):
-        c = db.connect(self.schema, "starv-sampler", 5000)
+        c = db.connect(self.schema, "starv-sampler", 5000, role="observer")
         try:
             while not self.stop_ev.wait(0.1):
                 rows = c.execute("SELECT pid, wait_event_type, wait_event FROM pg_stat_activity "
@@ -45,7 +45,7 @@ class CellMonitor:
             c.close()
 
     def _probe(self):
-        c = db.connect(self.schema, "starv-probe-F1", 60000)
+        c = db.connect(self.schema, "starv-probe-F1", 60000, role="app")
         try:
             while not self.stop_ev.wait(0.2):
                 p = self.probe_params_fn(c)
@@ -133,7 +133,7 @@ class Load:
     def __init__(self, schema, scripts, outdir, tag):
         self.procs, self.files = [], []
         env = dict(os.environ, PGOPTIONS=f"-c search_path={schema} -c lock_timeout=60000", PGAPPNAME="pocg_load")
-        base = [PGBENCH, "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_test", "pocg"]
+        base = [PGBENCH, "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_app", "pocg"]   # v0.3.8 etapa 2: la carga son operaciones
         for i, (name, script, clients, jobs) in enumerate(scripts):
             path = os.path.join(outdir, f"{tag}_{name}.sql")
             open(path, "w").write(script)
@@ -191,7 +191,8 @@ def _early_stop(rec, durs, planned, t_max, hard):
 
 def _drain(admin):
     """Tras parar pgbench: termina y espera a que desaparezcan sus backends (si no, TRUNCATE del arnes choca con la carga)."""
-    admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='pocg_load'")
+    with db.connect("public", "starv-drain", 5000, role="observer") as o:   # senal a backends de pocg_app
+        o.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='pocg_load'")
     _wait(lambda: admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0] == 0, 30, "drenar carga")
 
 
@@ -233,7 +234,7 @@ def _summ(rec, durs, results, t_max, hard):
 def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-E8a", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     load = None; mon = None
-    admin = db.connect(run_.schema, "starv-admin", 60000)
+    admin = db.connect(run_.schema, "starv-admin", 60000, role="fixture")
     off = run_.log.offset()
     try:
         with admin.transaction():
@@ -284,12 +285,13 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
 def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-C3", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     load = None; mon = None
-    admin = db.connect(run_.schema, "starv-admin", 60000)
+    admin = db.connect(run_.schema, "starv-admin", 60000, role="fixture")
     off = run_.log.offset()
     try:
         with admin.transaction():
-            admin.execute("CREATE TABLE IF NOT EXISTS cur_target (target_class uuid)")
-            admin.execute("CREATE TABLE IF NOT EXISTS starv_students (idx int, student uuid)")
+            with db.connect(run_.schema, "starv-ddl", 60000, role="owner") as own:   # tablas auxiliares: las crea el propietario
+                own.execute("CREATE TABLE IF NOT EXISTS cur_target (target_class uuid)")
+                own.execute("CREATE TABLE IF NOT EXISTS starv_students (idx int, student uuid)")
             admin.execute("TRUNCATE cur_target, starv_students")
             x = F.base(admin)
             studs = [F.U() for _ in range(W)]

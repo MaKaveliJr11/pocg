@@ -5,14 +5,26 @@ import psycopg
 from . import config
 
 
-def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None, guard=False):
-    """guard=True activa la guardia de cobertura de bloqueos de aviso (sql/guard_advisory.sql) en esta sesion."""
+def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None, guard=False, role="app"):
+    """guard=True activa la guardia de cobertura de bloqueos de aviso (sql/guard_advisory.sql) en esta sesion.
+    role (v0.3.8, DR6-1): 'app' (operaciones; por defecto, minimo privilegio), 'fixture' (datos de prueba y reinicio),
+    'observer' (lectura, pg_monitor y senales a backends), 'owner' (DDL de esquemas auxiliares: el superusuario con
+    SET ROLE pocg_owner). 'inject' no se ofrece aqui: solo pocg.install.inject_corruption."""
+    if role not in ("app", "fixture", "observer", "owner"):
+        raise ValueError(f"rol no permitido en db.connect: {role}")
     opts = f"-c search_path={schema} -c default_transaction_isolation=read\\ committed"
+    if role == "owner":
+        opts += " -c role=pocg_owner"
+        dsn = dsn or config.ADMIN_DSN
     if guard:
         opts += " -c pocg.guard=on"
     if lock_timeout_ms is not None:
         opts += f" -c lock_timeout={int(lock_timeout_ms)}"
-    c = psycopg.connect(dsn or config.DSN, autocommit=True, options=opts, application_name=app)
+    c = psycopg.connect(dsn or config.ROLE_DSN[role], autocommit=True, options=opts, application_name=app)
+    cu = c.execute("SELECT current_user").fetchone()[0]
+    if cu != config.ROLE_NAME[role]:          # dsn-current-user (§12.3.1): una conexion nunca usa otro rol
+        c.close()
+        raise RuntimeError(f"ARNES INVALIDO: db.connect(role={role}) con current_user={cu}")
     return c
 
 
@@ -23,7 +35,7 @@ class Session:
         from . import ops
         self.name = name
         self.guard = (ops.MECH == "advisory") if guard is None else guard
-        self.conn = connect(schema, f"{name}:idle", lock_timeout_ms, guard=self.guard)
+        self.conn = connect(schema, f"{name}:idle", lock_timeout_ms, guard=self.guard, role="app")
         self.pid = self.conn.info.backend_pid
         self.ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
 
@@ -50,7 +62,7 @@ class Observer:
     """Conexion aparte que consulta pg_stat_activity / pg_blocking_pids / pg_locks."""
 
     def __init__(self, schema):
-        self.conn = connect(schema, "observer:idle", 5000)
+        self.conn = connect(schema, "observer:idle", 5000, role="observer")
         self.pid = self.conn.info.backend_pid
 
     def snapshot(self, pids):
@@ -124,7 +136,7 @@ class Rig:
         self.s1 = Session(self.schema, "T1", self.lock_timeout_ms)
         self.s2 = Session(self.schema, "T2", self.lock_timeout_ms)
         self.obs = Observer(self.schema)
-        self.fx = connect(self.schema, "fixtures:idle", 30000)   # fixtures y verificaciones
+        self.fx = connect(self.schema, "fixtures:idle", 30000, role="fixture")   # fixtures y verificaciones
 
     def recover(self):
         """Tras un error del arnes: mata las sesiones, las reabre."""

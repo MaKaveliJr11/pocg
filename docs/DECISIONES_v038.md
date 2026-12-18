@@ -32,5 +32,6 @@
 | Etapa | Contenido | Estado |
 |---|---|---|
 | 1 | Roles nuevos; estados X1 (en un fichero aparte); T-V13-1/2; instalador por roles; inyección explícita; V13-AUDIT; INT-V13-perm aislada | Ver `results/v038_etapa1/` |
-| 2 | Migrar el arnés a los roles (operaciones `pocg_app`, fixtures `pocg_fixture`, pgbench); integrar X1 en `schema.sql`; corregir `mix.py:148`; V13-INI/AUDIT en todas las etapas; retirar `pocg_test` | Pendiente |
-| 3+ | Operaciones nuevas y cambiadas de v0.3.8 (B5, B7, C6, C8, M1, REVOKE_*), con sus pruebas; batería formal | Pendiente |
+| 2 | Migrar el arnés a los roles (operaciones y pgbench `pocg_app`; fixtures y reinicio `pocg_fixture`; lectura y señales `pocg_observer`, nuevo; DDL auxiliar `pocg_owner`); retirar `pocg_test`. Regresión: la batería v0.3.7 debe dar los mismos resultados que antes de migrar | Ver `evidence/v038_etapa2/` |
+| 3 | Estados X1 en `schema.sql` y T-V13 en el arnés, **junto con** las operaciones que los usan; corregir `mix.py:148`; V13-INI/AUDIT en todas las etapas. **Movido desde la etapa 2:** con los estados de v0.3.7, el fixture de B7 de `mix.py` (perfil `pending` + membresía `suspended`) es correcto y V13 lo marcaría; adelantarlo habría roto la batería sin aportar nada | Pendiente |
+| 4+ | Resto de operaciones de v0.3.8 (B5, C6, C8, M1, REVOKE_*), con sus pruebas; batería formal | Pendiente |

@@ -203,7 +203,7 @@ def _suite(a, schema):
     # Los otros dos roles con login tampoco pueden eludir T-V13 (no son propietarios). pocg_fixture SI puede DELETE/TRUNCATE
     # (reinicio) y pocg_inject SI puede 'replica' (por diseno); el resto se rechaza.
     shared = [x for x in byp if x[0] not in ("byp-replica", "byp-truncate")]
-    for role in ("fixture", "inject"):
+    for role in ("fixture", "inject", "observer"):
         for cid, sql in shared:
             case(f"byp-{role}-{cid[4:]}", f"{role}: {sql}", run_as(role, S, [(sql, None)]), "42501")
     p = ctx.profile("active")
@@ -219,6 +219,12 @@ def _suite(a, schema):
              run_as("fixture", S, [(f"SET ROLE {tgt}", None)]), "42501")
     case("role-session-auth", "pocg_app: SET SESSION AUTHORIZATION pocg_owner",
          run_as("app", S, [("SET SESSION AUTHORIZATION pocg_owner", None)]), "42501")
+    o_, p_ = ctx.org(), ctx.profile("active")
+    for cid, sql, params in (("byp-observer-insert", INS, (U(), o_, p_, "active", None)),
+                             ("byp-observer-update", "UPDATE profiles SET account_status='active' WHERE id=%s", (p_,)),
+                             ("byp-observer-delete", "DELETE FROM profiles WHERE id=%s", (p_,)),
+                             ("byp-observer-replica", "SET session_replication_role = replica", None)):
+        case(cid, f"observer: {sql[:60]}", run_as("observer", S, [(sql, params)]), "42501")
     case("fixture-noreplica", "pocg_fixture: SET session_replication_role = replica (DR6-3b)",
          run_as("fixture", S, [("SET session_replication_role = replica", None)]), "42501")
 
@@ -226,18 +232,21 @@ def _suite(a, schema):
         ad.execute(f"SET search_path = {S}")
         rows = ad.execute("""
             SELECT m, r, pg_has_role(m, r, 'MEMBER'), pg_has_role(m, r, 'USAGE'), pg_has_role(m, r, 'SET')
-            FROM unnest(ARRAY['pocg_app','pocg_fixture','pocg_inject']) AS m,
-                 unnest(ARRAY['pocg_owner','pocg_app','pocg_fixture','pocg_inject','postgres','pocg_test','pg_monitor']) AS r
-            WHERE m <> r AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)""").fetchall()
+            FROM unnest(ARRAY['pocg_app','pocg_fixture','pocg_inject','pocg_observer']) AS m,
+                 unnest(ARRAY['pocg_owner','pocg_app','pocg_fixture','pocg_inject','pocg_observer','postgres','pocg_test',
+                              'pg_monitor','pg_signal_backend','pg_read_all_data','pg_write_all_data']) AS r
+            WHERE m <> r AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
+              -- unica excepcion prevista: el observador es miembro de pg_monitor y pg_signal_backend (§12.3, etapa 2)
+              AND NOT (m = 'pocg_observer' AND r IN ('pg_monitor','pg_signal_backend'))""").fetchall()
         bad = [list(x) for x in rows if any(x[2:])]
         case("role-member", "pg_has_role MEMBER/USAGE/SET de los roles de aplicacion sobre cualquier otro rol (incl. pg_monitor)",
              {"outcome": "ok", "violations": bad, "checked": len(rows)}, "ok", verdict="PASS" if not bad else "FAIL",
              note="pg_has_role acepta 'SET' en esta instancia (ND-9 resuelto)")
         attrs = ad.execute("SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls "
-                           "FROM pg_roles WHERE rolname IN ('pocg_app','pocg_fixture','pocg_inject','pocg_owner')").fetchall()
+                           "FROM pg_roles WHERE rolname IN ('pocg_app','pocg_fixture','pocg_inject','pocg_owner','pocg_observer')").fetchall()
         bad = [list(x) for x in attrs if any(x[1:])]
         case("role-attrs", "atributos privilegiados de pocg_owner/app/fixture/inject", {"outcome": "ok", "violations": bad},
-             "ok", verdict="PASS" if not bad and len(attrs) == 4 else "FAIL")
+             "ok", verdict="PASS" if not bad and len(attrs) == 5 else "FAIL")
         own = ad.execute("""
             SELECT 'schema', nspname, pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = %s
             UNION ALL SELECT 'rel', relname, pg_get_userbyid(relowner) FROM pg_class WHERE relnamespace = %s::regnamespace

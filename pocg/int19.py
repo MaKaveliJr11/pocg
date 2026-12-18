@@ -125,8 +125,8 @@ def run(rig, run_, seed, n_valid, writer):
     aux = run_.schema + "_v6"
     try:
         with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
-            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
-        with db.connect(aux, "v6-aux") as c:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
+        with db.connect(aux, "v6-aux", role="owner") as c:   # esquema desechable de control del detector
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
             c.execute("ALTER TABLE conversations DROP CONSTRAINT conversations_assignment_id_student_membership_id_key")
             x = F.base(c); cv1 = F.add_conversation(c, x, x.S1); cv2 = F.add_conversation(c, x, x.S1)
@@ -148,8 +148,8 @@ def run(rig, run_, seed, n_valid, writer):
     aux = run_.schema + "_v7"
     try:
         with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
-            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
-        with db.connect(aux, "v7-aux") as c:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
+        with db.connect(aux, "v7-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
             c.execute("DROP INDEX memberships_live_org_user")
             x = F.base(c)
@@ -175,8 +175,8 @@ def run(rig, run_, seed, n_valid, writer):
     aux = run_.schema + "_v8"
     try:
         with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
-            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_test")
-        with db.connect(aux, "v8-aux") as c:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
+        with db.connect(aux, "v8-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
             x = F.base(c)
             orgB, SB = F.U(), F.U()

@@ -217,7 +217,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
     rng0 = random.Random(f"{seed}:mix:{run_idx}")
     out = dict(kind="mix", run_index=run_idx, seed=seed, seconds=seconds, workers=workers, status=PASS, failures=[],
                inconclusive=[], invalid_harness=[], counts={}, sqlstates={}, errors=[], v_checks=[])
-    admin = db.connect(rig_schema, "mix-admin", 60000)
+    admin = db.connect(rig_schema, "mix-admin", 60000, role="fixture")
     stop = threading.Event()
     counts = collections.Counter(); sqls = collections.Counter(); errs = []; lock = threading.Lock()
     try:
@@ -241,8 +241,8 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         def worker(i):
             rng = random.Random(f"{seed}:mix:{run_idx}:{i}")
             from . import ops as OPS
-            conn = db.connect(rig_schema, f"mix-w{i}", config.LOCK_TIMEOUT_DET_MS, guard=(OPS.MECH == "advisory"))
-            aux = db.connect(rig_schema, f"mix-aux{i}", config.LOCK_TIMEOUT_DET_MS, guard=False)
+            conn = db.connect(rig_schema, f"mix-w{i}", config.LOCK_TIMEOUT_DET_MS, guard=(OPS.MECH == "advisory"), role="app")
+            aux = db.connect(rig_schema, f"mix-aux{i}", config.LOCK_TIMEOUT_DET_MS, guard=False, role="fixture")
             try:
                 while not stop.is_set():
                     kind = rng.choices(names, wts)[0]
@@ -270,7 +270,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
                 conn.close(); aux.close()
 
         def jworker():
-            conn = db.connect(rig_schema, "mix-j-expire", config.LOCK_TIMEOUT_DET_MS)
+            conn = db.connect(rig_schema, "mix-j-expire", config.LOCK_TIMEOUT_DET_MS, role="app")
             try:
                 while not stop.wait(J_EXPIRE_EVERY_S):
                     try:
@@ -289,7 +289,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         threads.append(threading.Thread(target=jworker, daemon=True))
         t0 = time.monotonic()
         for t in threads: t.start()
-        monitor = db.connect(rig_schema, "mix-monitor", 60000)
+        monitor = db.connect(rig_schema, "mix-monitor", 60000, role="observer")
         next_check = t0 + 10
         while time.monotonic() - t0 < seconds:
             time.sleep(0.25)
@@ -316,7 +316,11 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
                                "AND expires_at <= clock_timestamp() ORDER BY id").fetchall()
         out["j_backlog_at_stop"] = len(snap)
         t_snap = snap[0][3] if snap else monitor.execute("SELECT clock_timestamp()").fetchone()[0]
-        batches = j_expire_all_ref(monitor)
+        jfinal = db.connect(rig_schema, "mix-j-final", 60000, role="app")   # la pasada final ESCRIBE: es una operacion
+        try:
+            batches = j_expire_all_ref(jfinal)
+        finally:
+            jfinal.close()
         out["j_final_run"] = sum(len(ids) for _, ids in batches)
         t_ref = batches[-1][0]
         rows = monitor.execute(
