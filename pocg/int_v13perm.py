@@ -63,13 +63,47 @@ def all_locks_sql(org, user, mid):
     return (keys, (org, user, org, user, mid))
 
 
+# Controles negativos de la propia prueba: cada mutante debilita UNA proteccion; la suite debe dejar de pasar en los casos
+# indicados. Los mutantes de nivel de cluster (pertenencia, GRANT de parametro) se revierten siempre en `finally`.
+MUTANTS = {
+    "no-v13": dict(install={"with_v13": False}, schema_sql=[], cluster_sql=[], revert_sql=[]),
+    "app-owner-member": dict(install={}, schema_sql=[], cluster_sql=["GRANT pocg_owner TO pocg_app"],
+                             revert_sql=["REVOKE pocg_owner FROM pocg_app"]),
+    "app-replica": dict(install={}, schema_sql=[], cluster_sql=["GRANT SET ON PARAMETER session_replication_role TO pocg_app"],
+                        revert_sql=["REVOKE SET ON PARAMETER session_replication_role FROM pocg_app"]),
+    "app-delete": dict(install={}, schema_sql=["GRANT DELETE ON profiles TO pocg_app"], cluster_sql=[], revert_sql=[]),
+    "fixture-owner-member": dict(install={}, schema_sql=[], cluster_sql=["GRANT pocg_owner TO pocg_fixture"],
+                                 revert_sql=["REVOKE pocg_owner FROM pocg_fixture"]),
+    "v13-stable": dict(install={}, schema_sql=["SET ROLE pocg_owner",
+                                               "ALTER FUNCTION pocg_v13_membership_check() STABLE", "RESET ROLE"],
+                       cluster_sql=[], revert_sql=[]),
+}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(install.ROOT, "results", "v038_etapa1"))
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--mutant", choices=sorted(MUTANTS), help="control negativo: la suite DEBE fallar en los casos afectados")
     a = ap.parse_args(argv)
     schema = "pocg_v13p_" + hashlib.sha1(f"{time.time()}{os.getpid()}".encode()).hexdigest()[:8]
-    install.install_schema(schema)
+    mut = MUTANTS.get(a.mutant)
+    install.install_schema(schema, **(mut["install"] if mut else {}))
+    if mut:
+        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as ad:
+            ad.execute(f"SET search_path = {schema}")
+            for q in mut["schema_sql"] + mut["cluster_sql"]:
+                ad.execute(q)
+    try:
+        return _suite(a, schema)
+    finally:
+        if mut and mut["revert_sql"]:
+            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as ad:
+                for q in mut["revert_sql"]:
+                    ad.execute(q)
+
+
+def _suite(a, schema):
     ctx = Ctx(schema)
     S = schema
     cases = []
@@ -137,9 +171,12 @@ def main(argv=None):
          run_as("app", S, [("UPDATE memberships SET status='active' WHERE id=%s", (m,))]), "ok")
 
     # ---------------- perm-exec (ND-2): pocg_app NO tiene EXECUTE sobre las funciones de V13
-    with install.connect_as("fixture", S) as c:
-        has_exec = c.execute("SELECT has_function_privilege('pocg_app', %s, 'EXECUTE')",
-                             (f"{S}.pocg_v13_membership_check()",)).fetchone()[0]
+    try:
+        with install.connect_as("fixture", S) as c:
+            has_exec = c.execute("SELECT has_function_privilege('pocg_app', %s, 'EXECUTE')",
+                                 (f"{S}.pocg_v13_membership_check()",)).fetchone()[0]
+    except psycopg.Error as e:          # la funcion no existe (mutante no-v13)
+        has_exec = f"error {e.sqlstate}"
     pos_ok = all(x["verdict"] == "PASS" for x in cases if x["id"].startswith("pos-"))
     case("perm-exec", "pocg_app sin EXECUTE sobre las funciones de V13; los pos-* funcionan igual",
          {"outcome": "ok", "app_has_execute": has_exec, "pos_all_pass": pos_ok}, "ok",
@@ -163,6 +200,16 @@ def main(argv=None):
         case(cid, sql, run_as("app", S, [(sql, None)]), "42501")
     p = ctx.profile("active")
     case("byp-delete", "DELETE FROM profiles", run_as("app", S, [("DELETE FROM profiles WHERE id=%s", (p,))]), "42501")
+    # Los otros dos roles con login tampoco pueden eludir T-V13 (no son propietarios). pocg_fixture SI puede DELETE/TRUNCATE
+    # (reinicio) y pocg_inject SI puede 'replica' (por diseno); el resto se rechaza.
+    shared = [x for x in byp if x[0] not in ("byp-replica", "byp-truncate")]
+    for role in ("fixture", "inject"):
+        for cid, sql in shared:
+            case(f"byp-{role}-{cid[4:]}", f"{role}: {sql}", run_as(role, S, [(sql, None)]), "42501")
+    p = ctx.profile("active")
+    for cid, sql, params in (("byp-inject-delete", "DELETE FROM profiles WHERE id=%s", (p,)),
+                             ("byp-inject-truncate", "TRUNCATE profiles CASCADE", None)):
+        case(cid, f"inject: {sql}", run_as("inject", S, [(sql, params)]), "42501")
 
     # ---------------- roles: pertenencias y SET ROLE
     for tgt in ("pocg_owner", "pocg_fixture", "pocg_inject", "postgres"):
@@ -297,10 +344,10 @@ def main(argv=None):
         counts[c["verdict"]] = counts.get(c["verdict"], 0) + 1
     overall = "APROBADO" if counts.get("FAIL", 0) == 0 and counts.get("ARNES_INVALIDO", 0) == 0 else "NO APROBADO"
     os.makedirs(a.out, exist_ok=True)
-    rep = {"suite": "INT-V13-perm", "stage": "v0.3.8 etapa 1", "schema": S,
+    rep = {"suite": "INT-V13-perm", "stage": "v0.3.8 etapa 1", "schema": S, "mutant": a.mutant,
            "datetime_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
            "target": "PostgreSQL LOCAL 16 (no es Supabase)", "counts": counts, "overall": overall, "cases": cases}
-    with open(os.path.join(a.out, "INT-V13-perm.json"), "w") as f:
+    with open(os.path.join(a.out, f"INT-V13-perm{'_MUT-' + a.mutant if a.mutant else ''}.json"), "w") as f:
         json.dump(rep, f, indent=1, ensure_ascii=False, default=str)
     for c in cases:
         g = c["got"]
