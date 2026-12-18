@@ -87,8 +87,13 @@ BEGIN
 
   ELSIF TG_TABLE_NAME = 'invitations' AND TG_OP = 'UPDATE' THEN   -- B3, B7
     IF NOT pocg_has_alock(6, 1, NEW.id, true) THEN miss := array_append(miss, 'R6 X invitacion'::text); END IF;
-    IF NEW.id <> OLD.id OR NEW.class_id IS DISTINCT FROM OLD.class_id OR NEW.membership_id IS DISTINCT FROM OLD.membership_id THEN
-      miss := array_append(miss, 'cambio de identidad de la invitacion'::text); END IF;
+    IF NEW.id <> OLD.id OR NEW.class_id IS DISTINCT FROM OLD.class_id OR NEW.membership_id IS DISTINCT FROM OLD.membership_id
+       OR NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN     -- v0.3.8 DA-2: el vencimiento no lo cambia ninguna operacion
+      miss := array_append(miss, 'cambio de identidad o de vencimiento de la invitacion'::text); END IF;
+
+  ELSIF TG_TABLE_NAME = 'organizations' AND TG_OP = 'UPDATE' THEN    -- v0.3.8 ORG_UPDATE (auxiliar): R1 X
+    IF NOT pocg_has_alock(1, 1, NEW.id, true) THEN miss := array_append(miss, 'R1 X organizacion'::text); END IF;
+    IF NEW.id <> OLD.id THEN miss := array_append(miss, 'cambio de identidad de la organizacion'::text); END IF;
 
   ELSIF TG_TABLE_NAME = 'class_join_codes' AND TG_OP = 'UPDATE' THEN  -- C6
     IF NOT pocg_has_alock(6, 2, NEW.id, true) THEN miss := array_append(miss, 'R6 X codigo'::text); END IF;

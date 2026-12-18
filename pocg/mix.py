@@ -7,12 +7,13 @@ referencia de la pasada final de J-expire, con evidencia por turno."""
 import random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
+from .ops import RevokeInvitation, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
 J_EXPIRE_EVERY_S = 5.0     # O-1: el job de caducidad corre en su propio hilo/conexion cada 5 s durante la mezcla
 from .harness import PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS
 
 WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 12), ("C7", 12), ("C8", 8), ("B3", 6),
-           ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("M1_new", 3), ("M1_rejoin", 3), ("M1_class", 2)]
+           ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("M1_new", 3), ("M1_rejoin", 3), ("M1_class", 2),
+           ("REVOKE_INV", 2)]   # v0.3.8 DA-2: revocacion con baja frecuencia (DISENO_v038 §15)
 ALLOWED = {
     "E8a": {"ANONYMIZED", "ALREADY_ANONYMIZED", "NOT_FOUND", "NOT_ELIGIBLE"},   # + DEFERRED(*)
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
@@ -26,6 +27,7 @@ ALLOWED = {
     "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK", "INVALID_STATE_TRANSITION"},
     "TURN_END": {"OK", "NOT_RESERVED", "TURN_EXPIRED"},
     "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ROLE_MISMATCH"},
+    "REVOKE_INV": {"OK", "INVALID_STATE_TRANSITION"},   # v0.3.8: revoca invitaciones recientes (puede llegar tarde: ya aceptada)
 }
 M1_ENROLL = {"CREATED", "REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING"}
 
@@ -71,6 +73,7 @@ class World:
             cur.executemany("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s)", enr)
         self.idle_students = [s for s in self.students[:200]]
         self.removed = []          # v0.3.7: pares (clase, estudiante) retirados por UNENROLL (candidatos a reinscripcion)
+        self.invs = []             # v0.3.8: invitaciones creadas por B3/B7 (candidatas a REVOKE_INV)
         # K-2: usuarios con perfil para M1 (altas, reingresos, reactivaciones): 300 alumnos activos con perfil y 100
         # membresias retiradas SIN anonimizar (reactivables). (organizacion, perfil) -> se elige al azar en M1_rejoin.
         self.profiled = []
@@ -123,7 +126,8 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         elif kind == "C7": o = C7(student=s, klass=k, label_steps=False)
         else:
             inv = F.U()
-            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
+            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status, expires_at) VALUES (%s,%s,%s,'pending', now() + interval '1 day')", (inv, k, s))
+            with w.lock: w.invs.append(inv)
             o = B3(org=w.org, student=s, klass=k, invitation=inv, label_steps=False)
         out = run(o)
         if out["result"] in ("OK", "REACTIVATED", "REACTIVATED_PENDING", "PROMOTED"):
@@ -141,12 +145,18 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         if out["result"] == "OK":
             with w.lock: w.actives.append((k, s))
         return o.name, out
+    if kind == "REVOKE_INV":
+        inv = _pick(w, w.invs, rng)
+        if not inv: return "REVOKE_INV", dict(result="SKIP", sqlstate=None, error=None)
+        o = RevokeInvitation(invitation=inv, label_steps=False)
+        return o.name, run(o)
     if kind == "B7":
         s, prof, inv = F.U(), F.U(), F.U(); k = _pick(w, w.classes, rng)
         with fx.transaction():   # B5 (no modelada) crea la cuenta aprovisionada: datos auxiliares
             fx.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (prof,))   # v0.3.8 X1 (antes 'pending' + 'suspended')
             fx.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','pending')", (s, w.org, prof))
-            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
+            fx.execute("INSERT INTO invitations (id, class_id, membership_id, status, expires_at) VALUES (%s,%s,%s,'pending', now() + interval '1 day')", (inv, k, s))
+        with w.lock: w.invs.append(inv)
         o = B7(profile=prof, student=s, klass=k, invitation=inv, label_steps=False); out = run(o)
         if out["result"] == "OK":
             with w.lock: w.actives.append((k, s)); w.students.append(s)

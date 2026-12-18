@@ -52,7 +52,8 @@ CREATE TABLE invitations (
   id uuid PRIMARY KEY,
   class_id uuid REFERENCES classes(id),
   membership_id uuid REFERENCES memberships(id),   -- D-2
-  status text NOT NULL CHECK (status IN ('pending','accepted'))
+  status text NOT NULL CHECK (status IN ('pending','accepted','revoked')),   -- v0.3.8 DA-2: + 'revoked' (B2, REVOKE_INV)
+  expires_at timestamptz NOT NULL                                            -- v0.3.8 DA-2: vencida = expires_at <= t
 );
 CREATE TABLE conversations (
   id uuid PRIMARY KEY,

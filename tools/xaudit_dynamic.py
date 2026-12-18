@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import psycopg
 from pocg import config, db, harness, ops as OPS, coverage as COV, fixtures as F, verify, mix
-from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll
+from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, OrgUpdate
 
 OPS.set_mech("advisory")
 EARLY_EXIT = {   # (op, resultado) -> rangos que la operacion alcanza antes de decidir SIN escribir (derivado del codigo)
@@ -266,6 +266,28 @@ def _recipes():
     def _(c): x = F.base(c); return C8(student=x.S1, klass=x.K1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "active"), **nl)
     @reg("B3", "OK")
     def _(c): x = F.base(c); F.add_invitation(c, x); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    # v0.3.8 etapa 4a: organizacion suspendida (DA-3), REVOKE_INV (DA-2) y ORG_UPDATE
+    @reg("B3", "ORG_UNAVAILABLE")
+    def _(c):
+        x = F.base(c); F.add_invitation(c, x); c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,))
+        return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("B7", "ORG_UNAVAILABLE")
+    def _(c):
+        x = F.base(c); F.add_invitation(c, x); F.make_pending_activation(c, x)
+        c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,))
+        return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("REVOKE_INV", "OK")
+    def _(c): x = F.base(c); F.add_invitation(c, x); return RevokeInvitation(invitation=x.inv, **nl)
+    @reg("REVOKE_INV", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); F.add_invitation(c, x, status="accepted"); return RevokeInvitation(invitation=x.inv, **nl)
+    @reg("REVOKE_INV", "NOT_FOUND")
+    def _(c): F.base(c); return RevokeInvitation(invitation=F.U(), **nl)
+    @reg("ORG_UPDATE", "OK")
+    def _(c): x = F.base(c); return OrgUpdate(org=x.org, status="suspended", **nl)
+    @reg("ORG_UPDATE", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return OrgUpdate(org=x.org, status="active", **nl)
+    @reg("ORG_UPDATE", "NOT_FOUND")
+    def _(c): F.base(c); return OrgUpdate(org=F.U(), status="suspended", **nl)
     @reg("B3", "INVITATION_INVALID")
     def _(c):
         x = F.base(c); F.add_invitation(c, x); c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (x.inv,))

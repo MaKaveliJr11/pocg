@@ -278,6 +278,11 @@ def stage_rscen(run_, prof, seed, workers=2):
     return _scen_stage(run_, prof, seed, "rscen", "rscen", scenarios.EXTRA_R, scenarios.EXTRA_R_BY_ID, scenarios.MUT_R, workers)
 
 
+def stage_vscen(run_, prof, seed, workers=2):
+    """v0.3.8: escenarios concurrentes de las funciones nuevas (EXTRA_V: T-REV-*, T-ORG-B7, ...; criterio V-38)."""
+    return _scen_stage(run_, prof, seed, "vscen", "vscen", scenarios.EXTRA_V, scenarios.EXTRA_V_BY_ID, scenarios.MUT_V, workers)
+
+
 def stage_pscen(run_, prof, seed, workers=2):
     """v0.3.7 cierre D1: R2 C de M1 frente a la escritura del perfil por B7 (escenarios EXTRA_P, criterio V-P)."""
     return _scen_stage(run_, prof, seed, "pscen", "pscen", scenarios.EXTRA_P, scenarios.EXTRA_P_BY_ID, scenarios.MUT_P, workers)
@@ -403,7 +408,7 @@ def stage_coverage(run_, prof, seed):
 
 
 STAGES = [("behaviors", stage_behaviors), ("coverage", stage_coverage), ("deadlock", stage_deadlock), ("mutations", stage_mutations),
-          ("deterministic", stage_deterministic), ("kscen", stage_kscen), ("rscen", stage_rscen), ("pscen", stage_pscen), ("integrity", stage_integrity),
+          ("deterministic", stage_deterministic), ("kscen", stage_kscen), ("rscen", stage_rscen), ("pscen", stage_pscen), ("vscen", stage_vscen), ("integrity", stage_integrity),
           ("temporal", stage_temporal),
           ("int19", stage_int19), ("a1reg", stage_a1reg), ("race", stage_race),
           ("mix", stage_mix), ("starvation", stage_starvation), ("cost", stage_cost)]

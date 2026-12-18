@@ -481,10 +481,11 @@ class C8(Op):
 
 
 class B3(Op):
-    """Aceptar invitacion de clase: L(R1,C,org) L(R3,X,S) L(R4,C,K) L(R6,X,inv) [L(R7,X,inscripcion (K,S) si existe)] RD.
-    v0.3.7 (H9): la invitacion debe ser de K y de S, y org, S y K de la misma organizacion; si no, INVITATION_INVALID.
-    D3: la inscripcion queda active: creada (OK), reactivada (REACTIVATED), promovida desde pending (PROMOTED) o ya activa
-    (ALREADY_ENROLLED); en los cuatro casos la invitacion pasa a accepted."""
+    """Aceptar invitacion de clase (v0.3.8, DISENO_v038 §11.2): L(R1,C,org) L(R3,X,S) L(R4,C,K) L(R6,X,inv) [L(R7,X,(K,S))] HOLD.
+    Orden, con t el instante efectivo: 1 invitacion existe, pending (no accepted ni revoked), expires_at > t (DA-2), de K y de S;
+    2 relaciones: S estudiante active de org, K de org -> si no INVITATION_INVALID; 3 organizacion active -> si no
+    ORG_UNAVAILABLE; 4 clase active -> si no INVITATION_INVALID SIN consumir la invitacion. Exitos (D3): la inscripcion queda
+    active (OK, REACTIVATED, PROMOTED, ALREADY_ENROLLED) y la invitacion pasa a accepted. B3 no crea membresias (X2)."""
     name = "B3"
     def body(self, c):
         org, S, K, inv = self.p["org"], self.p["student"], self.p["klass"], self.p["invitation"]
@@ -494,12 +495,27 @@ class B3(Op):
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
         self.L_enr(c, K, [S])
         yield HOLD
+        t = self.clock(c)
+        self.t_effective = t
+        i = self.RD(c, "SELECT status, class_id, membership_id, expires_at > %s FROM invitations WHERE id=%s", (t, inv))
+        if not i:
+            self.reason = "missing"; return "INVITATION_INVALID"
+        if i[0][0] == "accepted":
+            self.reason = "consumed"; return "INVITATION_INVALID"
+        if i[0][0] == "revoked":
+            self.reason = "revoked"; return "INVITATION_INVALID"
+        if not i[0][3]:
+            self.reason = "expired"; return "INVITATION_INVALID"
         s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
-        i = self.RD(c, "SELECT status, class_id, membership_id FROM invitations WHERE id=%s", (inv,))
-        k = self.RD(c, "SELECT organization_id FROM classes WHERE id=%s", (K,))
-        if (not s or s[0][:2] != ("active", "student") or not i or i[0][0] != "pending" or not k
-                or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or str(k[0][0]) != str(org) or str(s[0][2]) != str(org)):
-            return "INVITATION_INVALID"
+        k = self.RD(c, "SELECT organization_id, status FROM classes WHERE id=%s", (K,))
+        if (not s or s[0][:2] != ("active", "student") or not k or str(i[0][1]) != str(K) or str(i[0][2]) != str(S)
+                or str(k[0][0]) != str(org) or str(s[0][2]) != str(org)):
+            self.reason = "mismatch"; return "INVITATION_INVALID"
+        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
+        if not o or o[0][0] != "active":
+            return "ORG_UNAVAILABLE"
+        if k[0][1] != "active":
+            self.reason = "class_not_active"; return "INVITATION_INVALID"      # sin consumir la invitacion
         res, _, _ = self.ensure_enrollment(c, K, S, "active", T_INV)
         self.enrollment_result = res
         c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (inv,))
@@ -509,29 +525,42 @@ class B3(Op):
 class B7(Op):
     """Finalizar activacion con clase (v0.3.8, DISENO_v038 §6): L(R2,X,P) L(R3,X,S) L(R4,C,K) L(R6,X,I) [L(R7,X,(K,S))] HOLD.
     Modelo X1: perfil 'provisioned' + membresia 'pending' = activacion pendiente (sustituye a D-4: 'pending' + 'suspended').
-    Orden (§6.1): 1 invitacion pending de S y K; 2 relaciones (S estudiante, S.user_id = P, K de la organizacion de S);
-    4 estado de la cuenta; 5 V13 global (otra membresia viva no pending de P -> INTERNAL); 6 V14; 8 escrituras P -> S -> I ->
-    inscripcion (P antes que S: T-V13-2 de S lee P active, escritura propia). Etapa 4: vencimiento/revocacion (DA-2) y R1 C +
-    organizacion activa (DA-3). Todas las causas de INVITATION_INVALID registran self.reason (no es contrato publico)."""
+    Bloqueos (DA-3): L(R1,C,organizacion de S) antes que R2; la organizacion se descubre sin bloqueo (columna inmutable).
+    Orden (§6.1), con t el instante efectivo tomado despues del ultimo bloqueo: 1 invitacion existe, pending (no accepted ni
+    revoked), expires_at > t (DA-2), de S y de K; 2 relaciones (S estudiante, S.user_id = P, K de la organizacion de S);
+    3 organizacion active -> si no ORG_UNAVAILABLE (DA-3); 4 estado de la cuenta; 5 V13 global; 6 V14; 7 clase archivada no se
+    rechaza (D5-d); 8 escrituras P -> S -> I -> inscripcion. Las causas de INVITATION_INVALID registran self.reason."""
     name = "B7"
     def body(self, c):
         prof, S, K, inv = self.p["profile"], self.p["student"], self.p["klass"], self.p["invitation"]
+        so = self.RD(c, "SELECT organization_id FROM memberships WHERE id=%s", (S,))   # descubrimiento sin bloqueo (inmutable)
+        if so:
+            self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (so[0][0],))
         self.L(c, "R2", "X", "SELECT id FROM profiles WHERE id=%s", (prof,))
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
         self.L_enr(c, K, [S])
         yield HOLD
-        i = self.RD(c, "SELECT status, class_id, membership_id FROM invitations WHERE id=%s", (inv,))
+        t = self.clock(c)                                     # instante efectivo, despues del ultimo bloqueo (T-2)
+        self.t_effective = t
+        i = self.RD(c, "SELECT status, class_id, membership_id, expires_at > %s FROM invitations WHERE id=%s", (t, inv))
         if not i:
             self.reason = "missing"; return "INVITATION_INVALID"
-        if i[0][0] != "pending":
+        if i[0][0] == "accepted":
             self.reason = "consumed"; return "INVITATION_INVALID"
+        if i[0][0] == "revoked":
+            self.reason = "revoked"; return "INVITATION_INVALID"
+        if not i[0][3]:
+            self.reason = "expired"; return "INVITATION_INVALID"
         s = self.RD(c, "SELECT status, role, organization_id, user_id, anonymized_at IS NOT NULL FROM memberships WHERE id=%s", (S,))
         k = self.RD(c, "SELECT organization_id FROM classes WHERE id=%s", (K,))
         if (not s or not k or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or s[0][1] != "student"
                 or str(s[0][3]) != str(prof) or str(k[0][0]) != str(s[0][2])):
             self.reason = "mismatch"; return "INVITATION_INVALID"
+        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (s[0][2],))
+        if not o or o[0][0] != "active":                      # paso 3 (DA-3)
+            return "ORG_UNAVAILABLE"
         st, anonymized = s[0][0], s[0][4]
         pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,))
         if not pf or pf[0][0] != "provisioned" or anonymized:
@@ -669,6 +698,47 @@ class M1(Op):
 
 
 # ---------------------------------------------------------------- auxiliares (no son operaciones del plan)
+class RevokeInvitation(Op):
+    """REVOKE_INV (v0.3.8 DA-2; B2 del maestro, auxiliar minima): L(R6,X,inv) HOLD; pending -> revoked (OK);
+    otro estado -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND."""
+    name = "REVOKE_INV"
+    def gate_key(self):
+        return "member", self.p["invitation"]
+    def body(self, c):
+        inv = self.p["invitation"]
+        self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
+        yield HOLD
+        i = self.RD(c, "SELECT status FROM invitations WHERE id=%s", (inv,))
+        if not i:
+            return "NOT_FOUND"
+        if i[0][0] != "pending":
+            return "INVALID_STATE_TRANSITION"
+        c.execute("UPDATE invitations SET status='revoked' WHERE id=%s", (inv,))
+        return "OK"
+
+
+class OrgUpdate(Op):
+    """ORG_UPDATE (auxiliar, DISENO_v038 §11.2): L(R1,X,org) HOLD; cambia el estado (active/suspended). Mismo estado ->
+    INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND. El modo de C6 se anade en la etapa 4b; no cambia max_students."""
+    name = "ORG_UPDATE"
+    def gate_key(self):
+        return "member", self.p["org"]
+    def body(self, c):
+        org, status = self.p["org"], self.p["status"]
+        if status not in ("active", "suspended"):
+            raise ValueError(f"ORG_UPDATE: estado no valido {status!r} (error del arnes, no un resultado)")
+        self.L(c, "R1", "X", "SELECT id FROM organizations WHERE id=%s", (org,))
+        yield HOLD
+        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
+        if not o:
+            return "NOT_FOUND"
+        if o[0][0] == status:
+            return "INVALID_STATE_TRANSITION"
+        c.execute("UPDATE organizations SET status=%s WHERE id=%s", (status, org))
+        return "OK"
+
+
+
 class TurnTerminator(Op):
     """Termina (confirma) un turno reservado SIN bloqueos R1-R7 (variante de CON-38): L(R8) L(R9). Modela la confirmacion de F5.
     v0.3.7 (H12): regla de F5 del maestro v0.3 ("turno reserved y vigente; si no, TURN_EXPIRED"), con el instante efectivo

@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
+from .ops import RevokeInvitation, OrgUpdate, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -451,7 +451,7 @@ def s_c8b7(c):
     c.execute("INSERT INTO classes (id, organization_id, teacher_membership_id, status) VALUES (%s,%s,%s,'active')", (x.K2b, x.O2, x.T2m))
     c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','pending')",
               (x.S2b, x.O2, x.prof_S1))
-    c.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (x.inv2, x.K2b, x.S2b))
+    c.execute("INSERT INTO invitations (id, class_id, membership_id, status, expires_at) VALUES (%s,%s,%s,'pending', now() + interval '1 day')", (x.inv2, x.K2b, x.S2b))
     return x
 
 
@@ -482,4 +482,57 @@ MUT_P = {
     # v0.3.8 etapa 3: C8 sin R2 (MUT-C8-R2) y sin la precondicion de perfil (MUT-V13-C8P), en R-C8-B7
     "MUT-C8-R2": dict(name="MUT-C8-R2", skip_t2=("R2",), required=["R-C8-B7"]),
     "MUT-V13-C8P": dict(name="MUT-V13-C8P", t2_params={"_mut_no_profile_check": True}, required=["R-C8-B7"]),
+}
+
+
+
+# ================================================================== v0.3.8: escenarios concurrentes de la etapa 4 (etapa vscen)
+# Convencion de Scn: en el orden A empieza T2 y T1 espera en el paso indicado; en el orden B empieza T1 y espera T2.
+def s_rev_b7(c):
+    x = F.base(c); F.make_pending_activation(c, x); F.add_invitation(c, x); return x
+
+
+def s_rev_b3(c):
+    x = F.base(c); F.add_invitation(c, x); return x
+
+
+def _post_v(want_by_order, reads):
+    """Post generico: reads(c, x) -> lista de valores; want_by_order[order] -> lista esperada; ademas V1-V14 de la organizacion."""
+    from . import verify
+    def f(c, x, order, o1, o2):
+        got = reads(c, x); want = want_by_order[order]
+        errs = [] if got == want else [f"post: {got}, esperado {want}"]
+        v = verify.run_v(c, org=x.org)
+        if not verify.v_clean(v):
+            errs.append(f"post: V {verify.v_summary(v)}")
+        return errs
+    return f
+
+
+_r_b7 = lambda c, x: [_one(c, "SELECT status FROM invitations WHERE id=%s", x.inv),
+                      _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1)]
+_r_b3 = lambda c, x: [_one(c, "SELECT status FROM invitations WHERE id=%s", x.inv),
+                      _cnt(c, "SELECT count(*) FROM class_enrollments WHERE student_membership_id=%s", x.S1)]
+_r_org = lambda c, x: [_one(c, "SELECT status FROM organizations WHERE id=%s", x.org),
+                       _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1)]
+_REV = lambda x, skip=(): RevokeInvitation(invitation=x.inv, skip=skip)
+_ORGS = lambda x, skip=(): OrgUpdate(org=x.org, status="suspended", skip=skip)
+
+EXTRA_V = [
+    Scn("T-REV-B7", s_rev_b7, _B7, _S1, {"A": A("INVALID_STATE_TRANSITION", "OK"), "B": A("OK", "INVITATION_INVALID")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["accepted", "active"], "B": ["revoked", "provisioned"]}, _r_b7),
+        t1=_REV, note="DA-2: R6 X serializa REVOKE_INV y B7. A: B7 acepta y la revocacion llega tarde; B: revocada antes, B7 ve revoked"),
+    Scn("T-REV-B3", s_rev_b3, _B3, _S1, {"A": A("INVALID_STATE_TRANSITION", "OK"), "B": A("OK", "INVITATION_INVALID")},
+        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["accepted", 1], "B": ["revoked", 0]}, _r_b3),
+        t1=_REV, note="DA-2: como T-REV-B7, con B3"),
+    Scn("T-ORG-B7", s_rev_b7, _B7, _S1, {"A": A("OK", "OK"), "B": A("OK", "ORG_UNAVAILABLE")},
+        {"A": ("T1", "R1"), "B": ("T2", "R1")}, _post_v({"A": ["suspended", "active"], "B": ["suspended", "provisioned"]}, _r_org),
+        t1=_ORGS, note="DA-3: B7 toma R1 C de la organizacion de S. A: B7 activa y la suspension espera; B: suspendida antes, "
+                       "B7 espera en R1 y responde ORG_UNAVAILABLE"),
+]
+EXTRA_V_BY_ID = {x.id: x for x in EXTRA_V}
+MUT_V = {
+    "MUT-REV-B7-R6": dict(name="MUT-REV-B7-R6", skip_t2=("R6",), required=["T-REV-B7"]),
+    "MUT-REV-B3-R6": dict(name="MUT-REV-B3-R6", skip_t2=("R6",), required=["T-REV-B3"]),
+    "MUT-ORG-B7": dict(name="MUT-ORG-B7", skip_t2=("R1",), required=["T-ORG-B7"]),
 }

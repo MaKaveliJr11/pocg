@@ -8,7 +8,7 @@ exito) con un estado final que no lo respalda es un fallo ('resultado OK enganos
 import traceback
 from . import fixtures as F, verify
 from .harness import PASS, FAIL, INCONCLUSIVE
-from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch
+from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate
 
 
 def _one(c, sql, *a):
@@ -382,6 +382,74 @@ case("I-M1-suspended-active", "v0.3.8 §11.1: suspended + target active -> REACT
      lambda c: (lambda x: (c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)), x)[1])(_world(c, None)),
      lambda x: [(M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, target_status="active"), "REACTIVATED")],
      lambda c, x: [("membresia", _st(c, x.S1), "active")])
+
+
+# --- v0.3.8 etapa 4a: invitaciones con vencimiento y revocacion (DA-2), organizacion activa (DA-3), REVOKE_INV y ORG_UPDATE
+# (docs/DISENO_v038.md §5, §6.3, §11.2). Identificadores B7-n de la matriz del diseno.
+def _w4(e=None, b7=True, expires="now() + interval '1 day'", inv_status="pending", org="active", klass="active"):
+    def f(c):
+        x = _world(c, e, b7=b7)
+        F.add_invitation(c, x, expires=expires, status=inv_status)
+        if org != "active":
+            c.execute("UPDATE organizations SET status=%s WHERE id=%s", (org, x.org))
+        if klass != "active":
+            c.execute("UPDATE classes SET status=%s WHERE id=%s", (klass, x.K1))
+        return x
+    return f
+
+
+_EXPIRED = "now() - interval '1 minute'"
+_B3 = lambda x: _op(x, B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv))
+_NO_WRITES_B3 = lambda c, x: [("invitacion", _inv(c, x.inv), "pending"), ("inscripciones", _nenr(c, x.S1), 0)]
+
+case("I-B7-5", "v0.3.8 B7-5 (D5-d): clase archivada no impide activar", _w4(klass="archived"),
+     lambda x: [(_B7(x), "OK")],
+     lambda c, x: [("perfil", _pf(c, x.prof_S1), "active"), ("inscripcion", _enr(c, x.K1, x.S1), "active"),
+                   ("invitacion", _inv(c, x.inv), "accepted")])
+case("N-B7-6", "v0.3.8 B7-6: invitacion inexistente -> missing", lambda c: _world(c, None, b7=True),
+     lambda x: [(_op(x, B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=F.U())), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "missing"), ("perfil", _pf(c, x.prof_S1), "provisioned")])
+case("N-B7-8", "v0.3.8 B7-8 (DA-2): invitacion vencida -> expired", _w4(expires=_EXPIRED),
+     lambda x: [(_B7(x), "INVITATION_INVALID")], lambda c, x: [("motivo", x.op.reason, "expired")] + _NO_WRITES_B7(c, x))
+case("N-B7-9", "v0.3.8 B7-9 (DA-2): invitacion revocada -> revoked", _w4(inv_status="revoked"),
+     lambda x: [(_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "revoked"), ("perfil", _pf(c, x.prof_S1), "provisioned"),
+                   ("invitacion", _inv(c, x.inv), "revoked"), ("inscripciones", _nenr(c, x.S1), 0)])
+case("N-B7-10", "v0.3.8 B7-10: reintento tras el exito -> consumed (E, no I)", _w4(),
+     lambda x: [(_B7(x), "OK"), (_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo del reintento", x.op.reason, "consumed"), ("perfil", _pf(c, x.prof_S1), "active"),
+                   ("invitacion", _inv(c, x.inv), "accepted")])
+case("N-B7-11", "v0.3.8 B7-11 (DA-3): organizacion suspendida -> ORG_UNAVAILABLE", _w4(org="suspended"),
+     lambda x: [(_B7(x), "ORG_UNAVAILABLE")], _NO_WRITES_B7)
+case("N-B7-12", "v0.3.8 B7-12: organizacion suspendida y clase archivada -> ORG_UNAVAILABLE", _w4(org="suspended", klass="archived"),
+     lambda x: [(_B7(x), "ORG_UNAVAILABLE")], _NO_WRITES_B7)
+case("N-B7-13", "v0.3.8 B7-13: vencida y clase archivada -> expired (el paso 1 va antes)", _w4(expires=_EXPIRED, klass="archived"),
+     lambda x: [(_B7(x), "INVITATION_INVALID")], lambda c, x: [("motivo", x.op.reason, "expired")] + _NO_WRITES_B7(c, x))
+
+case("N-B3-expired", "v0.3.8 §11.2 (DA-2): B3 con invitacion vencida", _w4(b7=False, expires=_EXPIRED),
+     lambda x: [(_B3(x), "INVITATION_INVALID")], lambda c, x: [("motivo", x.op.reason, "expired")] + _NO_WRITES_B3(c, x))
+case("N-B3-revoked", "v0.3.8 §11.2 (DA-2): B3 con invitacion revocada", _w4(b7=False, inv_status="revoked"),
+     lambda x: [(_B3(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "revoked"), ("inscripciones", _nenr(c, x.S1), 0)])
+case("N-B3-org", "v0.3.8 §11.2: B3 con organizacion suspendida -> ORG_UNAVAILABLE", _w4(b7=False, org="suspended"),
+     lambda x: [(_B3(x), "ORG_UNAVAILABLE")], _NO_WRITES_B3)
+case("N-B3-class", "v0.3.8 §11.2: B3 con clase archivada -> INVITATION_INVALID sin consumir", _w4(b7=False, klass="archived"),
+     lambda x: [(_B3(x), "INVITATION_INVALID")], lambda c, x: [("motivo", x.op.reason, "class_not_active")] + _NO_WRITES_B3(c, x))
+
+case("I-REVOKE-INV", "v0.3.8 DA-2: REVOKE_INV pending -> revoked; repetir -> INVALID_STATE_TRANSITION; B7 despues -> revoked",
+     _w4(),
+     lambda x: [(RevokeInvitation(invitation=x.inv), "OK"), (RevokeInvitation(invitation=x.inv), "INVALID_STATE_TRANSITION"),
+                (_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("invitacion", _inv(c, x.inv), "revoked"), ("motivo de B7", x.op.reason, "revoked"),
+                   ("perfil", _pf(c, x.prof_S1), "provisioned")])
+case("N-REVOKE-INV", "v0.3.8 DA-2: REVOKE_INV de una invitacion aceptada o inexistente", _w4(b7=False, inv_status="accepted"),
+     lambda x: [(RevokeInvitation(invitation=x.inv), "INVALID_STATE_TRANSITION"), (RevokeInvitation(invitation=F.U()), "NOT_FOUND")],
+     lambda c, x: [("invitacion", _inv(c, x.inv), "accepted")])
+case("I-ORG-UPDATE", "v0.3.8 §11.2: ORG_UPDATE suspender, repetir, reactivar; inexistente -> NOT_FOUND",
+     lambda c: _world(c, None),
+     lambda x: [(OrgUpdate(org=x.org, status="suspended"), "OK"), (OrgUpdate(org=x.org, status="suspended"), "INVALID_STATE_TRANSITION"),
+                (OrgUpdate(org=x.org, status="active"), "OK"), (OrgUpdate(org=F.U(), status="suspended"), "NOT_FOUND")],
+     lambda c, x: [("organizacion", _one(c, "SELECT status FROM organizations WHERE id=%s", x.org), "active")])
 
 def _orgs(x):
     return [x.org] + ([x.orgB] if hasattr(x, "orgB") else [])

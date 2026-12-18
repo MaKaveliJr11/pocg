@@ -17,7 +17,7 @@ import array, hashlib, os, random, re, threading, time, traceback, uuid
 import psycopg
 from . import config, db, det, fixtures as F, verify, ops as OPS
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate
 from .scenarios import Scn, p39, BY_ID
 
 # ------------------------------------------------------------------ 1. matriz (de C.5)
@@ -33,7 +33,8 @@ SPEC = {
     "C7": [("R3", "C", "student"), ("R4", "C", "klass")],
     "C8": [("R2", "C", "profile_of_student"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],   # v0.3.8 DA-1
     "B3": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
-    "B7": [("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
+    "B7": [("R1", "C", "org_of_student"), ("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"),
+           ("R6", "X", "invitation")],   # v0.3.8 DA-3: R1 C de la organizacion de S
     "F1": [("R1", "C", "org"), ("R3", "C", "student"), ("R4", "C", "klass"), ("R5", "C", "assignment"),
            ("R7", "C", "enrollment"), ("R8", "X", "conversation_of")],
     # auxiliares de la mezcla (no son operaciones del plan, pero crean o cambian P1/P2)
@@ -50,13 +51,18 @@ SPEC = {
     "C6_re": [("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "code"), ("R7", "X", "pair_enrollment")],
     "C7_re": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "pair_enrollment")],
     "B3_re": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
-    "B7_re": [("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+    "B7_re": [("R1", "C", "org_of_student"), ("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"),
+              ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+    # v0.3.8 auxiliares: REVOKE_INV (DA-2) y ORG_UPDATE
+    "REVOKE_INV": [("R6", "X", "invitation")],
+    "ORG_UPDATE": [("R1", "X", "org")],
     "M1_class_re": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass"),
                     ("R7", "X", "m1_pair_enrollments")],
 }
 OP_CLASS = {"E8a_student": E8a, "E8a_teacher": E8a, "C1": C1, "C3": C3, "C4": C4, "C6": C6, "C7": C7, "C8": C8, "B3": B3,
             "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll,
-            "M1": M1, "M1_class": M1, "C6_re": C6, "C7_re": C7, "B3_re": B3, "B7_re": B7, "M1_class_re": M1}
+            "M1": M1, "M1_class": M1, "C6_re": C6, "C7_re": C7, "B3_re": B3, "B7_re": B7, "M1_class_re": M1,
+            "REVOKE_INV": RevokeInvitation, "ORG_UPDATE": OrgUpdate}
 EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED/CREATED",
                    "C6_re": "REACTIVATED_PENDING", "C7_re": "REACTIVATED", "B3_re": "REACTIVATED", "B7_re": "REACTIVATED",
                    "M1_class_re": "ALREADY_MEMBER/REACTIVATED"}   # resto: OK
@@ -76,6 +82,7 @@ GUARD_EXPECTED = {
     ("B3_re", "R3"), ("B3_re", "R4"), ("B3_re", "R6"), ("B3_re", "R7"),
     ("B7_re", "R2"), ("B7_re", "R3"), ("B7_re", "R4"), ("B7_re", "R6"), ("B7_re", "R7"),
     ("M1_class_re", "R3"), ("M1_class_re", "R4"), ("M1_class_re", "R7"),
+    ("REVOKE_INV", "R6"), ("ORG_UPDATE", "R1"),   # v0.3.8: R6 X protege el UPDATE de invitations; R1 X el de organizations
 }
 # Escrituras DECLARADAS por operacion (tabla, operacion). v0.3.6: la auditoria D6 (tools/xaudit_dynamic.py) las contrasta con las
 # escrituras REGISTRADAS por un disparador instalado desde el catalogo (fuente independiente de SPEC).
@@ -95,13 +102,15 @@ WRITES = {
     "B3_re": {("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
     "B7_re": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "UPDATE"), ("invitations", "UPDATE")},
     "M1_class_re": {("memberships", "UPDATE"), ("class_enrollments", "UPDATE")},   # D6 (v0.3.7) detecto la omision del UPDATE de memberships
+    "REVOKE_INV": {("invitations", "UPDATE")}, "ORG_UPDATE": {("organizations", "UPDATE")},
 }
 # (rango, subespacio) de la clave de cada recurso de SPEC: la tabla del recurso decide el subespacio (R6: invitacion 1, codigo 2).
 RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1), "new_teacher": (3, 1), "student": (3, 1),
           "m1_members": (3, 1), "slot": SLOT_NS, "klass": (4, 1), "classes_of_member": (4, 1), "assignment": (5, 1),
           "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
           "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1),
-          "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1), "profile_of_student": (2, 1)}
+          "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1), "profile_of_student": (2, 1),
+          "org_of_student": (1, 1)}
 
 
 def _ids(c, sql, *a):
@@ -120,6 +129,7 @@ RESOLVE = {
     "conversation_of": lambda c, p: _ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                                          p["assignment"], p["student"]),   # el fixture de F1 la crea antes (F1: ON CONFLICT DO NOTHING)
     "slot": lambda c, p: [("slot", p["org"], p["profile"])],
+    "org_of_student": lambda c, p: _ids(c, "SELECT organization_id FROM memberships WHERE id=%s", p["student"]),
     "profile_of_student": lambda c, p: [u for u in _ids(c, "SELECT user_id FROM memberships WHERE id=%s", p["student"]) if u is not None],
     "pair_enrollment": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s",
                                          p["klass"], p["student"]),
@@ -161,6 +171,8 @@ def _fixture(c, opname):
     if opname == "TURN_END":
         cv = F.add_conversation(c, x, x.S1); return dict(conversation=cv, turn=F.add_turn(c, cv, "reserved"))
     if opname == "F7": return dict(student=x.S1, klass=x.K1)
+    if opname == "REVOKE_INV": F.add_invitation(c, x); return dict(invitation=x.inv)
+    if opname == "ORG_UPDATE": return dict(org=x.org, status="suspended")
     if opname in ("M1", "M1_class"):       # usuario nuevo sin membresia en la organizacion: ruta CREATED
         prof = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (prof,))
         p = dict(org=x.org, profile=prof, new_id=F.U())

@@ -47,10 +47,11 @@ def add_code(c, x, klass=None):
               (x.code, klass or x.K1))
 
 
-def add_invitation(c, x, klass=None, member=None):
+def add_invitation(c, x, klass=None, member=None, expires="now() + interval '1 day'", status="pending"):
+    """v0.3.8 DA-2: expires_at obligatorio (por defecto, vigente un dia: DISENO_v038 §15)."""
     x.inv = U()
-    c.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')",
-              (x.inv, klass or x.K1, member or x.S1))
+    c.execute(f"INSERT INTO invitations (id, class_id, membership_id, status, expires_at) VALUES (%s,%s,%s,%s,{expires})",
+              (x.inv, klass or x.K1, member or x.S1, status))
 
 
 def add_enrollment(c, x, student, klass, status="active"):

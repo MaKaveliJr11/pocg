@@ -30,7 +30,7 @@ DEPENDS = {
     "deterministic": ["C9-1", "C9-2", "C9-3", "C9-4", "C9-5"], "race": ["C9-1", "C9-3"], "mix": ["C9-3", "Mezcla"],
     "starvation": ["C9-3", "C9-7"], "int19": ["C9-6"], "coverage": ["V-ADV-1", "V-ADV-2", "V-ADV-3"],
     "kscen": ["V-K1", "V-K2"], "temporal": ["V-T"], "a1reg": ["V-A1"],
-    "rscen": ["V-R"], "pscen": ["V-P"], "integrity": ["V-I"],
+    "rscen": ["V-R"], "pscen": ["V-P"], "vscen": ["V-38"], "integrity": ["V-I"],
 }
 
 
@@ -235,6 +235,24 @@ def compute(prof, S, current_harness=None):
                     and set(ps["mutations"]) == set(_SC.MUT_P))
             crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
                                  f"{ {mn: m['all_required_detected'] for mn, m in ps['mutations'].items()} }",
+                                 invalid=inval and [f"mutacion no detectada: {inval}"])
+        # ---- v0.3.8: escenarios concurrentes de las funciones nuevas (V-38)
+        vs = S.get("vscen")
+        label = "V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones)"
+        if not vs:
+            crit[label] = _grade(0, 0, False, False)
+        else:
+            from . import scenarios as _SC
+            sids = [x.id for x in _SC.EXTRA_V]
+            cells = {k: v for k, v in vs["cells"].items() if k.split("/")[0] in sids}
+            f = [f"{k}: {v['failures']}" for k, v in cells.items() if v["FAIL"]]
+            i = [k for k, v in cells.items() if v["INCONCLUSIVE"]]
+            inval = [mn for mn, m in vs["mutations"].items() if not m["all_required_detected"]]
+            need = [f"{x.id}/{o}" for x in _SC.EXTRA_V for o in (("race",) if x.race_only else ("A", "B", "race"))]
+            comp = (prof.complete and vs["reps_per_order"] >= 200 and vs["race_reps"] >= 10000 and all(k in cells for k in need)
+                    and set(vs["mutations"]) == set(_SC.MUT_V))
+            crit[label] = _grade(f, i, comp, True, f"celdas={ {k: (v['PASS'], v['n']) for k, v in cells.items()} }; mutaciones detectadas="
+                                 f"{ {mn: m['all_required_detected'] for mn, m in vs['mutations'].items()} }",
                                  invalid=inval and [f"mutacion no detectada: {inval}"])
         it_ = S.get("integrity")
         label = "V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales)"
