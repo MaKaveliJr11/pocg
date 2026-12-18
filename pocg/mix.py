@@ -20,9 +20,9 @@ ALLOWED = {
     # NOT_FOUND no se admite en UNENROLL ni en TURN_END: la mezcla solo les pasa pares coherentes (seria un defecto).
     "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED_PENDING"},
     "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED"},
-    "C8": {"OK", "NOT_FOUND", "ENROLLMENT_INVALID"},
+    "C8": {"OK", "NOT_FOUND", "INVALID_STATE_TRANSITION"},   # v0.3.8 R-2
     "B3": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED"},
-    "B7": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED"},
+    "B7": {"OK", "INVITATION_INVALID", "PROMOTED", "REACTIVATED"},   # v0.3.8: ALREADY_ENROLLED ya no es alcanzable (V14)
     "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK", "INVALID_STATE_TRANSITION"},
     "TURN_END": {"OK", "NOT_RESERVED", "TURN_EXPIRED"},
     "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ROLE_MISMATCH"},
@@ -144,8 +144,8 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
     if kind == "B7":
         s, prof, inv = F.U(), F.U(), F.U(); k = _pick(w, w.classes, rng)
         with fx.transaction():   # B5 (no modelada) crea la cuenta aprovisionada: datos auxiliares
-            fx.execute("INSERT INTO profiles VALUES (%s,'pending')", (prof,))
-            fx.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','suspended')", (s, w.org, prof))
+            fx.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (prof,))   # v0.3.8 X1 (antes 'pending' + 'suspended')
+            fx.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','pending')", (s, w.org, prof))
             fx.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (inv, k, s))
         o = B7(profile=prof, student=s, klass=k, invitation=inv, label_steps=False); out = run(o)
         if out["result"] == "OK":

@@ -5,7 +5,7 @@ import psycopg
 from . import config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SQL_ORDER = ["schema.sql", "v038_states.sql", "v13_permanent.sql", "guard_advisory.sql"]
+SQL_ORDER = ["schema.sql", "v13_permanent.sql", "guard_advisory.sql"]   # etapa 3: X1 integrado en schema.sql
 
 
 def _sql(name):
@@ -13,11 +13,10 @@ def _sql(name):
         return f.read()
 
 
-def install_schema(schema, with_guard=True, with_v13=True, with_v038_states=True):
+def install_schema(schema, with_guard=True, with_v13=True):
     """El superusuario crea el esquema con propietario pocg_owner; todo lo demas se instala con SET ROLE pocg_owner,
     asi que el propietario de tablas, funciones y disparadores es pocg_owner (nunca un rol con login).
-    Etapa 2: el arnes v0.3.7 instala con with_v038_states=False y with_v13=False (estados y semantica de v0.3.7, sin cambios
-    de comportamiento); los estados X1 y T-V13 entran en el arnes en la etapa 3, junto con las operaciones nuevas."""
+    Etapa 3: estados X1 en schema.sql y T-V13 instalado por defecto (with_v13=False solo para controles negativos)."""
     with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
         a.execute(f"CREATE SCHEMA {schema} AUTHORIZATION pocg_owner")
         with a.transaction():
@@ -27,8 +26,6 @@ def install_schema(schema, with_guard=True, with_v13=True, with_v038_states=True
                 if name == "guard_advisory.sql" and not with_guard:
                     continue
                 if name == "v13_permanent.sql" and not with_v13:
-                    continue
-                if name == "v038_states.sql" and not with_v038_states:
                     continue
                 a.execute(_sql(name))
             a.execute(_sql("grants_v038.sql").replace("{schema}", schema))

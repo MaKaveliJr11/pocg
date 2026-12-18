@@ -31,7 +31,7 @@ SPEC = {
     "C4": [("R3", "C", "new_teacher"), ("R4", "X", "klass")],
     "C6": [("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "code")],
     "C7": [("R3", "C", "student"), ("R4", "C", "klass")],
-    "C8": [("R3", "X", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],
+    "C8": [("R2", "C", "profile_of_student"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],   # v0.3.8 DA-1
     "B3": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
     "B7": [("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
     "F1": [("R1", "C", "org"), ("R3", "C", "student"), ("R4", "C", "klass"), ("R5", "C", "assignment"),
@@ -83,7 +83,8 @@ WRITES = {
     "E8a_student": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")}, "E8a_teacher": {("memberships", "UPDATE")},
     "C1": {("classes", "INSERT")}, "C3": {("classes", "UPDATE")}, "C4": {("classes", "UPDATE")},
     "C6": {("class_enrollments", "INSERT"), ("class_join_codes", "UPDATE")}, "C7": {("class_enrollments", "INSERT")},
-    "C8": {("class_enrollments", "UPDATE")}, "B3": {("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
+    "C8": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")},   # v0.3.8: C8 activa S si esta pending (C8-2)
+    "B3": {("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
     "B7": {("profiles", "UPDATE"), ("memberships", "UPDATE"), ("class_enrollments", "INSERT"), ("invitations", "UPDATE")},
     "F1": {("conversations", "INSERT"), ("help_turns", "INSERT")}, "ARCHIVE": {("classes", "UPDATE")},
     "UNENROLL": {("class_enrollments", "UPDATE")}, "TURN_END": {("help_turns", "UPDATE")}, "F7": set(),
@@ -100,7 +101,7 @@ RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1),
           "m1_members": (3, 1), "slot": SLOT_NS, "klass": (4, 1), "classes_of_member": (4, 1), "assignment": (5, 1),
           "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
           "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1),
-          "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1)}
+          "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1), "profile_of_student": (2, 1)}
 
 
 def _ids(c, sql, *a):
@@ -119,6 +120,7 @@ RESOLVE = {
     "conversation_of": lambda c, p: _ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                                          p["assignment"], p["student"]),   # el fixture de F1 la crea antes (F1: ON CONFLICT DO NOTHING)
     "slot": lambda c, p: [("slot", p["org"], p["profile"])],
+    "profile_of_student": lambda c, p: [u for u in _ids(c, "SELECT user_id FROM memberships WHERE id=%s", p["student"]) if u is not None],
     "pair_enrollment": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s",
                                          p["klass"], p["student"]),
     "m1_pair_enrollments": lambda c, p: _ids(c, "SELECT e.id FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
@@ -149,8 +151,7 @@ def _fixture(c, opname):
     if opname == "B3": F.add_invitation(c, x); return dict(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv)
     if opname == "B7":
         F.add_invitation(c, x)
-        c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
-        c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+        F.make_pending_activation(c, x)
         return dict(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv)
     if opname == "F1":
         F.add_conversation(c, x, x.S1)
@@ -174,8 +175,7 @@ def _fixture(c, opname):
         if opname == "B3_re": F.add_invitation(c, x); return dict(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv)
         if opname == "B7_re":
             F.add_invitation(c, x)
-            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
-            c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+            F.make_pending_activation(c, x)
             return dict(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv)
         if opname == "M1_class_re": return dict(org=x.org, profile=x.prof_S1, new_id=F.U(), klass=x.K1)
     raise ValueError(opname)
@@ -509,7 +509,7 @@ def col_schema_setup(run_):
     from . import install
     with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
         a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
-    install.install_schema(aux, with_guard=True, with_v13=False, with_v038_states=False)   # v0.3.8 etapa 2: roles
+    install.install_schema(aux, with_guard=True)   # v0.3.8: roles, X1 y T-V13
     with db.connect(aux, "col-setup", role="owner") as c:
         c.execute(f"CREATE OR REPLACE FUNCTION pocg_h56(t text) RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE "
                   f"AS $$ SELECT ('x' || substr(md5(t), 1, 14))::bit(56)::bigint & {(1 << COL_BITS) - 1} $$")

@@ -123,7 +123,7 @@ class Run:
     def setup_schema(self):
         # v0.3.8 etapa 2 (DR6-1): propietario pocg_owner y privilegios por rol (sql/grants_v038.sql).
         from . import install, ops
-        install.install_schema(self.schema, with_guard=(ops.MECH == "advisory"), with_v13=False, with_v038_states=False)
+        install.install_schema(self.schema, with_guard=(ops.MECH == "advisory"))   # etapa 3: X1 + T-V13
 
     def truncate(self):
         with db.connect(self.schema, "truncate", role="fixture") as c:

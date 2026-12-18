@@ -29,6 +29,17 @@ _Q = {
  "V9": ("SELECT v.id FROM conversations v JOIN memberships m ON m.id = v.student_membership_id "
         "JOIN assignments a ON a.id = v.assignment_id JOIN classes k ON k.id = a.class_id "
         "WHERE k.organization_id <> m.organization_id{w}"),
+
+ # V13 (v0.3.8, DISENO_v038 §1): un perfil que no esta 'active' (provisioned o inexistente) no tiene membresias vivas que no
+ # esten 'pending'. Es la consulta V13-AUDIT (§16). Las membresias con user_id nulo quedan fuera (L-NULL, DR7-2).
+ "V13": ("SELECT m.id, m.user_id FROM memberships m LEFT JOIN profiles p ON p.id = m.user_id "
+         "WHERE m.user_id IS NOT NULL AND m.anonymized_at IS NULL AND m.status <> 'pending' "
+         "AND (p.id IS NULL OR p.account_status <> 'active'){w}"),
+ # V14 (v0.3.8): coherencia membresia/inscripcion. Membresia 'pending' sin inscripciones 'active'; membresia 'removed' sin
+ # inscripciones 'pending' ni 'active' (una 'suspended' puede conservarlas: DA-6).
+ "V14": ("SELECT m.id, e.id FROM memberships m JOIN class_enrollments e ON e.student_membership_id = m.id "
+         "WHERE ((m.status = 'pending' AND e.status = 'active') "
+         "OR (m.status = 'removed' AND e.status IN ('pending','active'))){w}"),
 }
 
 

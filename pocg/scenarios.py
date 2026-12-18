@@ -44,9 +44,8 @@ def s37(variant):
         F.add_invitation(c, x)
         if variant == "c":          # inscripcion pending de S1 preparada para C8
             x.E = F.add_enrollment(c, x, x.S1, x.K1, "pending")
-        if variant == "e":          # activacion pendiente (D-4): membresia 'suspended' y perfil 'pending'
-            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
-            c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+        if variant == "e":          # activacion pendiente (v0.3.8 X1): perfil nuevo 'provisioned' y membresia 'pending'
+            F.make_pending_activation(c, x)
         return x
     return f
 
@@ -116,7 +115,7 @@ def p37d(c, x, order, o1, o2):
 def p37e(c, x, order, o1, o2):
     n = _cnt(c, "SELECT count(*) FROM class_enrollments WHERE student_membership_id=%s", x.S1)
     pf = _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1)
-    want = (1, "active") if order == "A" else (0, "pending")
+    want = (1, "active") if order == "A" else (0, "provisioned")   # v0.3.8 X1: 'pending' -> 'provisioned'
     return [] if (n, pf) == want else [f"post: (inscripciones, perfil)=({n},{pf}), esperado {want}"]
 
 
@@ -293,8 +292,7 @@ def s_r(state, code=False, inv=False, b7=False, other_org=False):
         if code: F.add_code(c, x)
         if inv: F.add_invitation(c, x)
         if b7:
-            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
-            c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+            F.make_pending_activation(c, x)
         x.NEW = F.U()
         if other_org:          # estudiante SB de OTRA organizacion
             x.orgB, x.SB = F.U(), F.U()
@@ -355,8 +353,10 @@ EXTRA_R = [
         note="D1: activa -> exito idempotente sin gastar uso; retirada -> pending gastando un uso"),
     Scn("R-UN-B3", s_r("active", inv=True), _B3, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED")},
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "active"}, inv={"A": "accepted", "B": "accepted"}), t1=_UN),
-    Scn("R-UN-B7", s_r("active", inv=True, b7=True), _B7, _S1, {"A": A("OK", "ALREADY_ENROLLED"), "B": A("OK", "REACTIVATED")},
-        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "active"}, inv={"A": "accepted", "B": "accepted"}), t1=_UN),
+    Scn("R-UN-B7", s_r("pending", inv=True, b7=True), _B7, _S1, {"A": A("OK", "PROMOTED"), "B": A("OK", "REACTIVATED")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, pr({"A": "removed", "B": "active"}, inv={"A": "accepted", "B": "accepted"}), t1=_UN,
+        note="v0.3.8 (DISENO_v038 §15): S pending + perfil provisioned + inscripcion PENDING (con la inscripcion active, S "
+             "pending violaria V14 y B7 responde INTERNAL). A: B7 promueve y UNENROLL retira; B: UNENROLL retira y B7 reactiva"),
     # dos reinscripciones simultaneas de la misma fila retirada
     Scn("R-RE-C7C7", s_r("removed"), _C7, _S1, {"A": A("ALREADY_ENROLLED", "REACTIVATED"), "B": A("REACTIVATED", "ALREADY_ENROLLED")},
         {"A": ("T1", "R7"), "B": ("T2", "R7")}, pr({"A": "active", "B": "active"}), t1=_C7,
@@ -429,15 +429,57 @@ def pp(o2_by_order):
 
 _M1p = lambda target: (lambda x: M1(org=x.O2, profile=x.prof_S1, new_id=x.NEW, target_status=target))
 EXTRA_P = [
-    Scn("P-B7-M1s", s_p, _M1p("suspended"), _S1, {"A": A("OK", "CREATED"), "B": A("OK", "PROFILE_INVALID")},
-        {"A": ("T1", "R2"), "B": ("T2", "R2")}, pp({"A": "suspended", "B": None}), t1=_B7,
-        note="M1 suspended (B5) exige perfil pending. A: M1 decide CREATED y B7 espera en R2 hasta su commit. "
-             "B: B7 activa el perfil y M1 espera en R2; relee active -> PROFILE_INVALID"),
+    Scn("P-B7-M1s", s_p, _M1p("pending"), _S1, {"A": A("OK", "CREATED"), "B": A("OK", "CREATED")},
+        {"A": ("T1", "R2"), "B": ("T2", "R2")}, pp({"A": "pending", "B": "pending"}), t1=_B7,
+        note="v0.3.8 §11.1: M1 pending (B5) admite perfil provisioned o active, asi que el resultado ya no depende del orden; "
+             "sigue exigiendo la espera en R2 (orden A: B7 espera a M1; orden B: M1 espera a B7). El identificador se conserva"),
     Scn("P-B7-M1a", s_p, _M1p("active"), _S1, {"A": A("OK", "PROFILE_INVALID"), "B": A("OK", "CREATED")},
         {"A": ("T1", "R2"), "B": ("T2", "R2")}, pp({"A": None, "B": "active"}), t1=_B7,
         note="M1 active exige perfil active. A: M1 ve pending -> PROFILE_INVALID y B7 espera. B: M1 espera a B7 y relee active -> CREATED"),
 ]
+
+
+# v0.3.8 etapa 3 (DISENO_v038 §10 y §22.1): R-C8-B7. Usuario U con perfil P provisioned; S1 pending en O1 con E pending en K1;
+# S2 pending en O2 con invitacion de activacion en K2. T1 = B7(S2), T2 = C8(S1, K1, E). Unica clave comun: R2 de P.
+def s_c8b7(c):
+    x = F.base(c)
+    F.make_pending_activation(c, x)                                   # P provisioned, S1 pending
+    x.E = F.add_enrollment(c, x, x.S1, x.K1, "pending")
+    x.O2, x.T2m, x.K2b, x.S2b, x.inv2 = F.U(), F.U(), F.U(), F.U(), F.U()
+    c.execute("INSERT INTO organizations VALUES (%s,'active')", (x.O2,))
+    c.execute("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'teacher','active')", (x.T2m, x.O2))
+    c.execute("INSERT INTO classes (id, organization_id, teacher_membership_id, status) VALUES (%s,%s,%s,'active')", (x.K2b, x.O2, x.T2m))
+    c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','pending')",
+              (x.S2b, x.O2, x.prof_S1))
+    c.execute("INSERT INTO invitations (id, class_id, membership_id, status) VALUES (%s,%s,%s,'pending')", (x.inv2, x.K2b, x.S2b))
+    return x
+
+
+def p_c8b7(c, x, order, o1, o2):
+    from . import verify
+    got = [_one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1),
+           _one(c, "SELECT status FROM memberships WHERE id=%s", x.S2b),
+           _one(c, "SELECT status FROM memberships WHERE id=%s", x.S1),
+           _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E)]
+    want = {"A": ["active", "active", "pending", "pending"], "B": ["active", "active", "active", "active"]}[order]
+    errs = [] if got == want else [f"post: (perfil, S2, S1, E)={got}, esperado {want}"]
+    for org in (x.org, x.O2):
+        v = verify.run_v(c, org=org)
+        if not verify.v_clean(v):
+            errs.append(f"post: V en {org} {verify.v_summary(v)}")
+    return errs
+
+
+EXTRA_P.append(Scn("R-C8-B7", s_c8b7, lambda x: C8(student=x.S1, klass=x.K1, enrollment=x.E), _S1,
+                   {"A": A("OK", "INVALID_STATE_TRANSITION"), "B": A("OK", "OK")},
+                   {"A": ("T1", "R2"), "B": ("T2", "R2")}, p_c8b7,
+                   t1=lambda x, skip=(): B7(profile=x.prof_S1, student=x.S2b, klass=x.K2b, invitation=x.inv2, skip=skip),
+                   note="DA-1: A: C8 retiene R2 C y ve P provisioned -> INVALID_STATE_TRANSITION; B7 espera en R2 X -> OK. "
+                        "B: B7 retiene R2 X; C8 espera en R2 C, relee P active -> OK y activa S1 y E"))
 EXTRA_P_BY_ID = {s.id: s for s in EXTRA_P}
 MUT_P = {
     "MUT-P1_M1_sin_R2": dict(name="MUT-P1_M1_sin_R2", skip_t2=("R2",), required=["P-B7-M1s", "P-B7-M1a"]),
+    # v0.3.8 etapa 3: C8 sin R2 (MUT-C8-R2) y sin la precondicion de perfil (MUT-V13-C8P), en R-C8-B7
+    "MUT-C8-R2": dict(name="MUT-C8-R2", skip_t2=("R2",), required=["R-C8-B7"]),
+    "MUT-V13-C8P": dict(name="MUT-V13-C8P", t2_params={"_mut_no_profile_check": True}, required=["R-C8-B7"]),
 }

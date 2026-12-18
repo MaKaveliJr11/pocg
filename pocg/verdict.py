@@ -272,6 +272,21 @@ def compute(prof, S, current_harness=None):
                     crit[k] = dict(status=INC, inconclusive=[f"{st}: {why}"], detail=crit[k].get("detail", "") + f" [etapa {st}: {why}]")
                 elif k.split(" ")[0] == cid:
                     crit[k]["detail"] = crit[k].get("detail", "") + f" [ademas, etapa {st}: {why}]"
+    # v0.3.8 DR7-1: V13-INI y V13-AUDIT al comienzo y al final de cada etapa (__main__._v13_audit)
+    dr7 = {k: (v.get("v13_ini"), v.get("v13_end")) for k, v in S.items() if "v13_ini" in v}
+    label = "V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1)"
+    if not dr7:
+        crit[label] = _grade(0, 0, False, False)
+    else:
+        bad = sorted(k for k, (i, e) in dr7.items() if i or e)
+        det = f"{len(dr7)} etapas auditadas; con V13 rota: {bad or 'ninguna'}"
+        crit[label] = dict(status=INVALID, invalid=bad, detail=det) if bad else _grade(0, 0, prof.complete, True, det)
+        for st in bad:
+            for cid in DEPENDS.get(st, []):
+                for k in list(crit):
+                    if k.split(" ")[0] == cid and crit[k]["status"] != REJ:
+                        crit[k] = dict(status=INVALID, invalid=[f"{st}: V13 al comienzo o al final"],
+                                       detail=crit[k].get("detail", "") + f" [etapa {st}: DR7-1]")
     statuses = [c["status"] for c in crit.values()]
     if not harness_ran:
         overall = "INCONCLUSA: faltan las pruebas de validez del arnes"

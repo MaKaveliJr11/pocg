@@ -37,10 +37,20 @@ BEGIN
       IF NEW.user_id IS NOT NULL AND NOT pocg_has_key(pocg_akey_slot(NEW.organization_id, NEW.user_id), true) THEN
         miss := array_append(miss, 'R3 X ranura (organizacion, usuario)'::text); END IF;
       IF NOT pocg_has_alock(3, 1, NEW.id, true) THEN miss := array_append(miss, 'R3 X membresia nueva'::text); END IF;
-    ELSE                                                      -- E8a, B7, M1 (reactivar)
+    ELSE                                                      -- E8a, B7, C8, M1 (reactivar)
       IF NOT pocg_has_alock(3, 1, NEW.id, true) THEN miss := array_append(miss, 'R3 X membresia'::text); END IF;
       IF NEW.id <> OLD.id OR NEW.organization_id <> OLD.organization_id OR NEW.user_id IS DISTINCT FROM OLD.user_id
          OR NEW.role <> OLD.role THEN miss := array_append(miss, 'cambio de identidad o de rol no previsto'::text); END IF;
+    END IF;
+    -- G-V13c (v0.3.8, DISENO_v038 §12.1): una membresia viva y no 'pending' de un perfil exige POSEER R2 (C/X) de ese perfil
+    -- y que el perfil, leido aqui, no este 'provisioned'. El valor es redundante con T-V13-2 (que se ejecuta antes, por el
+    -- orden de nombres); se conserva para coordinacion y para detectar MUT-V13-PERM-OFF en las sesiones con guardia.
+    IF NEW.user_id IS NOT NULL AND NEW.anonymized_at IS NULL AND NEW.status <> 'pending' THEN
+      IF NOT pocg_has_alock(2, 1, NEW.user_id, false) THEN
+        miss := array_append(miss, 'G-V13c: R2 C/X perfil para membresia viva no pending'::text);
+      ELSIF EXISTS (SELECT 1 FROM profiles p WHERE p.id = NEW.user_id AND p.account_status <> 'active') THEN
+        miss := array_append(miss, 'G-V13c: perfil no activo para membresia viva no pending'::text);
+      END IF;
     END IF;
 
   ELSIF TG_TABLE_NAME = 'class_enrollments' THEN
@@ -70,6 +80,10 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'profiles' AND TG_OP = 'UPDATE' THEN  -- B7
     IF NOT pocg_has_alock(2, 1, NEW.id, true) THEN miss := array_append(miss, 'R2 X perfil'::text); END IF;
     IF NEW.id <> OLD.id THEN miss := array_append(miss, 'cambio de identidad del perfil'::text); END IF;
+    -- G-V13b (v0.3.8): la unica transicion de estado del protocolo es provisioned -> active (B7).
+    IF NEW.account_status IS DISTINCT FROM OLD.account_status
+       AND NOT (OLD.account_status = 'provisioned' AND NEW.account_status = 'active') THEN
+      miss := array_append(miss, 'G-V13b: transicion de perfil no prevista'::text); END IF;
 
   ELSIF TG_TABLE_NAME = 'invitations' AND TG_OP = 'UPDATE' THEN   -- B3, B7
     IF NOT pocg_has_alock(6, 1, NEW.id, true) THEN miss := array_append(miss, 'R6 X invitacion'::text); END IF;

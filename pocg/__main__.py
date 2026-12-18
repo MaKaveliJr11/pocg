@@ -3,6 +3,15 @@ from . import config, harness, stages, verdict, ops
 from .harness import Run
 
 
+def _v13_audit(schema):
+    """V13-AUDIT global del esquema de la ejecucion (docs/DISENO_v038.md §16), en una sola instantanea de solo lectura."""
+    from . import db, verify
+    with db.connect(schema, "v13-audit", role="observer") as c:
+        with c.transaction():
+            c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            return [tuple(str(v) for v in r) for r in verify.run_v(c)["V13"]]
+
+
 def cmd_run(a):
     prof = config.PROFILES[a.profile]
     passes = [a.passn] if a.passn else list(range(1, prof.passes + 1))
@@ -48,10 +57,16 @@ def cmd_run(a):
                 if name in summaries and not a.force:
                     print(f"-- etapa {name}: ya ejecutada (se reutiliza)", flush=True); continue
                 print(f"-- etapa {name}", flush=True); ts = time.monotonic()
+                v13_ini = _v13_audit(run_.schema)          # v0.3.8 DR7-1: V13-INI, la etapa debe empezar limpia
                 try:
                     s = fn(run_, prof, seed)
                 except Exception:
                     s = dict(stage=name, harness_error=traceback.format_exc()[-2000:]); print(s["harness_error"], flush=True)
+                v13_end = _v13_audit(run_.schema)          # V13-AUDIT al final (las etapas que inyectan, limpian antes)
+                s["v13_ini"], s["v13_end"] = len(v13_ini), len(v13_end)
+                if v13_ini or v13_end:
+                    msg = f"ARNES INVALIDO (DR7-1): V13 al {'comienzo' if v13_ini else 'final'} de la etapa: {(v13_ini or v13_end)[:5]}"
+                    s["harness_error"] = (s.get("harness_error", "") + "\n" + msg).strip(); print(msg, flush=True)
                 s["elapsed_stage_s"] = time.monotonic() - ts
                 s["lock_mech"] = a.lock_mech
                 s["harness"] = env["harness"]; s["seed"] = seed

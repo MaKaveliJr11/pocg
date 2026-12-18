@@ -262,7 +262,7 @@ def _recipes():
     def _(c): x = F.base(c); return C8(student=x.S1, klass=x.K1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "pending"), **nl)
     @reg("C8", "NOT_FOUND")
     def _(c): x = F.base(c); return C8(student=x.P1, klass=x.K1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "pending"), **nl)
-    @reg("C8", "ENROLLMENT_INVALID")
+    @reg("C8", "INVALID_STATE_TRANSITION")
     def _(c): x = F.base(c); return C8(student=x.S1, klass=x.K1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "active"), **nl)
     @reg("B3", "OK")
     def _(c): x = F.base(c); F.add_invitation(c, x); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
@@ -273,7 +273,7 @@ def _recipes():
     @reg("B7", "OK")
     def _(c):
         x = F.base(c); F.add_invitation(c, x)
-        c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)); c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+        F.make_pending_activation(c, x)
         return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
     @reg("B7", "INVITATION_INVALID")
     def _(c): x = F.base(c); F.add_invitation(c, x); return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
@@ -325,11 +325,16 @@ def _recipes():
     for st, res in (("active", "ALREADY_ENROLLED"), ("pending", "PROMOTED"), ("removed", "REACTIVATED")):
         @reg("B3", res)
         def _(c, st=st): x = F.base(c); F.add_invitation(c, x); _e(c, x, st); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
-        @reg("B7", res)
-        def _(c, st=st):
-            x = F.base(c); F.add_invitation(c, x); _e(c, x, st)
-            c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)); c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
-            return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+        if st != "active":   # v0.3.8: con la inscripcion active, S pending viola V14 y B7 responde INTERNAL (receta aparte)
+            @reg("B7", res)
+            def _(c, st=st):
+                x = F.base(c); F.add_invitation(c, x); _e(c, x, st)
+                F.make_pending_activation(c, x)
+                return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("B7", "INTERNAL")
+    def _(c):   # B7-21 (integrity_v14); B7-20 y B7-23/24 necesitan inyeccion y estan en V-I y en pocg.v038_stage3
+        x = F.base(c); F.add_invitation(c, x); _e(c, x, "active"); F.make_pending_activation(c, x)
+        return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
     @reg("UNENROLL", "NOT_FOUND")
     def _(c): x = F.base(c); return Unenroll(student=x.S1, klass=x.K1, enrollment=_e(c, x, "active", who=x.S2), **nl)
     @reg("UNENROLL", "INVALID_STATE_TRANSITION")
@@ -346,8 +351,12 @@ def _recipes():
     def _(c): x = F.base(c); return M1(org=x.org, profile=_pf(c), new_id=F.U(), target_status="removed", **nl)
     @reg("M1", "PROFILE_INVALID")
     def _(c):
-        x = F.base(c); pf = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'pending')", (pf,))
+        x = F.base(c); pf = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (pf,))
         return M1(org=x.org, profile=pf, new_id=F.U(), **nl)
+    @reg("M1", "INVALID_STATE_TRANSITION")
+    def _(c):   # v0.3.8 DA-6: viva suspended + target pending
+        x = F.base(c); c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
+        return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), target_status="pending", **nl)
     @reg("M1", "ROLE_MISMATCH")
     def _(c): x = F.base(c); return M1(org=x.org, profile=x.prof_P1, new_id=F.U(), role="student", **nl)
     @reg("M1", "CREATED/CREATED")

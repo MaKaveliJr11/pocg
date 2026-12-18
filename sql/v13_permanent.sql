@@ -1,6 +1,6 @@
 -- PoC-G v0.3.8: restricciones permanentes de V13 (docs/DISENO_v038.md §12.2, DR5-2).
 -- V13: un perfil 'provisioned' solo tiene membresias vivas (anonymized_at IS NULL) en estado 'pending'.
--- Se instala DESPUES de schema.sql y v038_states.sql y ANTES de guard_advisory.sql, por el rol propietario (pocg_owner).
+-- Se instala DESPUES de schema.sql y ANTES de guard_advisory.sql, por el rol propietario (pocg_owner).
 -- Independiente de pocg.guard. Previene violaciones NUEVAS; no detecta ni repara la corrupcion preexistente (§6.2.2).
 -- Los nombres 'pocg_a_v13_*' hacen que se ejecuten antes que 'pocg_guard' (orden alfabetico de disparadores).
 

@@ -30,6 +30,17 @@ def base(c, ids=None):
     return x
 
 
+def make_pending_activation(c, x):
+    """v0.3.8 (X1, V13): deja S1 como activacion pendiente: un perfil NUEVO 'provisioned' (nunca estuvo activo) y S1 'pending'
+    de ese perfil; x.prof_S1 pasa a ser el perfil nuevo. Sustituye al modelo D-4 de v0.3.7 (S1 'suspended' + degradar el
+    perfil a 'pending'), que T-V13-1 prohibe: un perfil nunca vuelve a 'provisioned'."""
+    newp = U()
+    c.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (newp,))
+    c.execute("UPDATE memberships SET user_id=%s, status='pending' WHERE id=%s", (newp, x.S1))
+    x.prof_S1 = newp
+    return x
+
+
 def add_code(c, x, klass=None):
     x.code = U()
     c.execute("INSERT INTO class_join_codes (id, class_id, status, expires_at) VALUES (%s,%s,'active', now()+interval '1 day')",

@@ -9,14 +9,14 @@ CREATE TABLE organizations (
 );
 CREATE TABLE profiles (
   id uuid PRIMARY KEY,
-  account_status text NOT NULL CHECK (account_status IN ('pending','active'))
+  account_status text NOT NULL CHECK (account_status IN ('provisioned','active'))   -- v0.3.8 X1: 'pending' -> 'provisioned'
 );
 CREATE TABLE memberships (
   id uuid PRIMARY KEY,
   organization_id uuid NOT NULL REFERENCES organizations(id),
   user_id uuid REFERENCES profiles(id),
   role text NOT NULL CHECK (role IN ('student','teacher','org_admin')),
-  status text NOT NULL CHECK (status IN ('active','suspended','removed')),
+  status text NOT NULL CHECK (status IN ('pending','active','suspended','removed')),  -- v0.3.8 X1: + 'pending'
   anonymized_at timestamptz,
   anonymize_origin text,
   anonymize_deferred_reason text

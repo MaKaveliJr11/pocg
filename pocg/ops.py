@@ -74,6 +74,7 @@ class Op:
         self.lock_log = []             # (rango, modo, ok) pasos de bloqueo realmente emitidos
         self.t_effective = None        # instante efectivo usado (T-1..T-3), si la operacion lo toma
         self.enrollment_result = None  # v0.3.7: resultado de la inscripcion (C6, C7, B3, B7, M1 con klass)
+        self.reason = None             # v0.3.8: motivo interno (details.reason); NO es contrato publico
         self._r7 = set()               # v0.3.7: ids de inscripcion con R7 X ya tomado
 
     # ---- utilidades de pasos ----
@@ -256,7 +257,7 @@ class Op:
         return dict(op=self.name, result=self.result, sqlstate=self.sqlstate, error=self.error,
                     xid=self.xid, commit_ts=self.commit_ts, t_start=self.t_start, t_end=self.t_end,
                     locks=list(self.lock_log), t_effective=(self.t_effective.isoformat() if self.t_effective else None),
-                    enrollment_result=self.enrollment_result)
+                    enrollment_result=self.enrollment_result, reason=self.reason)
 
 
 # ---------------------------------------------------------------- E8a
@@ -387,6 +388,8 @@ class C4(Op):
 T_C6 = {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("pending", "REACTIVATED_PENDING")}   # D1
 T_C7 = {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("active", "REACTIVATED")}           # D2
 T_INV = {"active": (None, "ALREADY_ENROLLED"), "pending": ("active", "PROMOTED"), "removed": ("active", "REACTIVATED")}             # D3
+# v0.3.8: B7 sin "active": S esta pending, y una inscripcion active de S viola V14, que B7 rechaza ANTES (paso 6, INTERNAL).
+T_B7 = {"pending": ("active", "PROMOTED"), "removed": ("active", "REACTIVATED")}
 T_M1 = {"active": {"active": (None, "ALREADY_ENROLLED"), "pending": ("active", "PROMOTED"), "removed": ("active", "REACTIVATED")},  # D4
         "pending": {"active": (None, "ALREADY_ENROLLED"), "pending": (None, "ALREADY_PENDING"), "removed": ("pending", "REACTIVATED")}}
 
@@ -442,24 +445,38 @@ class C7(Op):
 
 
 class C8(Op):
-    """Aprobar inscripcion pending: L(R3,X,S) L(R4,C,K) L(R7,X,inscripcion) RD pasa a active.
-    v0.3.7 (H15): la inscripcion debe ser del estudiante S y de la clase K; si no, NOT_FOUND."""
+    """Aprobar inscripcion pending (v0.3.8, DISENO_v038 §10, DA-1): [L(R2,C,perfil de S)] L(R3,X,S) L(R4,C,K) L(R7,X,E) HOLD.
+    S.user_id se descubre sin bloqueo (columna inmutable: la guardia rechaza su cambio). Orden: E de (K, S) y S de estudiante
+    -> si no NOT_FOUND; S active o pending -> si no NOT_FOUND; E pending -> si no INVALID_STATE_TRANSITION (R-2);
+    S pending exige perfil active (leido bajo R2 C) -> si no INVALID_STATE_TRANSITION. Escribe E -> active y, si S esta
+    pending, S -> active (C8 es, con B7, la unica via que activa una membresia pending)."""
     name = "C8"
     def body(self, c):
         S, K, E = self.p["student"], self.p["klass"], self.p["enrollment"]
+        u = self.RD(c, "SELECT user_id FROM memberships WHERE id=%s", (S,))          # descubrimiento sin bloqueo (inmutable)
+        prof = u[0][0] if u else None
+        if prof is not None:
+            self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (prof,))
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id=%s", (E,))
         yield HOLD
-        s = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (S,))
-        if not s or s[0] != ("active", "student"):
-            return "NOT_FOUND"
         e = self.RD(c, "SELECT status, class_id, student_membership_id FROM class_enrollments WHERE id=%s", (E,))
         if not e or str(e[0][1]) != str(K) or str(e[0][2]) != str(S):
             return "NOT_FOUND"
+        s = self.RD(c, "SELECT status, role, anonymized_at IS NOT NULL FROM memberships WHERE id=%s", (S,))
+        if not s or s[0][1] != "student" or s[0][2] or s[0][0] not in ("active", "pending"):
+            return "NOT_FOUND"
         if e[0][0] != "pending":
-            return "ENROLLMENT_INVALID"
+            return "INVALID_STATE_TRANSITION"
+        if s[0][0] == "pending" and not self.p.get("_mut_no_profile_check"):          # MUT-V13-C8P lo omite
+            pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,)) if prof is not None else []
+            if not pf or pf[0][0] != "active":
+                self.reason = "profile_not_active"
+                return "INVALID_STATE_TRANSITION"
         c.execute("UPDATE class_enrollments SET status='active' WHERE id=%s", (E,))
+        if s[0][0] == "pending" and not self.p.get("_mut_no_activate"):                # MUT-V14-C8 lo omite
+            c.execute("UPDATE memberships SET status='active' WHERE id=%s", (S,))
         return "OK"
 
 
@@ -490,10 +507,12 @@ class B3(Op):
 
 
 class B7(Op):
-    """Finalizar activacion con clase: L(R2,X,perfil) L(R3,X,S) L(R4,C,K) L(R6,X,inv) [L(R7,X,inscripcion (K,S))] RD activa e inscribe.
-    Modelo (D-4 en DESVIACIONES): membresia 'suspended' + perfil 'pending' representan "activacion pendiente".
-    v0.3.7 (H10): la invitacion debe ser de K y de S, el perfil debe ser el de S y K de la organizacion de S; si no,
-    INVITATION_INVALID. D3: como B3."""
+    """Finalizar activacion con clase (v0.3.8, DISENO_v038 §6): L(R2,X,P) L(R3,X,S) L(R4,C,K) L(R6,X,I) [L(R7,X,(K,S))] HOLD.
+    Modelo X1: perfil 'provisioned' + membresia 'pending' = activacion pendiente (sustituye a D-4: 'pending' + 'suspended').
+    Orden (§6.1): 1 invitacion pending de S y K; 2 relaciones (S estudiante, S.user_id = P, K de la organizacion de S);
+    4 estado de la cuenta; 5 V13 global (otra membresia viva no pending de P -> INTERNAL); 6 V14; 8 escrituras P -> S -> I ->
+    inscripcion (P antes que S: T-V13-2 de S lee P active, escritura propia). Etapa 4: vencimiento/revocacion (DA-2) y R1 C +
+    organizacion activa (DA-3). Todas las causas de INVITATION_INVALID registran self.reason (no es contrato publico)."""
     name = "B7"
     def body(self, c):
         prof, S, K, inv = self.p["profile"], self.p["student"], self.p["klass"], self.p["invitation"]
@@ -503,17 +522,37 @@ class B7(Op):
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
         self.L_enr(c, K, [S])
         yield HOLD
-        s = self.RD(c, "SELECT status, role, organization_id, user_id FROM memberships WHERE id=%s", (S,))
         i = self.RD(c, "SELECT status, class_id, membership_id FROM invitations WHERE id=%s", (inv,))
+        if not i:
+            self.reason = "missing"; return "INVITATION_INVALID"
+        if i[0][0] != "pending":
+            self.reason = "consumed"; return "INVITATION_INVALID"
+        s = self.RD(c, "SELECT status, role, organization_id, user_id, anonymized_at IS NOT NULL FROM memberships WHERE id=%s", (S,))
         k = self.RD(c, "SELECT organization_id FROM classes WHERE id=%s", (K,))
-        if (not s or s[0][:2] != ("suspended", "student") or not i or i[0][0] != "pending" or not k
-                or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or str(s[0][3]) != str(prof) or str(k[0][0]) != str(s[0][2])):
-            return "INVITATION_INVALID"
-        c.execute("UPDATE profiles SET account_status='active' WHERE id=%s", (prof,))
+        if (not s or not k or str(i[0][1]) != str(K) or str(i[0][2]) != str(S) or s[0][1] != "student"
+                or str(s[0][3]) != str(prof) or str(k[0][0]) != str(s[0][2])):
+            self.reason = "mismatch"; return "INVITATION_INVALID"
+        st, anonymized = s[0][0], s[0][4]
+        pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,))
+        if not pf or pf[0][0] != "provisioned" or anonymized:
+            self.reason = "not_pending_activation"; return "INVITATION_INVALID"
+        if st != "pending":                                   # viva y no pending con P provisioned: V13 rota en la propia S
+            self.reason = "integrity_v13"; return "INTERNAL"
+        other = self.RD(c, "SELECT 1 FROM memberships WHERE user_id=%s AND anonymized_at IS NULL AND status <> 'pending' "
+                           "AND id <> %s LIMIT 1", (prof, S))
+        if other and not self.p.get("_mut_no_global"):       # paso 5 (DR5-3): corrupcion previa de P; no repara (MUT-B7-NOGLOBAL lo omite)
+            self.reason = "integrity_v13"; return "INTERNAL"
+        e = self.RD(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, S))
+        if e and e[0][0] == "active":                         # paso 6: S pending con inscripcion active viola V14
+            self.reason = "integrity_v14"; return "INTERNAL"
+        if not self.p.get("_mut_no_profile"):                 # MUT-V13-B7: activa S sin activar el perfil
+            c.execute("UPDATE profiles SET account_status='active' WHERE id=%s", (prof,))
         c.execute("UPDATE memberships SET status='active' WHERE id=%s", (S,))
-        res, _, _ = self.ensure_enrollment(c, K, S, "active", T_INV)
+        res, _, _ = self.ensure_enrollment(c, K, S, "active", T_B7)
         self.enrollment_result = res
         c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (inv,))
+        if self.p.get("_hold_after_writes"):                  # punto de retencion A' (R-B7-UNGUARDED, DISENO_v038 §22.1)
+            yield HOLD
         return "OK" if res == "CREATED" else res
 
 
@@ -559,8 +598,10 @@ class M1(Op):
     docs/DECISIONES_v036.md §2.2 y docs/DECISIONES_v037.md §1.4-§1.5:
       L(R1,C,org)  L(R2,C,perfil)  L(R3,X,RANURA(org,usuario))  RD descubrir membresia viva  L(R3,X,{descubierta, id nuevo})
       [klass] L(R4,C,K) L(R7,X,inscripciones (K, candidatas) existentes)  HOLD
-      Validaciones (D5): target_status en {active, suspended}; active exige perfil active; suspended solo para perfil pending
-      (excepcion B5: alta aprovisionada pendiente de activacion, D-4); klass solo con rol student y membresia active.
+      Validaciones (v0.3.8, DISENO_v038 §11.1): target_status en {active, pending}; active exige perfil active; pending admite
+      perfil provisioned o active; klass solo con rol student y target active. Viva pending -> ALREADY_MEMBER (M1 nunca activa);
+      viva suspended + target pending -> INVALID_STATE_TRANSITION (DA-6); klass con viva pending -> INVALID_STATE_TRANSITION
+      (DA-7). Etapa 4: membresias por rol (R-1, sin ROLE_MISMATCH) y capacidad (R1^2).
       RD releer: viva con OTRO rol -> ROLE_MISMATCH (el cambio de rol exige invitacion nueva, A4); viva en el estado pedido o
       active -> ALREADY_MEMBER (nunca degrada); viva removed/suspended -> REACTIVATED; ninguna o ya anonimizada -> CREATED.
       [klass] D4: asegura SIEMPRE la inscripcion (tambien con ALREADY_MEMBER); resultado "MEMBRESIA/INSCRIPCION".
@@ -584,11 +625,11 @@ class M1(Op):
             self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
             self.L_enr(c, K, ids)
         yield HOLD
-        if (target not in ("active", "suspended") or role not in ("student", "teacher", "org_admin")
+        if (target not in ("active", "pending") or role not in ("student", "teacher", "org_admin")
                 or enroll_status not in ("active", "pending") or (K is not None and (role != "student" or target != "active"))):
             return "VALIDATION_FAILED"
         pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (user,))
-        if not pf or pf[0][0] != ("active" if target == "active" else "pending"):
+        if not pf or (target == "active" and pf[0][0] != "active"):
             return "PROFILE_INVALID"
         o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
         if not o or o[0][0] != "active":
@@ -604,8 +645,13 @@ class M1(Op):
             mid, st, _, mrole = live[0]
             if mrole != role:
                 return "ROLE_MISMATCH"
-            if (st == "active" or st == target) and not live[0][2]:
-                res = "ALREADY_MEMBER"
+            if st in ("active", "pending") and not live[0][2]:
+                if K is not None and st == "pending":          # DA-7: la membresia final debe estar active
+                    self.reason = "membership_pending"; return "INVALID_STATE_TRANSITION"
+                res = "ALREADY_MEMBER"                          # nunca degrada ni activa
+            elif st == "suspended" and target == "pending" and not live[0][2]:
+                self.reason = "suspended_to_pending"           # DA-6: violaria V14 si conserva inscripciones active
+                return "INVALID_STATE_TRANSITION"
             else:
                 c.execute("UPDATE memberships SET status=%s WHERE id=%s", (target, mid))
                 res = "REACTIVATED"

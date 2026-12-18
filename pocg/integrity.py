@@ -44,8 +44,7 @@ def _world(c, e=None, code=False, inv=False, b7=False, org_b=False):
     if code: F.add_code(c, x)
     if inv: F.add_invitation(c, x)
     if b7:
-        c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
-        c.execute("UPDATE profiles SET account_status='pending' WHERE id=%s", (x.prof_S1,))
+        F.make_pending_activation(c, x)
     if org_b:
         x.orgB, x.TB, x.KB, x.SB, x.TBa, x.prof_SB = F.U(), F.U(), F.U(), F.U(), F.U(), F.U()
         c.execute("INSERT INTO organizations VALUES (%s,'active')", (x.orgB,))
@@ -65,8 +64,10 @@ def _world(c, e=None, code=False, inv=False, b7=False, org_b=False):
 CASES = []
 
 
-def case(cid, defect, setup, steps, checks):
-    CASES.append(dict(id=cid, defect=defect, setup=setup, steps=steps, checks=checks))
+def case(cid, defect, setup, steps, checks, inject=None, expect_v=None):
+    """inject(x) -> [(sql, params, tabla, filas)]: corrupcion previa inyectada con pocg_inject (DR6-3b) DESPUES de confirmar el
+    setup. expect_v: {invariante: n} que el caso deja A PROPOSITO (la corrupcion previa no se repara); el resto debe ser 0."""
+    CASES.append(dict(id=cid, defect=defect, setup=setup, steps=steps, checks=checks, inject=inject, expect_v=expect_v or {}))
 
 
 # --- 1. reinscripcion e idempotencia (H1-H6, D1-D4, D6)
@@ -166,10 +167,10 @@ case("N-B3-cross-org-class", "H9", lambda c: (lambda x: (F.add_invitation(c, x, 
 case("N-B7-profile-other", "H10", lambda c: _world(c, None, inv=True, b7=True),
      lambda x: [(B7(profile=x.prof_P1, student=x.S1, klass=x.K1, invitation=x.inv), "INVITATION_INVALID")],
      lambda c, x: [("perfil ajeno intacto", _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_P1), "active"),
-                   ("membresia", _one(c, "SELECT status FROM memberships WHERE id=%s", x.S1), "suspended"), ("inscripciones", _nenr(c, x.S1), 0)])
+                   ("membresia", _one(c, "SELECT status FROM memberships WHERE id=%s", x.S1), "pending"), ("inscripciones", _nenr(c, x.S1), 0)])
 case("N-B7-inv-other-class", "H10", lambda c: (lambda x: (F.add_invitation(c, x, x.K3, x.S1), x)[1])(_world(c, None, b7=True)),
      lambda x: [(B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv), "INVITATION_INVALID")],
-     lambda c, x: [("inscripciones", _nenr(c, x.S1), 0), ("perfil", _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1), "pending")])
+     lambda c, x: [("inscripciones", _nenr(c, x.S1), 0), ("perfil", _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1), "provisioned")])
 case("N-B7-inv-other-student", "H10", lambda c: (lambda x: (F.add_invitation(c, x, x.K1, x.S2), x)[1])(_world(c, None, b7=True)),
      lambda x: [(B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv), "INVITATION_INVALID")],
      lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
@@ -224,19 +225,20 @@ case("P-F1-valid", "control positivo de H18", lambda c: (lambda x: (setattr(x, "
 # --- 3. M1: rol, estado y perfil (H11, D5)
 def _pending_profile(c):
     x = _world(c, None)
-    x.pp = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'pending')", (x.pp,))
+    x.pp = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (x.pp,))
     return x
 
 
 case("N-M1-active-pending-profile", "H11/D5", _pending_profile,
      lambda x: [(M1(org=x.org, profile=x.pp, new_id=x.NEW, target_status="active"), "PROFILE_INVALID")],
      lambda c, x: [("membresias", _one(c, "SELECT count(*) FROM memberships WHERE user_id=%s", x.pp), 0)])
-case("P-M1-B5-suspended", "D5 excepcion B5 (control positivo)", _pending_profile,
-     lambda x: [(M1(org=x.org, profile=x.pp, new_id=x.NEW, target_status="suspended"), "CREATED"),
-                (M1(org=x.org, profile=x.pp, new_id=F.U(), target_status="suspended"), "ALREADY_MEMBER")],
-     lambda c, x: [("membresia", _one(c, "SELECT status FROM memberships WHERE user_id=%s", x.pp), "suspended")])
-case("N-M1-suspended-active-profile", "D5", lambda c: _world(c, None),
-     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="teacher", target_status="suspended"), "PROFILE_INVALID")],
+case("P-M1-B5-pending", "v0.3.8 §11.1: alta pending con perfil provisioned (B5); control positivo", _pending_profile,
+     lambda x: [(M1(org=x.org, profile=x.pp, new_id=x.NEW, target_status="pending"), "CREATED"),
+                (M1(org=x.org, profile=x.pp, new_id=F.U(), target_status="pending"), "ALREADY_MEMBER")],
+     lambda c, x: [("membresia", _one(c, "SELECT status FROM memberships WHERE user_id=%s", x.pp), "pending")])
+case("N-M1-target-suspended", "v0.3.8 §11.1: target solo active o pending (antes D5: suspended para perfil pending)",
+     lambda c: _world(c, None),
+     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="teacher", target_status="suspended"), "VALIDATION_FAILED")],
      lambda c, x: [("membresia", _one(c, "SELECT status FROM memberships WHERE id=%s", x.P1), "active")])
 case("N-M1-target-removed", "H11/D5", lambda c: (lambda x: (setattr(x, "pf", F.U()), c.execute("INSERT INTO profiles VALUES (%s,'active')", (x.pf,)), x)[2])(_world(c, None)),
      lambda x: [(M1(org=x.org, profile=x.pf, new_id=x.NEW, target_status="removed"), "VALIDATION_FAILED")],
@@ -276,6 +278,111 @@ case("T-TE-other-conv", "H12 (relacion turno-conversacion)",
      lambda c, x: [("turno", _one(c, "SELECT status FROM help_turns WHERE id=%s", x.t), "reserved")])
 
 
+
+# --- v0.3.8 etapa 3: modelo de estados X1 y V13 (docs/DISENO_v038.md §6.3, §10, §11.1). Los identificadores B7-n, C8-n son los
+# de las matrices del diseno. Las filas de vencimiento/revocacion (DA-2), organizacion (DA-3) y capacidad son de la etapa 4.
+def _st(c, m):
+    return _one(c, "SELECT status FROM memberships WHERE id=%s", m)
+
+
+def _pf(c, p):
+    return _one(c, "SELECT account_status FROM profiles WHERE id=%s", p)
+
+
+def _op(x, op):
+    """Guarda la operacion en x para comprobar despues su motivo interno (self.reason)."""
+    x.op = op
+    return op
+
+
+def _other_in_b(status):
+    def f(c):
+        x = _world(c, None, inv=True, b7=True, org_b=True)
+        x.OTHER = F.U()
+        if status == "pending":
+            c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'teacher','pending')",
+                      (x.OTHER, x.orgB, x.prof_S1))
+        return x
+    return f
+
+
+_INJ_OTHER = lambda st: (lambda x: [("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'teacher',%s)",
+                                     (x.OTHER, x.orgB, x.prof_S1, st), "memberships", 1)])
+_INJ_S1 = lambda st: (lambda x: [("UPDATE memberships SET status=%s WHERE id=%s", (st, x.S1), "memberships", 1)])
+_B7 = lambda x: _op(x, B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv))
+_NO_WRITES_B7 = lambda c, x: [("perfil", _pf(c, x.prof_S1), "provisioned"), ("invitacion", _inv(c, x.inv), "pending"),
+                              ("inscripciones", _nenr(c, x.S1), 0)]
+
+case("I-B7-1", "v0.3.8 B7-1: activacion completa", lambda c: _world(c, None, inv=True, b7=True),
+     lambda x: [(_B7(x), "OK")],
+     lambda c, x: [("perfil", _pf(c, x.prof_S1), "active"), ("membresia", _st(c, x.S1), "active"),
+                   ("inscripcion", _enr(c, x.K1, x.S1), "active"), ("invitacion", _inv(c, x.inv), "accepted")])
+case("I-B7-4", "v0.3.8 B7-4: otra membresia pending del usuario no se toca", _other_in_b("pending"),
+     lambda x: [(_B7(x), "OK")],
+     lambda c, x: [("perfil", _pf(c, x.prof_S1), "active"), ("otra membresia", _st(c, x.OTHER), "pending")])
+case("N-B7-16", "v0.3.8 B7-16: perfil active -> not_pending_activation",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,)), x)[1])(_world(c, None, inv=True)),
+     lambda x: [(_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "not_pending_activation"), ("membresia", _st(c, x.S1), "pending"),
+                   ("invitacion", _inv(c, x.inv), "pending")])
+case("N-B7-17b", "v0.3.8 B7-17b: S anonimizada (fuera de V13) -> not_pending_activation",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='removed', anonymized_at=now() WHERE id=%s", (x.S1,)), x)[1])(
+         _world(c, None, inv=True, b7=True)),
+     lambda x: [(_B7(x), "INVITATION_INVALID")],
+     lambda c, x: [("motivo", x.op.reason, "not_pending_activation")] + _NO_WRITES_B7(c, x))
+for _st20 in ("active", "suspended", "removed"):
+    case(f"N-B7-20-{_st20}", f"v0.3.8 B7-20: S {_st20} sin anonimizar con P provisioned (corrupcion previa) -> INTERNAL",
+         lambda c: _world(c, None, inv=True, b7=True), lambda x: [(_B7(x), "INTERNAL")],
+         lambda c, x: [("motivo", x.op.reason, "integrity_v13")] + _NO_WRITES_B7(c, x),
+         inject=_INJ_S1(_st20), expect_v={"V13": 1})
+case("N-B7-21", "v0.3.8 B7-21: S pending con inscripcion active (V14) -> INTERNAL",
+     lambda c: _world(c, "active", inv=True, b7=True), lambda x: [(_B7(x), "INTERNAL")],
+     lambda c, x: [("motivo", x.op.reason, "integrity_v14"), ("perfil", _pf(c, x.prof_S1), "provisioned"),
+                   ("invitacion", _inv(c, x.inv), "pending")],
+     expect_v={"V14": 1})
+for _cid, _st23 in (("N-B7-23", "active"), ("N-B7-24", "suspended")):
+    case(_cid, f"v0.3.8 {_cid[2:]}: otra membresia {_st23} del usuario (corrupcion previa) -> INTERNAL; B7 detecta, no repara",
+         _other_in_b(None), lambda x: [(_B7(x), "INTERNAL")],
+         lambda c, x: [("motivo", x.op.reason, "integrity_v13"), ("membresia", _st(c, x.S1), "pending")] + _NO_WRITES_B7(c, x),
+         inject=_INJ_OTHER(_st23), expect_v={"V13": 1})
+
+_S1_PENDING = lambda c, x: (c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,)), x)[1]
+case("I-C8-2", "v0.3.8 C8-2 (DA-1): S pending + perfil active -> OK y activa S",
+     lambda c: (lambda x: (setattr(x, "E2", F.add_enrollment(c, x, x.S1, x.K1, "pending")), _S1_PENDING(c, x))[1])(_world(c, None)),
+     lambda x: [(C8(student=x.S1, klass=x.K1, enrollment=x.E2), "OK")],
+     lambda c, x: [("membresia", _st(c, x.S1), "active"), ("inscripcion", _enr(c, x.K1, x.S1), "active")])
+case("N-C8-3", "v0.3.8 C8-3 (DA-1): S pending + perfil provisioned -> INVALID_STATE_TRANSITION",
+     lambda c: (lambda x: (setattr(x, "E2", F.add_enrollment(c, x, x.S1, x.K1, "pending")), x)[1])(_world(c, None, b7=True)),
+     lambda x: [(_op(x, C8(student=x.S1, klass=x.K1, enrollment=x.E2)), "INVALID_STATE_TRANSITION")],
+     lambda c, x: [("motivo", x.op.reason, "profile_not_active"), ("membresia", _st(c, x.S1), "pending"),
+                   ("inscripcion", _enr(c, x.K1, x.S1), "pending"), ("perfil", _pf(c, x.prof_S1), "provisioned")])
+case("N-C8-4", "v0.3.8 C8-4 (R-2): inscripcion no pending -> INVALID_STATE_TRANSITION", lambda c: _world(c, "active"),
+     lambda x: [(C8(student=x.S1, klass=x.K1, enrollment=x.E), "INVALID_STATE_TRANSITION")],
+     lambda c, x: [("inscripcion", _enr(c, x.K1, x.S1), "active")])
+case("N-C8-5", "v0.3.8 C8-5: S suspended -> NOT_FOUND",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)), x)[1])(_world(c, "pending")),
+     lambda x: [(C8(student=x.S1, klass=x.K1, enrollment=x.E), "NOT_FOUND")],
+     lambda c, x: [("membresia", _st(c, x.S1), "suspended"), ("inscripcion", _enr(c, x.K1, x.S1), "pending")])
+
+case("I-M1-pending-already", "v0.3.8 §11.1: viva pending -> ALREADY_MEMBER (M1 nunca activa)",
+     lambda c: _S1_PENDING(c, _world(c, None)),
+     lambda x: [(M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, target_status="active"), "ALREADY_MEMBER")],
+     lambda c, x: [("membresia", _st(c, x.S1), "pending")])
+case("N-M1-DA6", "v0.3.8 DA-6: suspended + target pending -> INVALID_STATE_TRANSITION",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)), x)[1])(_world(c, "active")),
+     lambda x: [(_op(x, M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, target_status="pending")), "INVALID_STATE_TRANSITION")],
+     lambda c, x: [("motivo", x.op.reason, "suspended_to_pending"), ("membresia", _st(c, x.S1), "suspended"),
+                   ("inscripcion", _enr(c, x.K1, x.S1), "active")])
+case("N-M1-DA7", "v0.3.8 DA-7: klass con viva pending -> INVALID_STATE_TRANSITION",
+     lambda c: _S1_PENDING(c, _world(c, None)),
+     lambda x: [(_op(x, M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, klass=x.K1)), "INVALID_STATE_TRANSITION")],
+     lambda c, x: [("motivo", x.op.reason, "membership_pending"), ("membresia", _st(c, x.S1), "pending"),
+                   ("inscripciones", _nenr(c, x.S1), 0)])
+case("I-M1-suspended-active", "v0.3.8 §11.1: suspended + target active -> REACTIVATED",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)), x)[1])(_world(c, None)),
+     lambda x: [(M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, target_status="active"), "REACTIVATED")],
+     lambda c, x: [("membresia", _st(c, x.S1), "active")])
+
 def _orgs(x):
     return [x.org] + ([x.orgB] if hasattr(x, "orgB") else [])
 
@@ -286,6 +393,9 @@ def run_case(rig, cs, it):
     try:
         with rig.fx.transaction():
             x = cs["setup"](rig.fx)
+        if cs.get("inject"):
+            from . import install
+            rec["injection"] = install.inject_corruption(rig.schema, cs["inject"](x))
         for op, want in cs["steps"](x):
             op.label_steps = False
             r = rig.s1.submit(op.run_all).result(60)
@@ -297,10 +407,13 @@ def run_case(rig, cs, it):
         for what, got, want in cs["checks"](rig.fx, x):
             if (str(got) if got is not None else None) != (str(want) if want is not None else None):
                 rec["failures"].append(f"post:{what}={got}, esperado {want}")
+        tot = {}
         for o in _orgs(x):
-            v = verify.run_v(rig.fx, org=o)
-            if not verify.v_clean(v):
-                rec["failures"].append(f"invariant:{o} {verify.v_summary(v)}")
+            for k, n in verify.v_summary(verify.run_v(rig.fx, org=o)).items():
+                tot[k] = tot.get(k, 0) + n
+        want_v = {k: cs.get("expect_v", {}).get(k, 0) for k in tot}
+        if tot != want_v:
+            rec["failures"].append(f"invariant:{ {k: v for k, v in tot.items() if v} } esperado { {k: v for k, v in want_v.items() if v} }")
     except Exception as e:
         rec["inconclusive"].append(f"error del arnes: {type(e).__name__}: {e}")
         rec["traceback"] = traceback.format_exc()[-1500:]
