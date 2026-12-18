@@ -49,4 +49,15 @@ $PSQL -d postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='pocg_test'" | grep 
 $PSQL -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='pocg'" | grep -q 1 || \
   $PSQL -d postgres -c "CREATE DATABASE pocg OWNER pocg_test"
 $PSQL -d postgres -c "GRANT pg_monitor TO pocg_test"
+# v0.3.8 (DR6-1, DR6-3b; docs/DISENO_v038.md §12.3): roles separados. pocg_test se mantiene SOLO hasta la etapa 2
+# (migracion del arnes); despues se retira con REASSIGN OWNED + DROP OWNED + DROP ROLE (§12.3.1).
+for spec in "pocg_owner NOLOGIN" "pocg_app LOGIN" "pocg_fixture LOGIN" "pocg_inject LOGIN"; do
+  r=${spec%% *}; a=${spec#* }
+  $PSQL -d postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='$r'" | grep -q 1 || \
+    $PSQL -d postgres -c "CREATE ROLE $r $a NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+done
+$PSQL -d postgres -c "ALTER DATABASE pocg OWNER TO pocg_owner"
+$PSQL -d pocg -c "REVOKE TEMPORARY ON DATABASE pocg FROM PUBLIC"
+$PSQL -d pocg -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC"
+$PSQL -d pocg -c "GRANT SET ON PARAMETER session_replication_role TO pocg_inject"
 echo "[pg_start] listo: $($PSQL -d pocg -Atc 'select version()')"
