@@ -1,9 +1,9 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_73d6bfd5",
+ "schema": "pocg_v13p_d41c10d3",
  "mutant": "app-replica",
- "datetime_utc": "2026-12-18T06:13:39.784830+00:00",
+ "datetime_utc": "2026-12-18T22:57:07.552050+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
   "PASS": 76,
@@ -372,7 +372,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -440,7 +440,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_73d6bfd5.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_d41c10d3.x (i int)",
    "expected": [
     "42501",
     null
@@ -449,7 +449,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -529,7 +529,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -568,7 +568,7 @@
   },
   {
    "id": "byp-fixture-create-schema-obj",
-   "what": "fixture: CREATE TABLE pocg_v13p_73d6bfd5.x (i int)",
+   "what": "fixture: CREATE TABLE pocg_v13p_d41c10d3.x (i int)",
    "expected": [
     "42501",
     null
@@ -577,7 +577,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -641,7 +641,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -680,7 +680,7 @@
   },
   {
    "id": "byp-inject-create-schema-obj",
-   "what": "inject: CREATE TABLE pocg_v13p_73d6bfd5.x (i int)",
+   "what": "inject: CREATE TABLE pocg_v13p_d41c10d3.x (i int)",
    "expected": [
     "42501",
     null
@@ -689,7 +689,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -753,7 +753,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -792,7 +792,7 @@
   },
   {
    "id": "byp-observer-create-schema-obj",
-   "what": "observer: CREATE TABLE pocg_v13p_73d6bfd5.x (i int)",
+   "what": "observer: CREATE TABLE pocg_v13p_d41c10d3.x (i int)",
    "expected": [
     "42501",
     null
@@ -801,7 +801,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_73d6bfd5"
+    "message": "permission denied for schema pocg_v13p_d41c10d3"
    },
    "verdict": "PASS",
    "note": null
@@ -1222,8 +1222,8 @@
     "audit_before": [],
     "audit_after": [
      [
-      "85f49947-2b1c-4c31-9174-06c3bd23ce0d",
-      "ce9e8ffd-429f-4acf-83ee-6898b911ccf4",
+      "8cbd5c12-dac3-40b9-a479-1ebd98271cff",
+      "5f0c3af6-45a8-4371-a715-5367f51e4964",
       "active",
       "provisioned"
      ]
@@ -1232,15 +1232,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797574419.7049856,
+      "t": 1797634627.4790082,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "85f49947-2b1c-4c31-9174-06c3bd23ce0d",
-         "ed161801-98a4-4952-8a87-3eeddc548a00",
-         "ce9e8ffd-429f-4acf-83ee-6898b911ccf4",
+         "8cbd5c12-dac3-40b9-a479-1ebd98271cff",
+         "b932bb3e-007f-434a-90f7-9e8c8823afd3",
+         "5f0c3af6-45a8-4371-a715-5367f51e4964",
          "active",
          "None"
         ]
@@ -1282,8 +1282,8 @@
     },
     "audit": [
      [
-      "85f49947-2b1c-4c31-9174-06c3bd23ce0d",
-      "ce9e8ffd-429f-4acf-83ee-6898b911ccf4",
+      "8cbd5c12-dac3-40b9-a479-1ebd98271cff",
+      "5f0c3af6-45a8-4371-a715-5367f51e4964",
       "active",
       "provisioned"
      ]

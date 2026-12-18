@@ -1,0 +1,62 @@
+== a1reg.jsonl: IGUAL
+   a1reg                        PASS          base=    4 nuevo=    4
+== a1reg_int19.jsonl: IGUAL
+   int19                        PASS          base=   30 nuevo=   30
+== a1reg_int19_left.jsonl: IGUAL
+   int19                        PASS          base=   24 nuevo=   24
+== a1reg_mix_R1.jsonl: IGUAL
+   mix                          PASS          base=    1 nuevo=    1
+   mix_tick                     ?             base=    1 nuevo=    1
+== a1reg_mix_R2.jsonl: IGUAL
+   mix                          PASS          base=    1 nuevo=    1
+   mix_tick                     ?             base=    1 nuevo=    1
+== a1reg_mix_R3.jsonl: IGUAL
+   mix                          INVALID_HARNESS base=    1 nuevo=    1
+== behaviors.jsonl: IGUAL
+   behavior                     PASS          base=   18 nuevo=   18
+== cost.jsonl: IGUAL
+   cost                         REGISTRADO    base=    6 nuevo=    6
+== coverage.jsonl: IGUAL
+   coverage                     PASS          base=  125 nuevo=  125
+   coverage-col                 PASS          base=   60 nuevo=   60
+== deadlock.jsonl: IGUAL
+   deadlock                     PASS          base=   10 nuevo=   10
+== deterministic.jsonl: IGUAL
+   det                          PASS          base=  220 nuevo=  220
+   det38v                       PASS          base=   20 nuevo=   20
+== int19.jsonl: IGUAL
+   int19                        PASS          base=   30 nuevo=   30
+== integrity.jsonl: DIFERENTE
+   integrity                    PASS          base= 1880 nuevo= 2020   <-- cambia
+== kscen.jsonl: IGUAL
+   kscen-det                    PASS          base=   80 nuevo=   80
+   kscen-mut                    FAIL          base=   30 nuevo=   30
+   kscen-mut                    PASS          base=   10 nuevo=   10
+   kscen-race                   PASS          base=  400 nuevo=  400
+== mix.jsonl: IGUAL
+   mix                          PASS          base=    2 nuevo=    2
+   mix_tick                     ?             base=    4 nuevo=    4
+== mutations.jsonl: IGUAL
+   det                          FAIL          base=  115 nuevo=  115
+   det                          PASS          base=  105 nuevo=  105
+== pscen.jsonl: IGUAL
+   pscen-det                    PASS          base=   60 nuevo=   60
+   pscen-mut                    FAIL          base=   35 nuevo=   35
+   pscen-mut                    PASS          base=    5 nuevo=    5
+   pscen-race                   PASS          base=  300 nuevo=  300
+== race.jsonl: IGUAL
+   race                         PASS          base= 1100 nuevo= 1100
+== rscen.jsonl: IGUAL
+   rscen-det                    PASS          base=  220 nuevo=  220
+   rscen-mut                    FAIL          base=   40 nuevo=   40
+   rscen-mut                    PASS          base=   10 nuevo=   10
+   rscen-race                   PASS          base= 1200 nuevo= 1200
+== starvation.jsonl: IGUAL
+   starvation                   PASS          base=    6 nuevo=    6
+== temporal.jsonl: IGUAL
+   temporal                     PASS          base=   60 nuevo=   60
+== vscen.jsonl: DIFERENTE
+   vscen-det                    PASS          base=  260 nuevo=  300   <-- cambia
+   vscen-mut                    FAIL          base=  120 nuevo=  140   <-- cambia
+   vscen-race                   PASS          base= 1300 nuevo= 1500   <-- cambia
+FICHEROS CON DIFERENCIAS: 2

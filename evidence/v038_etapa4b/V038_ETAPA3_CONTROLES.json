@@ -1,7 +1,7 @@
 {
  "suite": "v0.3.8 etapa 3: controles de X1/V13",
- "datetime_utc": "2026-12-18T06:13:55.903704+00:00",
- "commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+ "datetime_utc": "2026-12-18T22:57:18.787536+00:00",
+ "commit": "9b9b79d2420a06f9ee40c21d16925b9f75d2403b",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "overall": "APROBADO",
  "mutation_matrix": [
@@ -817,7 +817,7 @@
    "b7": "OK",
    "b7_sqlstate": null,
    "w": "23514 v13_provisioned_profile",
-   "w_seconds": 0.003,
+   "w_seconds": 0.002,
    "post": [
     "active",
     "active",
@@ -863,7 +863,7 @@
    "b7": "OK",
    "b7_sqlstate": null,
    "w": "OK",
-   "w_seconds": 0.003,
+   "w_seconds": 0.004,
    "post": [
     "active",
     "active",
@@ -885,8 +885,8 @@
    "order": "carrera",
    "reps": 200,
    "results": {
-    "W_OK": 5,
-    "W_23514": 195,
+    "W_OK": 6,
+    "W_23514": 194,
     "other": 0
    },
    "failures": [],
@@ -898,7 +898,7 @@
    "b7": "INTERNAL",
    "b7_sqlstate": null,
    "w": "OK",
-   "w_seconds": 0.005,
+   "w_seconds": 0.004,
    "post": [
     "provisioned",
     "pending",
@@ -968,8 +968,8 @@
    "clean_before": [],
    "after_injection": [
     [
-     "3598c398-4796-4eec-b3aa-a0abd5671968",
-     "6093bd9f-1218-4574-b8b9-59e348faf39a"
+     "b200477a-fbc7-40ec-8500-08857bf4ac7f",
+     "d4c98ced-9bca-45b8-ab8a-fb2111771662"
     ]
    ]
   }

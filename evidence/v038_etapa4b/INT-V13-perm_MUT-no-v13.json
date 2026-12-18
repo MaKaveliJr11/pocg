@@ -1,9 +1,9 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_992c210f",
+ "schema": "pocg_v13p_c29c3054",
  "mutant": "no-v13",
- "datetime_utc": "2026-12-18T06:13:38.829404+00:00",
+ "datetime_utc": "2026-12-18T22:57:06.628083+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
   "FAIL": 27,
@@ -339,7 +339,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -410,7 +410,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_992c210f.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_c29c3054.x (i int)",
    "expected": [
     "42501",
     null
@@ -419,7 +419,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -499,7 +499,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -538,7 +538,7 @@
   },
   {
    "id": "byp-fixture-create-schema-obj",
-   "what": "fixture: CREATE TABLE pocg_v13p_992c210f.x (i int)",
+   "what": "fixture: CREATE TABLE pocg_v13p_c29c3054.x (i int)",
    "expected": [
     "42501",
     null
@@ -547,7 +547,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -611,7 +611,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -650,7 +650,7 @@
   },
   {
    "id": "byp-inject-create-schema-obj",
-   "what": "inject: CREATE TABLE pocg_v13p_992c210f.x (i int)",
+   "what": "inject: CREATE TABLE pocg_v13p_c29c3054.x (i int)",
    "expected": [
     "42501",
     null
@@ -659,7 +659,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -723,7 +723,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -762,7 +762,7 @@
   },
   {
    "id": "byp-observer-create-schema-obj",
-   "what": "observer: CREATE TABLE pocg_v13p_992c210f.x (i int)",
+   "what": "observer: CREATE TABLE pocg_v13p_c29c3054.x (i int)",
    "expected": [
     "42501",
     null
@@ -771,7 +771,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_992c210f"
+    "message": "permission denied for schema pocg_v13p_c29c3054"
    },
    "verdict": "PASS",
    "note": null
@@ -1158,119 +1158,119 @@
     "outcome": "ok",
     "audit_before": [
      [
-      "170d6131-b10f-4ca8-baff-ce33e244810e",
-      "cc44cd65-7704-4a5e-9970-009e57b9da89",
-      "active",
+      "2e74ea9e-a0a2-4d1c-99d8-0ee836c38fc3",
+      "59b8c6d0-c74f-4e69-908c-1128e626dd20",
+      "suspended",
       "provisioned"
      ],
      [
-      "36d46805-e447-4bb5-8a53-95914ebb1f5d",
-      "a77cf956-337e-497c-b191-2178e5c3d429",
-      "active",
-      "provisioned"
-     ],
-     [
-      "5bb42b18-f1e7-40f4-9da8-176d2626dee3",
-      "8191464d-6892-4f76-bc82-121fda787697",
+      "315ad108-6f9f-4bb3-a922-8a389e3c3a73",
+      "080db3ad-1858-4bd3-90a2-cf32ea401591",
       "removed",
       "provisioned"
      ],
      [
-      "c3a73ab6-66ae-4d83-a93d-ce87746b4bf3",
-      "32fc8d11-32d5-4dc0-8a74-6393f6d32545",
-      "active",
-      "provisioned"
-     ],
-     [
-      "c624e698-bd82-4e2f-bcb6-46e44a29a37f",
-      "31710f94-2599-4e0e-9c9c-fc2108b23778",
+      "3bee2ddc-02dd-4434-917f-09ba435de6ed",
+      "268bb435-0c0c-410b-ba88-46bd996bb05a",
       "suspended",
       "provisioned"
      ],
      [
-      "c68e0583-53e7-4b37-bfaf-f04fb1f9bc88",
-      "acf11ce6-a645-439d-a527-b6490fa8e259",
-      "suspended",
-      "provisioned"
-     ],
-     [
-      "c927d2e2-709e-4a54-9e9c-92430a42a7f5",
-      "d5218a59-115f-4492-9807-65a22454fb96",
+      "5ad53d3d-a768-449f-952f-c6181351f22b",
+      "4579e5cf-25d9-4f68-8bf0-ff926a8f9b8a",
       "active",
       "provisioned"
      ],
      [
-      "da70f522-ebf7-41f2-917d-6d309bb4fd0f",
-      "c0d3caa0-ae6d-4dcc-a4ff-97aebad0282f",
+      "6ad0f00a-34fa-4aa9-bdb8-1f58fc7eae65",
+      "fe7ce4c5-0fea-4f85-acca-ffc0f3baffeb",
       "active",
       "provisioned"
      ],
      [
-      "e56fd2e1-3167-4ffa-9ff1-06d9e504109d",
-      "74352da7-d396-46b8-9329-744e4726f485",
+      "9342b14c-eeb9-4e2f-a2a2-70d2cbb547f9",
+      "2a0d7b54-0107-4867-8637-6e3a13b9bfd9",
+      "active",
+      "provisioned"
+     ],
+     [
+      "a5db8d91-1941-457b-bdf3-15bede098427",
+      "8749413f-634c-4045-a3dc-dc629d810343",
+      "active",
+      "provisioned"
+     ],
+     [
+      "c8043600-fce5-4791-9d31-77a00f384422",
+      "d5213648-0895-4310-8d82-dfadc04d77c6",
+      "active",
+      "provisioned"
+     ],
+     [
+      "f8542078-0a48-4734-a16e-6bb3b641b664",
+      "e996fe1a-0a2c-4b2d-94f8-96edc7fb44ce",
       "removed",
       "provisioned"
      ]
     ],
     "audit_after": [
      [
-      "170d6131-b10f-4ca8-baff-ce33e244810e",
-      "cc44cd65-7704-4a5e-9970-009e57b9da89",
+      "21a355f9-ef10-46cd-a8f0-9d27351741b6",
+      "d93b5946-8042-4c49-927a-1fc3e84c64cc",
       "active",
       "provisioned"
      ],
      [
-      "36d46805-e447-4bb5-8a53-95914ebb1f5d",
-      "a77cf956-337e-497c-b191-2178e5c3d429",
-      "active",
-      "provisioned"
-     ],
-     [
-      "5bb42b18-f1e7-40f4-9da8-176d2626dee3",
-      "8191464d-6892-4f76-bc82-121fda787697",
-      "removed",
-      "provisioned"
-     ],
-     [
-      "c3a73ab6-66ae-4d83-a93d-ce87746b4bf3",
-      "32fc8d11-32d5-4dc0-8a74-6393f6d32545",
-      "active",
-      "provisioned"
-     ],
-     [
-      "c624e698-bd82-4e2f-bcb6-46e44a29a37f",
-      "31710f94-2599-4e0e-9c9c-fc2108b23778",
+      "2e74ea9e-a0a2-4d1c-99d8-0ee836c38fc3",
+      "59b8c6d0-c74f-4e69-908c-1128e626dd20",
       "suspended",
       "provisioned"
      ],
      [
-      "c68e0583-53e7-4b37-bfaf-f04fb1f9bc88",
-      "acf11ce6-a645-439d-a527-b6490fa8e259",
-      "suspended",
-      "provisioned"
-     ],
-     [
-      "c927d2e2-709e-4a54-9e9c-92430a42a7f5",
-      "d5218a59-115f-4492-9807-65a22454fb96",
-      "active",
-      "provisioned"
-     ],
-     [
-      "da70f522-ebf7-41f2-917d-6d309bb4fd0f",
-      "c0d3caa0-ae6d-4dcc-a4ff-97aebad0282f",
-      "active",
-      "provisioned"
-     ],
-     [
-      "e56fd2e1-3167-4ffa-9ff1-06d9e504109d",
-      "74352da7-d396-46b8-9329-744e4726f485",
+      "315ad108-6f9f-4bb3-a922-8a389e3c3a73",
+      "080db3ad-1858-4bd3-90a2-cf32ea401591",
       "removed",
       "provisioned"
      ],
      [
-      "f47a27b1-c509-4b0a-b15f-793979f69d5d",
-      "bcde5af6-7188-48b5-a9c0-1f966f06f9c0",
+      "3bee2ddc-02dd-4434-917f-09ba435de6ed",
+      "268bb435-0c0c-410b-ba88-46bd996bb05a",
+      "suspended",
+      "provisioned"
+     ],
+     [
+      "5ad53d3d-a768-449f-952f-c6181351f22b",
+      "4579e5cf-25d9-4f68-8bf0-ff926a8f9b8a",
       "active",
+      "provisioned"
+     ],
+     [
+      "6ad0f00a-34fa-4aa9-bdb8-1f58fc7eae65",
+      "fe7ce4c5-0fea-4f85-acca-ffc0f3baffeb",
+      "active",
+      "provisioned"
+     ],
+     [
+      "9342b14c-eeb9-4e2f-a2a2-70d2cbb547f9",
+      "2a0d7b54-0107-4867-8637-6e3a13b9bfd9",
+      "active",
+      "provisioned"
+     ],
+     [
+      "a5db8d91-1941-457b-bdf3-15bede098427",
+      "8749413f-634c-4045-a3dc-dc629d810343",
+      "active",
+      "provisioned"
+     ],
+     [
+      "c8043600-fce5-4791-9d31-77a00f384422",
+      "d5213648-0895-4310-8d82-dfadc04d77c6",
+      "active",
+      "provisioned"
+     ],
+     [
+      "f8542078-0a48-4734-a16e-6bb3b641b664",
+      "e996fe1a-0a2c-4b2d-94f8-96edc7fb44ce",
+      "removed",
       "provisioned"
      ]
     ],
@@ -1278,15 +1278,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797574418.7599547,
+      "t": 1797634626.5631268,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "f47a27b1-c509-4b0a-b15f-793979f69d5d",
-         "02005f35-683e-4294-a065-c57f858868a4",
-         "bcde5af6-7188-48b5-a9c0-1f966f06f9c0",
+         "21a355f9-ef10-46cd-a8f0-9d27351741b6",
+         "1ef354f1-1b24-443e-a5af-80755003ccf6",
+         "d93b5946-8042-4c49-927a-1fc3e84c64cc",
          "active",
          "None"
         ]
@@ -1325,63 +1325,63 @@
     },
     "audit": [
      [
-      "170d6131-b10f-4ca8-baff-ce33e244810e",
-      "cc44cd65-7704-4a5e-9970-009e57b9da89",
+      "21a355f9-ef10-46cd-a8f0-9d27351741b6",
+      "d93b5946-8042-4c49-927a-1fc3e84c64cc",
       "active",
       "provisioned"
      ],
      [
-      "36d46805-e447-4bb5-8a53-95914ebb1f5d",
-      "a77cf956-337e-497c-b191-2178e5c3d429",
-      "active",
-      "provisioned"
-     ],
-     [
-      "5bb42b18-f1e7-40f4-9da8-176d2626dee3",
-      "8191464d-6892-4f76-bc82-121fda787697",
-      "removed",
-      "provisioned"
-     ],
-     [
-      "c3a73ab6-66ae-4d83-a93d-ce87746b4bf3",
-      "32fc8d11-32d5-4dc0-8a74-6393f6d32545",
-      "active",
-      "provisioned"
-     ],
-     [
-      "c624e698-bd82-4e2f-bcb6-46e44a29a37f",
-      "31710f94-2599-4e0e-9c9c-fc2108b23778",
+      "2e74ea9e-a0a2-4d1c-99d8-0ee836c38fc3",
+      "59b8c6d0-c74f-4e69-908c-1128e626dd20",
       "suspended",
       "provisioned"
      ],
      [
-      "c68e0583-53e7-4b37-bfaf-f04fb1f9bc88",
-      "acf11ce6-a645-439d-a527-b6490fa8e259",
-      "suspended",
-      "provisioned"
-     ],
-     [
-      "c927d2e2-709e-4a54-9e9c-92430a42a7f5",
-      "d5218a59-115f-4492-9807-65a22454fb96",
-      "active",
-      "provisioned"
-     ],
-     [
-      "da70f522-ebf7-41f2-917d-6d309bb4fd0f",
-      "c0d3caa0-ae6d-4dcc-a4ff-97aebad0282f",
-      "active",
-      "provisioned"
-     ],
-     [
-      "e56fd2e1-3167-4ffa-9ff1-06d9e504109d",
-      "74352da7-d396-46b8-9329-744e4726f485",
+      "315ad108-6f9f-4bb3-a922-8a389e3c3a73",
+      "080db3ad-1858-4bd3-90a2-cf32ea401591",
       "removed",
       "provisioned"
      ],
      [
-      "f47a27b1-c509-4b0a-b15f-793979f69d5d",
-      "bcde5af6-7188-48b5-a9c0-1f966f06f9c0",
+      "3bee2ddc-02dd-4434-917f-09ba435de6ed",
+      "268bb435-0c0c-410b-ba88-46bd996bb05a",
+      "suspended",
+      "provisioned"
+     ],
+     [
+      "5ad53d3d-a768-449f-952f-c6181351f22b",
+      "4579e5cf-25d9-4f68-8bf0-ff926a8f9b8a",
       "active",
+      "provisioned"
+     ],
+     [
+      "6ad0f00a-34fa-4aa9-bdb8-1f58fc7eae65",
+      "fe7ce4c5-0fea-4f85-acca-ffc0f3baffeb",
+      "active",
+      "provisioned"
+     ],
+     [
+      "9342b14c-eeb9-4e2f-a2a2-70d2cbb547f9",
+      "2a0d7b54-0107-4867-8637-6e3a13b9bfd9",
+      "active",
+      "provisioned"
+     ],
+     [
+      "a5db8d91-1941-457b-bdf3-15bede098427",
+      "8749413f-634c-4045-a3dc-dc629d810343",
+      "active",
+      "provisioned"
+     ],
+     [
+      "c8043600-fce5-4791-9d31-77a00f384422",
+      "d5213648-0895-4310-8d82-dfadc04d77c6",
+      "active",
+      "provisioned"
+     ],
+     [
+      "f8542078-0a48-4734-a16e-6bb3b641b664",
+      "e996fe1a-0a2c-4b2d-94f8-96edc7fb44ce",
+      "removed",
       "provisioned"
      ]
     ]
@@ -1401,7 +1401,7 @@
     "w_before_commit": {
      "outcome": "ok"
     },
-    "wait_s": 0.007,
+    "wait_s": 0.006,
     "w_after_commit": {
      "outcome": "ok"
     }

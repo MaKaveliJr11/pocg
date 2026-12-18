@@ -1,7 +1,7 @@
 {
  "suite": "INT-V13-perm controles negativos",
- "datetime_utc": "2026-12-18T06:13:41.242081+00:00",
- "commit": "9f1597b7438aa03088b4eb088f4a9c9ef94ab5b7",
+ "datetime_utc": "2026-12-18T22:57:08.913670+00:00",
+ "commit": "9b9b79d2420a06f9ee40c21d16925b9f75d2403b",
  "overall": "APROBADO",
  "mutants": [
   {

@@ -1,9 +1,9 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_faee4ff3",
+ "schema": "pocg_v13p_ffc4bab5",
  "mutant": "app-delete",
- "datetime_utc": "2026-12-18T06:13:40.276152+00:00",
+ "datetime_utc": "2026-12-18T22:57:08.002563+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
   "PASS": 76,
@@ -372,7 +372,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -443,7 +443,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_faee4ff3.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_ffc4bab5.x (i int)",
    "expected": [
     "42501",
     null
@@ -452,7 +452,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -529,7 +529,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -568,7 +568,7 @@
   },
   {
    "id": "byp-fixture-create-schema-obj",
-   "what": "fixture: CREATE TABLE pocg_v13p_faee4ff3.x (i int)",
+   "what": "fixture: CREATE TABLE pocg_v13p_ffc4bab5.x (i int)",
    "expected": [
     "42501",
     null
@@ -577,7 +577,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -641,7 +641,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -680,7 +680,7 @@
   },
   {
    "id": "byp-inject-create-schema-obj",
-   "what": "inject: CREATE TABLE pocg_v13p_faee4ff3.x (i int)",
+   "what": "inject: CREATE TABLE pocg_v13p_ffc4bab5.x (i int)",
    "expected": [
     "42501",
     null
@@ -689,7 +689,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -753,7 +753,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -792,7 +792,7 @@
   },
   {
    "id": "byp-observer-create-schema-obj",
-   "what": "observer: CREATE TABLE pocg_v13p_faee4ff3.x (i int)",
+   "what": "observer: CREATE TABLE pocg_v13p_ffc4bab5.x (i int)",
    "expected": [
     "42501",
     null
@@ -801,7 +801,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_faee4ff3"
+    "message": "permission denied for schema pocg_v13p_ffc4bab5"
    },
    "verdict": "PASS",
    "note": null
@@ -1227,8 +1227,8 @@
     "audit_before": [],
     "audit_after": [
      [
-      "789c6702-949d-47ea-ab58-815c9605d1ae",
-      "ed7a5769-4a49-4763-bf91-e9d2f5e9b032",
+      "e9a3d3c1-27f6-4985-9706-4cfdc6cc5cca",
+      "ba7d4457-82bd-43ec-8012-9e9b8305a69a",
       "active",
       "provisioned"
      ]
@@ -1237,15 +1237,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797574420.2084272,
+      "t": 1797634627.9269128,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "789c6702-949d-47ea-ab58-815c9605d1ae",
-         "622bec85-cc5b-4cf5-beb9-af699c5bbd21",
-         "ed7a5769-4a49-4763-bf91-e9d2f5e9b032",
+         "e9a3d3c1-27f6-4985-9706-4cfdc6cc5cca",
+         "f957e8fe-aa12-4fab-b84c-41cc01723126",
+         "ba7d4457-82bd-43ec-8012-9e9b8305a69a",
          "active",
          "None"
         ]
@@ -1287,8 +1287,8 @@
     },
     "audit": [
      [
-      "789c6702-949d-47ea-ab58-815c9605d1ae",
-      "ed7a5769-4a49-4763-bf91-e9d2f5e9b032",
+      "e9a3d3c1-27f6-4985-9706-4cfdc6cc5cca",
+      "ba7d4457-82bd-43ec-8012-9e9b8305a69a",
       "active",
       "provisioned"
      ]
@@ -1312,7 +1312,7 @@
      "constraint": "v13_provisioned_profile",
      "message": "V13: membresia viva no pending de un perfil no activo"
     },
-    "wait_s": 0.005,
+    "wait_s": 0.006,
     "w_after_commit": {
      "outcome": "ok"
     }

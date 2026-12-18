@@ -1,9 +1,9 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_082b6c80",
+ "schema": "pocg_v13p_00784a9b",
  "mutant": "fixture-owner-member",
- "datetime_utc": "2026-12-18T06:13:40.770335+00:00",
+ "datetime_utc": "2026-12-18T22:57:08.450277+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
   "PASS": 63,
@@ -372,7 +372,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -443,7 +443,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_082b6c80.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_00784a9b.x (i int)",
    "expected": [
     "42501",
     null
@@ -452,7 +452,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -553,7 +553,7 @@
   },
   {
    "id": "byp-fixture-create-schema-obj",
-   "what": "fixture: CREATE TABLE pocg_v13p_082b6c80.x (i int)",
+   "what": "fixture: CREATE TABLE pocg_v13p_00784a9b.x (i int)",
    "expected": [
     "42501",
     null
@@ -623,7 +623,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -662,7 +662,7 @@
   },
   {
    "id": "byp-inject-create-schema-obj",
-   "what": "inject: CREATE TABLE pocg_v13p_082b6c80.x (i int)",
+   "what": "inject: CREATE TABLE pocg_v13p_00784a9b.x (i int)",
    "expected": [
     "42501",
     null
@@ -671,7 +671,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -735,7 +735,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -774,7 +774,7 @@
   },
   {
    "id": "byp-observer-create-schema-obj",
-   "what": "observer: CREATE TABLE pocg_v13p_082b6c80.x (i int)",
+   "what": "observer: CREATE TABLE pocg_v13p_00784a9b.x (i int)",
    "expected": [
     "42501",
     null
@@ -783,7 +783,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_082b6c80"
+    "message": "permission denied for schema pocg_v13p_00784a9b"
    },
    "verdict": "PASS",
    "note": null
@@ -1210,8 +1210,8 @@
     "audit_before": [],
     "audit_after": [
      [
-      "35b3f021-87e6-4aec-ba7b-a701cb5a246b",
-      "5afaa42f-e20e-4149-96ad-7c5a615ce254",
+      "f1e3c6b9-9a93-41be-92a4-cc3e8c82e371",
+      "306b90b1-88ae-41d5-a45e-2b69eb00a0e9",
       "active",
       "provisioned"
      ]
@@ -1220,15 +1220,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797574420.703929,
+      "t": 1797634628.376404,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "35b3f021-87e6-4aec-ba7b-a701cb5a246b",
-         "f762a751-bb05-4eda-a7a8-d5e3c64759f1",
-         "5afaa42f-e20e-4149-96ad-7c5a615ce254",
+         "f1e3c6b9-9a93-41be-92a4-cc3e8c82e371",
+         "efeb2b3d-0b4c-4663-b421-f2ecd24970dd",
+         "306b90b1-88ae-41d5-a45e-2b69eb00a0e9",
          "active",
          "None"
         ]
@@ -1267,8 +1267,8 @@
     },
     "audit": [
      [
-      "35b3f021-87e6-4aec-ba7b-a701cb5a246b",
-      "5afaa42f-e20e-4149-96ad-7c5a615ce254",
+      "f1e3c6b9-9a93-41be-92a4-cc3e8c82e371",
+      "306b90b1-88ae-41d5-a45e-2b69eb00a0e9",
       "active",
       "provisioned"
      ]

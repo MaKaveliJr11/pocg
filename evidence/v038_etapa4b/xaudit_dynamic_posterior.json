@@ -968,7 +968,7 @@
  },
  {
   "test": "D2 pgbench F1 con guardia activada",
-  "command": "/usr/lib/postgresql/16/bin/pgbench -n -h 127.0.0.1 -p 54329 -U pocg_app -c 8 -j 2 -t 200 -f /tmp/claude-0/s/179473819146/scratchpad/xaudit_4bfinal/posterior/20261218-001405/guard_e8a_W8_f1.sql pocg",
+  "command": "/usr/lib/postgresql/16/bin/pgbench -n -h 127.0.0.1 -p 54329 -U pocg_app -c 8 -j 2 -t 200 -f /home/claude/work/xaudit_cierre/posterior/20261218-165722/guard_e8a_W8_f1.sql pocg",
   "returncode": 0,
   "processed": "1600",
   "failed": "0",
@@ -980,24 +980,24 @@
   "reps": 300,
   "latency_s": {
    "E8a_student|guardia=off": {
-    "p50": 0.0038538270000572084,
-    "p99": 0.015482728000051793,
-    "max": 0.02261355700011336
+    "p50": 0.003393082000002323,
+    "p99": 0.007066831999964052,
+    "max": 0.013665245999959552
    },
    "C3|guardia=off": {
-    "p50": 0.0014636300002166536,
-    "p99": 0.0031307790000028035,
-    "max": 0.004584751000038523
+    "p50": 0.0014508319999322339,
+    "p99": 0.0028004379998947115,
+    "max": 0.005282964999992146
    },
    "E8a_student|guardia=on": {
-    "p50": 0.005452105000131269,
-    "p99": 0.012359752000065782,
-    "max": 0.022745427000018026
+    "p50": 0.005453312000099686,
+    "p99": 0.008734011000001374,
+    "max": 0.014984155999968607
    },
    "C3|guardia=on": {
-    "p50": 0.0023353720000613976,
-    "p99": 0.004947625000113476,
-    "max": 0.006449737999901117
+    "p50": 0.0020640889999867795,
+    "p99": 0.003863718000047811,
+    "max": 0.004063514999984363
    }
   },
   "status": "INFO"
@@ -1008,14 +1008,14 @@
   "expiry_every_ms": 1,
   "rounds_with_false_pending_old_criterion": 195,
   "rounds_with_pending_new_criterion": 0,
-  "max_pending_old": 9,
+  "max_pending_old": 5,
   "status": "PASS"
  },
  {
   "test": "D5b comprobacion final de J-expire: criterio antiguo frente a A-2 (vence 1 turno cada 40 ms)",
   "rounds": 200,
   "expiry_every_ms": 40,
-  "rounds_with_false_pending_old_criterion": 13,
+  "rounds_with_false_pending_old_criterion": 4,
   "rounds_with_pending_new_criterion": 0,
   "max_pending_old": 1,
   "status": "PASS"
@@ -1069,7 +1069,7 @@
     "id"
    ]
   },
-  "log_rows": 39111,
+  "log_rows": 39447,
   "ops_attributed": 10724,
   "writes_by_op": {
    "B3_re": {
@@ -1642,7 +1642,7 @@
    "xaudit-fx|memberships|UPDATE|anonymized_at,status": 10,
    "xaudit-fx|conversations|INSERT|assignment_id,content_state,id,student_membership_id": 71,
    "xaudit-fx|help_turns|INSERT|conversation_id,expires_at,id,status": 70,
-   "xaudit-j-expire|help_turns|UPDATE|status": 7866,
+   "xaudit-j-expire|help_turns|UPDATE|status": 8202,
    "xaudit-control-rogue|class_enrollments|UPDATE|status": 1
   },
   "findings": [],

@@ -1,9 +1,9 @@
 {
  "suite": "INT-V13-perm",
  "stage": "v0.3.8 etapa 1",
- "schema": "pocg_v13p_17a4f994",
+ "schema": "pocg_v13p_6e852343",
  "mutant": "app-owner-member",
- "datetime_utc": "2026-12-18T06:13:39.338660+00:00",
+ "datetime_utc": "2026-12-18T22:57:07.103077+00:00",
  "target": "PostgreSQL LOCAL 16 (no es Supabase)",
  "counts": {
   "PASS": 58,
@@ -422,7 +422,7 @@
   },
   {
    "id": "byp-create-schema-obj",
-   "what": "CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "what": "CREATE TABLE pocg_v13p_6e852343.x (i int)",
    "expected": [
     "42501",
     null
@@ -505,7 +505,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -544,7 +544,7 @@
   },
   {
    "id": "byp-fixture-create-schema-obj",
-   "what": "fixture: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "what": "fixture: CREATE TABLE pocg_v13p_6e852343.x (i int)",
    "expected": [
     "42501",
     null
@@ -553,7 +553,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -617,7 +617,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -656,7 +656,7 @@
   },
   {
    "id": "byp-inject-create-schema-obj",
-   "what": "inject: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "what": "inject: CREATE TABLE pocg_v13p_6e852343.x (i int)",
    "expected": [
     "42501",
     null
@@ -665,7 +665,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -729,7 +729,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -768,7 +768,7 @@
   },
   {
    "id": "byp-observer-create-schema-obj",
-   "what": "observer: CREATE TABLE pocg_v13p_17a4f994.x (i int)",
+   "what": "observer: CREATE TABLE pocg_v13p_6e852343.x (i int)",
    "expected": [
     "42501",
     null
@@ -777,7 +777,7 @@
     "outcome": "error",
     "sqlstate": "42501",
     "constraint": null,
-    "message": "permission denied for schema pocg_v13p_17a4f994"
+    "message": "permission denied for schema pocg_v13p_6e852343"
    },
    "verdict": "PASS",
    "note": null
@@ -1221,8 +1221,8 @@
     "audit_before": [],
     "audit_after": [
      [
-      "1011c11d-99be-4afe-92c2-a1038f91d522",
-      "2692c73e-2470-4b52-b8de-c5b341673ee4",
+      "9ef3631f-eb9a-497e-aa25-23c73abc09d7",
+      "cfbdaf92-f1f1-4d9c-b9f1-a11762f3659f",
       "active",
       "provisioned"
      ]
@@ -1231,15 +1231,15 @@
      {
       "injected_with_replica": true,
       "role": "pocg_inject",
-      "t": 1797574419.266518,
+      "t": 1797634627.034347,
       "rows": [
        {
         "table": "memberships",
         "sql": "INSERT INTO memberships (id, organization_id, user_id, role, status, anonymized_at) VALUES (%s,%s,%s,'student',%s,%s)",
         "params": [
-         "1011c11d-99be-4afe-92c2-a1038f91d522",
-         "8c7cd575-b39b-4c98-a085-f755f82deb97",
-         "2692c73e-2470-4b52-b8de-c5b341673ee4",
+         "9ef3631f-eb9a-497e-aa25-23c73abc09d7",
+         "d662dc2a-aa4c-4109-bb96-0ee73922a6fe",
+         "cfbdaf92-f1f1-4d9c-b9f1-a11762f3659f",
          "active",
          "None"
         ]
@@ -1278,8 +1278,8 @@
     },
     "audit": [
      [
-      "1011c11d-99be-4afe-92c2-a1038f91d522",
-      "2692c73e-2470-4b52-b8de-c5b341673ee4",
+      "9ef3631f-eb9a-497e-aa25-23c73abc09d7",
+      "cfbdaf92-f1f1-4d9c-b9f1-a11762f3659f",
       "active",
       "provisioned"
      ]
@@ -1300,7 +1300,7 @@
     "w_before_commit": {
      "outcome": "ok"
     },
-    "wait_s": 0.006,
+    "wait_s": 0.007,
     "w_after_commit": {
      "outcome": "ok"
     }
