@@ -4,7 +4,7 @@ Cada mutacion se inyecta parcheando el constructor de C6 (solo en este proceso d
 detectar se ejecutan con la guardia activa y desactivada. Sin mutacion, los mismos casos deben pasar.
 Uso: python -m pocg.v038_stage4b [--out DIR] [--reps N]"""
 import argparse, contextlib, datetime, hashlib, json, os, time
-from . import db, install, integrity, ops
+from . import db, det, install, integrity, ops, scenarios
 from .ops import C6
 from .v038_stage3 import patched, _channel
 
@@ -47,11 +47,59 @@ def run(reps):
     return out
 
 
+# Parte 2 (cierre de la 4b): omisiones de bloqueo SIN guardia en las dos sesiones. Cada pareja debe producir un dano SEMANTICO
+# (resultado o estado final distinto del esperado) en al menos uno de los dos ordenes de cada repeticion; no basta con que la
+# espera aparezca en otro paso ni con que la guardia rechace la escritura. Las parejas INFO documentan una omision inocua.
+SEM = [("MUT-USE", "T-USE-1", "requerida"), ("MUT-USE", "T-REV-C6", "requerida"), ("MUT-MODE", "T-MODE-4", "requerida"),
+       ("MUT-MODE", "T-ORG-C6", "requerida"), ("MUT-C6-R3", "R-C6-C8", "requerida"), ("MUT-C6-SLOT", "R-C6-M1", "requerida"),
+       ("MUT-C6-R2", "P-B7-C6", "requerida"), ("MUT-B3-R3", "T-ACT-B3", "requerida"),
+       ("MUT-C6-R3", "R-C6-AUTO-C8", "info"), ("MUT-C6-R2", "T-ACT-C6", "info")]
+
+
+def _semantic(rec):
+    return [f for f in rec["failures"] if not f.startswith(("expected_lock_absent", "sqlstate", "commit_order"))]
+
+
+def run_sem(reps):
+    ops.set_mech("advisory")
+    schema = "pocg_v038s4bsem_" + hashlib.sha1(str(time.time()).encode()).hexdigest()[:8]
+    install.install_schema(schema)
+    rig = db.Rig(schema)
+    for n in ("s1", "s2"):
+        getattr(rig, n).close(); setattr(rig, n, db.Session(schema, n.upper().replace("S", "T"), guard=False))
+    out = []
+    try:
+        for scn_id in sorted({p[1] for p in SEM}):           # control sin mutacion, sin guardia
+            scn = scenarios.EXTRA_V_BY_ID[scn_id]
+            recs = [det.run_det_iteration(rig, scn, o, it) for it in range(reps) for o in ("A", "B")]
+            ok = all(r["status"] == "PASS" for r in recs)
+            out.append(dict(part="sem", mutation="SIN MUTACION", scenario=scn_id, kind="requerida", ok=ok,
+                            counts={s: sum(r["status"] == s for r in recs) for s in ("PASS", "FAIL", "INCONCLUSIVE")}))
+            print(f"sin guardia  SIN MUTACION   {scn_id:14s} {'OK' if ok else 'NO OK'}", flush=True)
+        for mname, scn_id, kind in SEM:
+            scn, mut = scenarios.EXTRA_V_BY_ID[scn_id], scenarios.MUT_V[mname]
+            reps_sem, sample, inc = 0, [], 0
+            for it in range(reps):
+                rr = [det.run_det_iteration(rig, scn, o, it, mut=mut) for o in ("A", "B")]
+                inc += sum(r["status"] == "INCONCLUSIVE" for r in rr)
+                sem = [f for r in rr for f in _semantic(r)]
+                if sem:
+                    reps_sem += 1; sample = sample or sem[:3]
+            ok = (reps_sem == reps and inc == 0) if kind == "requerida" else True
+            out.append(dict(part="sem", mutation=mname, scenario=scn_id, kind=kind, ok=ok, reps=reps,
+                            reps_with_semantic_damage=reps_sem, inconclusive=inc, sample=sample))
+            print(f"sin guardia  {mname:14s} {scn_id:14s} dano semantico {reps_sem}/{reps} [{kind}] {'OK' if ok else 'NO OK'} {sample[:1]}",
+                  flush=True)
+    finally:
+        rig.close(); install.drop_schema(schema)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None); ap.add_argument("--reps", type=int, default=5)
     a = ap.parse_args()
-    t0 = time.time(); res = run(a.reps)
+    t0 = time.time(); res = run(a.reps) + run_sem(a.reps)
     verdict = "APROBADO" if all(r["ok"] for r in res) else "NO APROBADO"
     summary = dict(stage="v038_stage4b_controls", reps=a.reps, n=len(res), n_ok=sum(r["ok"] for r in res), verdict=verdict,
                    seconds=round(time.time() - t0, 1), when=datetime.datetime.now().isoformat(timespec="seconds"))

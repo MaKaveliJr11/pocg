@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import RevokeInvitation, RevokeCode, OrgUpdate, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
+from .ops import RevokeInvitation, RevokeCode, OrgUpdate, B3, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -609,6 +609,33 @@ def s_act_c6(c):
     x = s_rev_b7(c); F.set_mode(c, x.org, "code_auto"); F.add_code(c, x, klass=x.K3); return x
 
 
+def s_p_b7_c6(c):
+    """Activacion pendiente de S1 (perfil provisioned) en la organizacion A y un codigo de OTRA organizacion (code_with_approval)
+    donde el perfil aun no es miembro: B7 y C6 solo comparten R2 del perfil (ni R1, ni ranura, ni R3, ni R7)."""
+    x = s_rev_b7(c); y = F.base(c); F.set_mode(c, y.org, "code_with_approval"); F.add_code(c, y)
+    x.org2, x.K1b, x.code2, x.N2 = y.org, y.K1, y.code, F.U()
+    return x
+
+
+def p_p_b7_c6(c, x, order, o1, o2):
+    from . import verify
+    got = [_one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1), _live(c, x.org2, x.prof_S1),
+           _one(c, "SELECT e.status FROM class_enrollments e JOIN memberships m ON m.id=e.student_membership_id "
+                   "WHERE e.class_id=%s AND m.user_id=%s", x.K1b, x.prof_S1)]
+    want = {"A": ["active", None, None], "B": ["active", "pending", "pending"]}[order]
+    errs = [] if got == want else [f"post: {got}, esperado {want}"]
+    for org in (x.org, x.org2):
+        v = verify.run_v(c, org=org)
+        if not verify.v_clean(v): errs.append(f"post: V {verify.v_summary(v)}")
+    return errs
+
+
+def s_act_b3(c):
+    """Activacion pendiente de S1 (invitacion de activacion a K1) y ademas una invitacion de clase a K3 para el mismo S1."""
+    x = s_rev_b7(c); inv_act = x.inv; F.add_invitation(c, x, klass=x.K3); x.inv3 = x.inv; x.inv = inv_act
+    return x
+
+
 _K3e = lambda c, x: _one(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", x.K3, x.S1)
 
 EXTRA_V += [
@@ -664,6 +691,17 @@ EXTRA_V += [
                 lambda c, x: [_one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1), _K3e(c, x)]),
         t1=_B7, note="§7.2 paso 2 bajo R2 C: B7 activa el perfil con R2 X. A: C6 ve provisioned -> CODE_INVALID; B: B7 primero, "
                      "C6 ve perfil y S1 active -> U7 (inscripcion active en K3)"),
+    # 4b, cierre: escenarios donde un unico bloqueo serializa, para que su omision cambie el RESULTADO (no solo el paso de espera)
+    Scn("P-B7-C6", s_p_b7_c6, lambda x: C6(profile=x.prof_S1, code=x.code2, new_id=x.N2), _S1,
+        {"A": A("OK", "CODE_INVALID"), "B": A("OK", "OK")}, {"A": ("T1", "R2"), "B": ("T2", "R2")}, p_p_b7_c6,
+        t1=_B7, note="R2 del perfil es lo UNICO que comparten: B7 (organizacion A) frente a C6 con un codigo de la organizacion B. "
+                     "A: C6 ve provisioned -> CODE_INVALID; B: B7 activa el perfil y C6 crea membresia pending en B (fila A1)"),
+    Scn("T-ACT-B3", s_act_b3, lambda x: B3(org=x.org, student=x.S1, klass=x.K3, invitation=x.inv3), _S1,
+        {"A": A("OK", "INVITATION_INVALID"), "B": A("OK", "OK")}, {"A": ("T1", "R3"), "B": ("T2", "R3")},
+        _post_v({"A": ["pending", None], "B": ["accepted", "active"]},
+                lambda c, x: [_one(c, "SELECT status FROM invitations WHERE id=%s", x.inv3), _K3e(c, x)]),
+        t1=_B7, note="§11.2 paso 2 bajo R3 X: B3 exige S active. A: B3 ve S pending -> INVITATION_INVALID sin consumir la "
+                     "invitacion; B: B7 activa S y B3 la acepta (inscripcion active en K3)"),
 ]
 EXTRA_V_BY_ID = {x.id: x for x in EXTRA_V}
 MUT_V = {
@@ -675,5 +713,6 @@ MUT_V = {
     "MUT-MODE": dict(name="MUT-MODE", skip_t2=("R1",), required=["T-MODE-4", "T-ORG-C6"]),
     "MUT-C6-R3": dict(name="MUT-C6-R3", skip_t2=("R3",), required=["R-C6-AUTO-C8", "R-C6-C8"]),
     "MUT-C6-SLOT": dict(name="MUT-C6-SLOT", skip_t2=("R3S",), required=["R-C6-M1"]),
-    "MUT-C6-R2": dict(name="MUT-C6-R2", skip_t2=("R2",), required=["T-ACT-C6"]),
+    "MUT-C6-R2": dict(name="MUT-C6-R2", skip_t2=("R2",), required=["T-ACT-C6", "P-B7-C6"]),
+    "MUT-B3-R3": dict(name="MUT-B3-R3", skip_t2=("R3",), required=["T-ACT-B3"]),
 }

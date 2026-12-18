@@ -632,9 +632,7 @@ RETRIES = [("I1", "invite_only", "active", "none", "OK", "ALREADY_PENDING", "act
            ("U7", "code_auto", "active", "none", "OK", "ALREADY_ENROLLED", "active", "active"),
            ("U8", "code_auto", "active", "removed", "REACTIVATED_PENDING", "ALREADY_PENDING", "active", "pending")]
 for (_b, _mode, _m, _e, _r1, _r2, _mf, _ef) in RETRIES:
-    for _suffix, _cond in (("", {}), ("-lastuse", dict(max_uses=1)) if _b in ("A1", "U1") else (None, None)):
-        if _suffix is None:
-            continue
+    for _suffix, _cond in (("", {}), ("-lastuse", dict(max_uses=1))):     # -lastuse: el primer canje gasta el ultimo uso
         case(f"I-C6-retry-{_b}{_suffix}", f"v0.3.8 §7.3.6: {_b} y reintento identico (I, sin escrituras, sin uso)",
              _c6w(_mode, _m, _e, **_cond),
              (lambda x, _r1=_r1, _r2=_r2: [(_c6op(x), _r1), (C6(profile=x.actor, code=x.code, new_id=F.U()), _r2),
