@@ -1,0 +1,58 @@
+# Veredicto PoC-G (perfil `smoke`, mecanismo `advisory`)
+
+**Global:** SIN VEREDICTO: perfil smoke (repeticiones insuficientes); no constituye aprobacion
+
+_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
+
+## Procedencia de las etapas
+
+| Etapa | Commit del arnes | Semilla | Conservada de |
+|---|---|---|---|
+| behaviors | 1eab728200 | 1001 | — (ejecutada aqui) |
+| coverage | 1eab728200 | 1001 | — (ejecutada aqui) |
+| deadlock | 1eab728200 | 1001 | — (ejecutada aqui) |
+| mutations | 1eab728200 | 1001 | — (ejecutada aqui) |
+| deterministic | 1eab728200 | 1001 | — (ejecutada aqui) |
+| kscen | 1eab728200 | 1001 | — (ejecutada aqui) |
+| rscen | 1eab728200 | 1001 | — (ejecutada aqui) |
+| pscen | 1eab728200 | 1001 | — (ejecutada aqui) |
+| integrity | 1eab728200 | 1001 | — (ejecutada aqui) |
+| temporal | 1eab728200 | 1001 | — (ejecutada aqui) |
+| int19 | 1eab728200 | 1001 | — (ejecutada aqui) |
+| a1reg | 1eab728200 | 1001 | — (ejecutada aqui) |
+| race | 1eab728200 | 1001 | — (ejecutada aqui) |
+| mix | 1eab728200 | 1001 | — (ejecutada aqui) |
+| starvation | 1eab728200 | 1001 | — (ejecutada aqui) |
+| cost | 1eab728200 | 1001 | — (ejecutada aqui) |
+
+Commit probado: `1eab728200085452e13e85b698aebc19e0ad7049`
+
+## Validez del arnes
+
+- C1_comportamientos: **OK**
+- deadlock_deliberado_40P01: **OK**
+- mutacion_E8a_sin_R3: **OK**
+- mutacion_E8a_sin_R4: **OK**
+
+## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)
+
+| Criterio | Estado | Detalle |
+|---|---|---|
+| C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | iteraciones con violacion=0 |
+| C9-2 bloqueo esperado observado en el 100% de deterministas | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | observado 220/220 |
+| C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: deterministas incompletas o no ejecutadas; carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; STARV-E8a W=8: 20/20 intentos ejecutados; STARV-C3 W=8: 20/20 intentos ejecutados; STARV-E8a W=32: 20/20 intentos ejecutados; STARV-C3 W=32: 20/20 intentos ejecutados; STARV-E8a W=128: 20/20 intentos ejecutados; STARV-C3 W=128: 20/20 intentos ejecutados |
+| C9-4 0 errores 55P03 en deterministas | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 55P03=0 |
+| C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | discrepancias=0 |
+| C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | {"INT-19-corruption-a": "PASS", "INT-19-corruption-b": "PASS", "INT-19-corruption-c": "PASS", "INT-19-corruption-d": "PASS", "INT-19-corruption-e": "PASS"} |
+| C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | STARV-E8a W=8: 20/20 intentos, bajo T_max=100.00%, max=0.01s; STARV-C3 W=8: 20/20 intentos, bajo T_max=100.00%, max=0.01s; STARV-E8a W=32: 20/20 intentos, bajo T_max=100.00%, max=0.05s; STARV-C3 W=32: 20/20 intentos, bajo T_max=100.00%, max=0.04s; STARV-E8a W=128: 20/20 intentos, bajo T_max=100.00%, max=0.15s; STARV-C3 W=128: 20/20 intentos, bajo T_max=100.00%, max=0.16s |
+| Mezcla de operaciones (C.10): 2 ejecuciones | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | run0: operaciones de aplicacion=9530 (omitidas SKIP=101) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0} J-expire: 4 ejecuciones del job, 0 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=0; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0}; run1: operaciones de aplicacion=10072 (omitidas SKIP=112) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0} J-expire: 4 ejecuciones del job, 0 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=0; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0} |
+| V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | auditoria completa 22/22; omisiones detectadas 75/75; guardia 58/58 esperadas |
+| V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 9/9; un bloqueo tomado dentro de una subtransaccion que se deshace (SAVEPOINT/EXCEPTION) SE LIBERA: las funciones reales deben tomar los bloqueos fuera de bloques EXCEPTION |
+| V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | escenarios {'CON-39-col': {'A': {'PASS': 5, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 5, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 20, 'FAIL': 0, 'INCONCLUSIVE': 0}}, 'CON-37a-col': {'A': {'PASS': 5, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 5, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 20, 'FAIL': 0, 'INCONCLUSIVE': 0}}}; COL-4 {'reps': 20, 'deadlocks': 0} |
+| V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | celdas={'K1-NF/A': (10, 10), 'K1-NF/B': (10, 10), 'K1-NF/race': (100, 100)}; mutaciones detectadas={'MUT-K1_byid_por_lectura': True} |
+| V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | celdas={'K2-1/A': (10, 10), 'K2-1/B': (10, 10), 'K2-1b/A': (10, 10), 'K2-1b/B': (10, 10), 'K2-2/A': (10, 10), 'K2-2/B': (10, 10), 'K2-1/race': (100, 100), 'K2-1b/race': (100, 100), 'K2-2/race': (100, 100)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True} |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | celdas={'R-UN-C7/A': (10, 10), 'R-UN-C7/B': (10, 10), 'R-UN-C6/A': (10, 10), 'R-UN-C6/B': (10, 10), 'R-UN-B3/A': (10, 10), 'R-UN-B3/B': (10, 10), 'R-UN-B7/A': (10, 10), 'R-UN-B7/B': (10, 10), 'R-RE-C7C7/A': (10, 10), 'R-RE-C7C7/B': (10, 10), 'R-RE-C6B3/A': (10, 10), 'R-RE-C6B3/B': (10, 10), 'R-E8a-C7/A': (10, 10), 'R-E8a-C7/B': (10, 10), 'R-E8a-C6/A': (10, 10), 'R-E8a-C6/B': (10, 10), 'R-E8a-B3/A': (10, 10), 'R-E8a-B3/B': (10, 10), 'R-E8a-M1/A': (10, 10), 'R-E8a-M1/B': (10, 10), 'R-X-ORG/A': (10, 10), 'R-X-ORG/B': (10, 10), 'R-UN-C7/race': (100, 100), 'R-UN-C6/race': (100, 100), 'R-UN-B3/race': (100, 100), 'R-UN-B7/race': (100, 100), 'R-RE-C7C7/race': (100, 100), 'R-RE-C6B3/race': (100, 100), 'R-CR-C7C7/race': (100, 100), 'R-E8a-C7/race': (100, 100), 'R-E8a-C6/race': (100, 100), 'R-E8a-B3/race': (100, 100), 'R-E8a-M1/race': (100, 100), 'R-X-ORG/race': (100, 100)}; mutaciones detectadas={'MUT-R1_conflicto_como_inscrito': True, 'MUT-R2_sin_R7': True} |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | celdas={'P-B7-M1s/A': (10, 10), 'P-B7-M1s/B': (10, 10), 'P-B7-M1a/A': (10, 10), 'P-B7-M1a/B': (10, 10), 'P-B7-M1s/race': (100, 100), 'P-B7-M1a/race': (100, 100)}; mutaciones detectadas={'MUT-P1_M1_sin_R2': True} |
+| V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 54 casos x 10; todos PASS |
+| V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | T-P2-1 turno vence durante la espera: 10/10; T-P2-2 turno vigente al comprobar: 10/10; T-P2-3 frontera expires_at = t: 10/10; T-C6-1 codigo vence durante la espera: 10/10; T-F1-1 la espera de F1 no consume vigencia: 10/10 |
+| V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | {"A1-R1 int19 -> mix": "PASS", "A1-R2 corrupciones dejadas -> stage_mix trunca": "PASS", "A1-R3 control negativo sin truncar -> INVALID_HARNESS": "PASS", "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": "PASS"} |
