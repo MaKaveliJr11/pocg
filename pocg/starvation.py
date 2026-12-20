@@ -108,7 +108,7 @@ def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
         f"SELECT 1 FROM memberships m JOIN class_enrollments en ON en.student_membership_id = m.id WHERE m.id = {s} AND en.id = {e} AND m.status='active' AND en.status='active';\n"
         f"INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (gen_random_uuid(), {t}, {s}) ON CONFLICT (assignment_id, student_membership_id) DO NOTHING;\n"
         + r8 +
-        f"INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', pocg_clock() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s};\n"
+        f"INSERT INTO help_turns (id, conversation_id, status, expires_at) SELECT gen_random_uuid(), id, 'reserved', pocg_clock() + interval '10 minutes' FROM conversations WHERE assignment_id = {t} AND student_membership_id = {s} AND EXISTS (SELECT 1 FROM classes WHERE id = {k} AND status = 'active');\n"
         "COMMIT;\n")
 
 

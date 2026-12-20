@@ -24,7 +24,7 @@ from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTermin
 OPS.set_mech("advisory")
 EARLY_EXIT = {   # (op, resultado) -> rangos que la operacion alcanza antes de decidir SIN escribir (derivado del codigo)
     ("E8a", "NOT_FOUND"): ["R3"], ("E8a", "NOT_ELIGIBLE"): ["R3"], ("E8a", "ALREADY_ANONYMIZED"): ["R3"],
-    ("F1", "NOT_FOUND"): ["R1", "R3", "R4", "R5", "R7"],
+    # v0.3.8 4d (X4): los rechazos de F1 ya no salen antes: toman la ruta completa (R8 X de la conversacion si existe) y llegan a HOLD
 }
 
 
@@ -156,6 +156,15 @@ def enumerate_routes():
         a = call.args[4] if len(call.args) > 4 else None
         name = a.id if isinstance(a, ast.Name) else (a.value.id if isinstance(a, ast.Subscript) else None)
         return {"CREATED"} | tables.get(name, set())
+    # v0.3.8 4d: funciones auxiliares que devuelven resultados (F1._evaluate, _class_owner_check): literales de sus return
+    fn_lits = {}
+    for fdef in ast.walk(tree):
+        if isinstance(fdef, ast.FunctionDef) and fdef.name != "body":
+            def _rl(e):
+                if isinstance(e, ast.Constant) and isinstance(e.value, str): return {e.value}
+                if isinstance(e, ast.IfExp): return _rl(e.body) | _rl(e.orelse)
+                return set()
+            fn_lits[fdef.name] = set().union(*[_rl(r.value) for r in ast.walk(fdef) if isinstance(r, ast.Return) and r.value is not None])
     out = {}
     for node in tree.body:
         if not (isinstance(node, ast.ClassDef) and any(getattr(b, "id", None) == "Op" for b in node.bases)): continue
@@ -175,6 +184,9 @@ def enumerate_routes():
                     if (isinstance(t, ast.Name) and isinstance(sub.value, ast.Call)
                             and getattr(sub.value.func, "attr", None) == "cap_check"):
                         vals.setdefault(t.id, set()).update({"ENTITLEMENT_LIMIT", "INTERNAL"})
+                    elif (isinstance(t, ast.Name) and isinstance(sub.value, ast.Call)
+                          and (getattr(sub.value.func, "id", None) or getattr(sub.value.func, "attr", None)) in fn_lits):
+                        vals.setdefault(t.id, set()).update(fn_lits[getattr(sub.value.func, "id", None) or sub.value.func.attr])
             def ev(e):
                 if isinstance(e, ast.Constant) and isinstance(e.value, str): return {e.value}
                 if isinstance(e, ast.Name): return set(vals.get(e.id, set()))
@@ -204,7 +216,10 @@ def enumerate_routes():
 INFEASIBLE = {"M1": {f"CREATED/{e}": "una membresia CREATED tiene un id nuevo, sin ninguna inscripcion previa"
                      for e in ("REACTIVATED", "PROMOTED", "ALREADY_ENROLLED", "ALREADY_PENDING")},
             # v0.3.8 4b: el literal CREATED viene de ensure_enrollment; C6 lo traduce (`return "OK" if res == "CREATED" else res`)
-            "C6": {"CREATED": "C6 responde OK cuando ensure_enrollment devuelve CREATED; CREATED nunca sale de C6"}}
+            "C6": {"CREATED": "C6 responde OK cuando ensure_enrollment devuelve CREATED; CREATED nunca sale de C6"},
+            # v0.3.8 4d: OK_NOOP es un marcador interno de la mutacion MUT-H26-ARCHIVE; C3 y ARCHIVE lo traducen a OK
+            "C3": {"OK_NOOP": "marcador interno de MUT-H26-ARCHIVE (solo con _mut_h26_archive); se traduce a OK"},
+            "ARCHIVE": {"OK_NOOP": "marcador interno de MUT-H26-ARCHIVE (solo con _mut_h26_archive); se traduce a OK"}}
 
 
 def _recipes():
@@ -244,8 +259,24 @@ def _recipes():
     def _(c): x = F.base(c); return C3(teacher=x.PM, klass=x.K2, **nl)
     @reg("C3", "TEACHER_INVALID")
     def _(c): x = F.base(c); c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (x.PM,)); return C3(teacher=x.PM, klass=x.K2, **nl)
-    @reg("C3", "CLASS_INVALID")
-    def _(c): x = F.base(c); return C3(teacher=x.P1, klass=x.K1, **nl)
+    @reg("C3", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return C3(teacher=x.P1, klass=x.K1, **nl)                    # 4d H26: K1 ya activa
+    @reg("C3", "FORBIDDEN")
+    def _(c): x = F.base(c); return C3(teacher=x.P1, klass=x.K2, **nl)                    # K2 es de PM
+    @reg("C3", "NOT_FOUND")
+    def _(c): x = F.base(c); return C3(teacher=x.P1, klass=F.U(), **nl)
+    @reg("ARCHIVE", "FORBIDDEN")
+    def _(c): x = F.base(c); return ArchiveClass(teacher=x.PM, klass=x.K1, **nl)
+    @reg("ARCHIVE", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return ArchiveClass(teacher=x.PM, klass=x.K2, **nl)          # K2 ya archivada
+    @reg("ARCHIVE", "NOT_FOUND")
+    def _(c): x = F.base(c); return ArchiveClass(teacher=x.P1, klass=F.U(), **nl)
+    @reg("ARCHIVE", "TEACHER_INVALID")
+    def _(c): x = F.base(c); return ArchiveClass(teacher=x.S1, klass=x.K1, **nl)
+    @reg("C4", "ALREADY_ASSIGNED")
+    def _(c): x = F.base(c); return C4(new_teacher=x.P1, klass=x.K1, **nl)
+    @reg("C4", "NOT_FOUND")
+    def _(c): x = F.base(c); return C4(new_teacher=x.PM, klass=F.U(), **nl)
     @reg("C4", "OK")
     def _(c): x = F.base(c); return C4(new_teacher=x.PM, klass=x.K1, **nl)
     @reg("C4", "TEACHER_INVALID")
@@ -265,8 +296,8 @@ def _recipes():
     def _(c): x = F.base(c); return C7(student=x.S1, klass=x.K1, **nl)
     @reg("C7", "NOT_FOUND")
     def _(c): x = F.base(c); return C7(student=F.U(), klass=x.K1, **nl)
-    @reg("C7", "CLASS_INVALID")
-    def _(c): x = F.base(c); return C7(student=x.S1, klass=x.K2, **nl)
+    @reg("C7", "CLASS_ARCHIVED")
+    def _(c): x = F.base(c); return C7(student=x.S1, klass=x.K2, **nl)                    # 4d H24
     @reg("C7", "ALREADY_ENROLLED")
     def _(c): x = F.base(c); F.add_enrollment(c, x, x.S1, x.K1, "active"); return C7(student=x.S1, klass=x.K1, **nl)
     @reg("C8", "OK")
@@ -383,10 +414,25 @@ def _recipes():
     def _(c): x = F.base(c); return F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=F.add_enrollment(c, x, x.S1, x.K1, "pending"), **nl)
     @reg("TURN_END", "OK")
     def _(c): x = F.base(c); cv = F.add_conversation(c, x, x.S1); return TurnTerminator(conversation=cv, turn=F.add_turn(c, cv, "reserved"), **nl)
-    @reg("TURN_END", "NOT_RESERVED")
-    def _(c):
+    @reg("TURN_END", "ALREADY_COMMITTED")
+    def _(c):   # 4d X5
         x = F.base(c); cv = F.add_conversation(c, x, x.S1)
-        return TurnTerminator(conversation=cv, turn=F.add_turn(c, cv, "expired", "now() - interval '1 minute'"), **nl)
+        return TurnTerminator(conversation=cv, turn=F.add_turn(c, cv, "committed"), **nl)
+    def _f1(c, x, prep=None):
+        e = F.add_enrollment(c, x, x.S1, x.K1, "active")
+        if prep: prep(c, x)
+        return F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=e, **nl)
+    @reg("F1", "ACCOUNT_SUSPENDED")
+    def _(c): x = F.base(c); return _f1(c, x, lambda c, x: c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)))
+    @reg("F1", "ORG_UNAVAILABLE")
+    def _(c): x = F.base(c); return _f1(c, x, lambda c, x: c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)))
+    @reg("F1", "ASSIGNMENT_UNAVAILABLE")
+    def _(c): x = F.base(c); return _f1(c, x, lambda c, x: c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.K1,)))
+    @reg("F1", "ENTITLEMENT_LIMIT")
+    def _(c):
+        x = F.base(c)
+        return _f1(c, x, lambda c, x: (c.execute("UPDATE classes SET seat_base=0 WHERE id=%s", (x.K1,)),
+                                       c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status) VALUES (%s,%s,1,'cancelled')", (F.U(), x.K1))))
     @reg("ARCHIVE", "OK")
     def _(c): x = F.base(c); return ArchiveClass(teacher=x.P1, klass=x.K1, **nl)
     @reg("UNENROLL", "OK")

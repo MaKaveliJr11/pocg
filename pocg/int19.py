@@ -205,6 +205,37 @@ def run(rig, run_, seed, n_valid, writer):
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
     writer.write(rec); results.append(rec)
+    # ---- V10 (v0.3.8 etapa 4d, H25): titular de otra organizacion o sin rol de profesor. Control negativo en esquema auxiliar
+    # (sin disparadores ni guardia): los datos validos dan 0 y las dos corrupciones se detectan, acotadas y globales.
+    rec = dict(kind="int19", scenario="INT-19-V10-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    aux = run_.schema + "_v10"
+    try:
+        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
+        with db.connect(aux, "v10-aux", role="owner") as c:
+            c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
+            x = F.base(c)
+            orgB, TB = F.U(), F.U()
+            c.execute("INSERT INTO organizations VALUES (%s,'active')", (orgB,))
+            c.execute("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'teacher','active')", (TB, orgB))
+            clean = verify.v_summary(verify.run_v(c, org=None))
+            c.execute("UPDATE classes SET teacher_membership_id=%s WHERE id=%s", (TB, x.K1))     # titular de otra organizacion
+            c.execute("UPDATE classes SET teacher_membership_id=%s WHERE id=%s", (x.S1, x.K3))   # titular con rol estudiante
+            va = verify.run_v(c, org=x.org); vg = verify.run_v(c, org=None)
+            rec.update(v_before=clean, v_orgA=verify.v_summary(va), v_global=verify.v_summary(vg))
+            if clean.get("V10"):
+                rec["failures"].append(f"false_positive:V10 con datos validos {clean}")
+            if len(va["V10"]) != 2 or len(vg["V10"]) != 2:
+                rec["failures"].append(f"undetected:V10 no detecto las dos corrupciones A={rec['v_orgA']} global={rec['v_global']}")
+    except Exception as e:
+        rec["inconclusive"].append(f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+                a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
+        except Exception: pass
+    rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
+    writer.write(rec); results.append(rec)
     # ---- autoprueba de V5 con estados falsificados
     rec = dict(kind="int19", scenario="INT-19-V5-selftest", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     try:

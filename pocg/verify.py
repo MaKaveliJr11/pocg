@@ -33,6 +33,9 @@ _Q = {
  # V12 (v0.3.8 DA-4, DISENO_v038 §8): ningun codigo con limite supera sus usos.
  "V12": ("SELECT d.id FROM class_join_codes d JOIN classes k ON k.id = d.class_id "
          "WHERE d.max_uses IS NOT NULL AND d.use_count > d.max_uses{wk}"),
+ # V10 (v0.3.8 etapa 4d, H25): el titular de una clase es una membresia de PROFESOR de la MISMA organizacion que la clase.
+ "V10": ("SELECT k.id, m.id FROM classes k JOIN memberships m ON m.id = k.teacher_membership_id "
+         "WHERE (m.organization_id <> k.organization_id OR m.role <> 'teacher'){wk}"),
  # V11 (v0.3.8 etapa 4c, ENMIENDA E2): capacidad por clase. Comprobable en cualquier estado, tambien por encima del limite:
  # recuento (pending + active) <= seat_base + plazas de TODOS los paquetes de la clase (cualquier estado). Bajar el limite
  # (paquete vencido o cancelado) puede dejar recuento > limite efectivo, y eso esta permitido; nunca puede superar esta cota.
@@ -59,7 +62,7 @@ def run_v(conn, org=None):
         if org is None:
             out[k] = conn.execute(q.format(w="", w2="", wk="")).fetchall()
         else:
-            if k in ("V12", "V11"):
+            if k in ("V12", "V11", "V10"):
                 out[k] = conn.execute(q.format(wk=" AND k.organization_id=%s"), (org,)).fetchall()
             elif k in ("V6",):
                 out[k] = conn.execute(q.format(w="", w2=" AND m.organization_id=%s"), (org,)).fetchall()

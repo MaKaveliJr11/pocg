@@ -8,7 +8,7 @@ exito) con un estado final que no lo respalda es un fallo ('resultado OK enganos
 import traceback
 from . import fixtures as F, verify
 from .harness import PASS, FAIL, INCONCLUSIVE
-from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate, RevokeCode, AddSeats, CancelSeats, CancelPending, B5
+from .ops import C1, C3, C4, ArchiveClass, C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate, RevokeCode, AddSeats, CancelSeats, CancelPending, B5
 
 
 def _one(c, sql, *a):
@@ -278,7 +278,7 @@ case("T-TE-expired", "H12", lambda c: _turn(c, "now() - interval '1 second'"),
      lambda x: [(TurnTerminator(conversation=x.cv, turn=x.t), "TURN_EXPIRED")],
      lambda c, x: [("turno", _one(c, "SELECT status FROM help_turns WHERE id=%s", x.t), "reserved")])
 case("T-TE-valid", "H12 (control positivo)", lambda c: _turn(c, "now() + interval '10 minutes'"),
-     lambda x: [(TurnTerminator(conversation=x.cv, turn=x.t), "OK"), (TurnTerminator(conversation=x.cv, turn=x.t), "NOT_RESERVED")],
+     lambda x: [(TurnTerminator(conversation=x.cv, turn=x.t), "OK"), (TurnTerminator(conversation=x.cv, turn=x.t), "ALREADY_COMMITTED")],
      lambda c, x: [("turno", _one(c, "SELECT status FROM help_turns WHERE id=%s", x.t), "committed")])
 case("T-TE-other-conv", "H12 (relacion turno-conversacion)",
      lambda c: (lambda x: (setattr(x, "cv2", F.add_conversation(c, x, x.S2)), x)[1])(_turn(c, "now() + interval '10 minutes'")),
@@ -884,6 +884,150 @@ case("I-B5-org", "4c E6: organizacion suspendida -> ORG_UNAVAILABLE",
      lambda c: (lambda x: (c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)), x)[1])(_world(c, None)),
      lambda x: [(B5(org=x.org, profile=F.U(), new_id=x.NEW), "ORG_UNAVAILABLE")],
      lambda c, x: [("sin membresia", _st(c, x.NEW), None)])
+
+
+# --- v0.3.8 etapa 4d: contratos de F1 (X4 + cupo excedido), C7 (H24), C1/C4 (H25, H26), C3/ARCHIVE (H26), TURN_END (X5), X6.
+def _f1w(mut=None):
+    """S1 con inscripcion active en K1 y actividad T1 publicada. mut(c, x) cambia el mundo antes del caso."""
+    def f(c):
+        x = _world(c, "active")
+        if mut: mut(c, x)
+        return x
+    return f
+
+
+_F1 = lambda x: _op(x, F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=x.E))
+for _cid, _mut, _want, _why in (
+        ("X4-susp", lambda c, x: c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,)), "ACCOUNT_SUSPENDED", "S suspended"),
+        ("X4-removed", lambda c, x: c.execute("UPDATE class_enrollments SET status='removed', removed_at=now() WHERE id=%s", (x.E,)) or
+                                     c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (x.S1,)), "NOT_FOUND", "S removed"),
+        ("X4-org", lambda c, x: c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)), "ORG_UNAVAILABLE", "org suspendida"),
+        ("X4-enr-pending", lambda c, x: c.execute("UPDATE class_enrollments SET status='pending' WHERE id=%s", (x.E,)), "NOT_FOUND", "inscripcion pending"),
+        ("X4-enr-removed", lambda c, x: c.execute("UPDATE class_enrollments SET status='removed', removed_at=now() WHERE id=%s", (x.E,)),
+         "NOT_FOUND", "inscripcion removed"),
+        ("X6-archived", lambda c, x: c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.K1,)), "ASSIGNMENT_UNAVAILABLE", "clase archivada"),
+        ("X4-draft", lambda c, x: c.execute("UPDATE assignments SET status='draft' WHERE id=%s", (x.T1,)), "ASSIGNMENT_UNAVAILABLE", "actividad en borrador"),
+        ("X4-org-and-susp", lambda c, x: (c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)),
+                                          c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))),
+         "ACCOUNT_SUSPENDED", "orden: la cuenta (paso 2) va antes que la organizacion (paso 3)"),
+        ("X4-susp-and-archived", lambda c, x: (c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.K1,)),
+                                               c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))),
+         "ACCOUNT_SUSPENDED", "orden: la cuenta va antes que la clase")):
+    case(f"F1-{_cid}", f"4d X4/X6: {_why} -> {_want}, sin escrituras", _f1w(_mut), (lambda x, _want=_want: [(_F1(x), _want)]),
+         lambda c, x: [("turnos", _turns(c, x.S1), 0),
+                       ("conversaciones", _one(c, "SELECT count(*) FROM conversations WHERE student_membership_id=%s", x.S1), 0)])
+# Cupo excedido (ENMIENDA 4c E2, respuesta 2): los mensajes se bloquean hasta volver al limite o pagar
+def _cancelled_pack(c, K, seats=1):
+    """Historia realista del exceso: un paquete que existio y se cancelo (V11 acota con TODOS los paquetes)."""
+    c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status) VALUES (%s,%s,%s,'cancelled')", (F.U(), K, seats))
+
+
+def _over(c, x):
+    c.execute("UPDATE classes SET seat_base=0 WHERE id=%s", (x.K1,)); _cancelled_pack(c, x.K1)   # 1 inscrita > 0 plazas
+case("F1-CAP-over", "4c respuesta 2 / 4d: clase POR ENCIMA del limite -> ENTITLEMENT_LIMIT (class_over_capacity), sin turno",
+     _f1w(_over), lambda x: [(_F1(x), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("motivo", x.op.reason, "class_over_capacity"), ("turnos", _turns(c, x.S1), 0)])
+case("F1-CAP-at-limit", "4d: clase JUSTO en el limite (recuento = limite) -> OK (solo bloquea por encima)",
+     _f1w(lambda c, x: c.execute("UPDATE classes SET seat_base=1 WHERE id=%s", (x.K1,))),
+     lambda x: [(_F1(x), "OK")], lambda c, x: [("turnos", _turns(c, x.S1), 1)])
+case("F1-CAP-pending-counts", "4d: un pendiente cuenta para el exceso (1 active + 1 pending con limite 1) -> bloqueado",
+     _f1w(lambda c, x: (F.add_enrollment(c, x, x.S2, x.K1, "pending"), c.execute("UPDATE classes SET seat_base=1 WHERE id=%s", (x.K1,)),
+                        _cancelled_pack(c, x.K1))),
+     lambda x: [(_F1(x), "ENTITLEMENT_LIMIT")], lambda c, x: [("turnos", _turns(c, x.S1), 0)])
+case("F1-CAP-recovered-pack", "4d: por encima del limite, ADD_SEATS -> los mensajes vuelven", _f1w(_over),
+     lambda x: [(F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=x.E), "ENTITLEMENT_LIMIT"),
+                (AddSeats(klass=x.K1, seats=5), "OK"), (_F1(x), "OK")],
+     lambda c, x: [("turnos", _turns(c, x.S1), 1)])
+case("F1-CAP-recovered-cancel", "4d: por encima del limite, el profesor cancela un pendiente -> los mensajes vuelven",
+     _f1w(lambda c, x: (setattr(x, "E2", F.add_enrollment(c, x, x.S2, x.K1, "pending")),
+                        c.execute("UPDATE classes SET seat_base=1 WHERE id=%s", (x.K1,)), _cancelled_pack(c, x.K1))),
+     lambda x: [(F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=x.E), "ENTITLEMENT_LIMIT"),
+                (CancelPending(enrollment=x.E2), "OK"), (_F1(x), "OK")],
+     lambda c, x: [("turnos", _turns(c, x.S1), 1)])
+case("F1-CAP-pack-expired", "4d: el paquete que mantenia el cupo vence (frontera expires_at = t) -> bloqueado",
+     _f1w(lambda c, x: (c.execute("UPDATE classes SET seat_base=0 WHERE id=%s", (x.K1,)),
+                        setattr(x, "pack", F.U()),
+                        c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status, expires_at) VALUES "
+                                  "(%s,%s,1,'active', now() + interval '1 hour')", (x.pack, x.K1)))),
+     lambda x: [(F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=x.E), "OK"),
+                (SetClock("SELECT expires_at FROM class_seat_packs WHERE id=%s", (x.pack,)), "CLOCK"), (_F1(x), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("turnos (solo el primero)", _turns(c, x.S1), 1)])
+case("F1-CAP-null", "4d: clase sin limite configurado (seat_base NULL) -> F1 no bloquea (decision: el error de configuracion "
+     "se informa en las altas, INTERNAL)", _f1w(lambda c, x: c.execute("UPDATE classes SET seat_base=NULL WHERE id=%s", (x.K1,))),
+     lambda x: [(_F1(x), "OK")], lambda c, x: [("turnos", _turns(c, x.S1), 1)])
+
+# C7 (H24): la organizacion se compara antes que el estado
+case("H24-C7-missing", "4d H24: clase inexistente -> NOT_FOUND", lambda c: _world(c, None),
+     lambda x: [(C7(student=x.S1, klass=F.U()), "NOT_FOUND")], lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
+case("H24-C7-foreign-active", "4d H24: clase ajena activa -> el mismo NOT_FOUND", lambda c: _world(c, None, org_b=True),
+     lambda x: [(C7(student=x.S1, klass=x.KB), "NOT_FOUND")], lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
+case("H24-C7-foreign-archived", "4d H24: clase ajena ARCHIVADA -> el mismo NOT_FOUND (no revela el estado)",
+     lambda c: (lambda x: (c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.KB,)), x)[1])(_world(c, None, org_b=True)),
+     lambda x: [(C7(student=x.S1, klass=x.KB), "NOT_FOUND")], lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
+case("H24-C7-own-archived", "4d H24: clase propia archivada -> CLASS_ARCHIVED", lambda c: _world(c, None),
+     lambda x: [(C7(student=x.S1, klass=x.K2), "CLASS_ARCHIVED")], lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
+
+# C1 / C4 (H25, H26)
+case("H25-C1-foreign-teacher", "4d H25: C1 con un profesor de OTRA organizacion -> TEACHER_INVALID", lambda c: _world(c, None, org_b=True),
+     lambda x: [(C1(org=x.org, teacher=x.TB, new_class=x.NEW), "TEACHER_INVALID")],
+     lambda c, x: [("clase no creada", _one(c, "SELECT count(*) FROM classes WHERE id=%s", x.NEW), 0)])
+case("H25-C1-ok", "4d H25: control positivo", lambda c: _world(c, None),
+     lambda x: [(C1(org=x.org, teacher=x.P1, new_class=x.NEW), "OK")],
+     lambda c, x: [("clase", _one(c, "SELECT status FROM classes WHERE id=%s", x.NEW), "active")])
+case("H25-C1-student", "4d: C1 con una membresia de estudiante -> TEACHER_INVALID", lambda c: _world(c, None),
+     lambda x: [(C1(org=x.org, teacher=x.S1, new_class=x.NEW), "TEACHER_INVALID")],
+     lambda c, x: [("clase no creada", _one(c, "SELECT count(*) FROM classes WHERE id=%s", x.NEW), 0)])
+def _xmin(c, K):
+    return _one(c, "SELECT xmin::text FROM classes WHERE id=%s", K)
+case("H25-C4-foreign-teacher", "4d H25: C4 a un profesor de OTRA organizacion -> TEACHER_INVALID", lambda c: _world(c, None, org_b=True),
+     lambda x: [(C4(new_teacher=x.TB, klass=x.K1), "TEACHER_INVALID")],
+     lambda c, x: [("titular", str(_one(c, "SELECT teacher_membership_id FROM classes WHERE id=%s", x.K1)), str(x.P1))])
+case("H26-C4-idem", "4d H26: C4 al titular actual -> ALREADY_ASSIGNED, SIN escrituras (xmin intacto)",
+     lambda c: (lambda x: (setattr(x, "xm", _xmin(c, x.K1)), x)[1])(_world(c, None)),
+     lambda x: [(C4(new_teacher=x.P1, klass=x.K1), "ALREADY_ASSIGNED")],
+     lambda c, x: [("fila de la clase sin reescribir", _xmin(c, x.K1), x.xm)])
+case("H26-C4-missing", "4d: C4 sobre una clase inexistente -> NOT_FOUND", lambda c: _world(c, None),
+     lambda x: [(C4(new_teacher=x.PM, klass=F.U()), "NOT_FOUND")], lambda c, x: [])
+case("H26-C4-archived-ok", "4d: una clase archivada se puede reasignar -> OK", lambda c: _world(c, None),
+     lambda x: [(C4(new_teacher=x.P1, klass=x.K2), "OK")],
+     lambda c, x: [("titular", str(_one(c, "SELECT teacher_membership_id FROM classes WHERE id=%s", x.K2)), str(x.P1))])
+
+# C3 / ARCHIVE (H26)
+for _opn, _mk, _k_state in (("C3", lambda x, T, K: C3(teacher=T, klass=K), "archived"), ("ARCHIVE", lambda x, T, K: ArchiveClass(teacher=T, klass=K), "active")):
+    _other = "active" if _k_state == "archived" else "archived"
+    def _w26(st):
+        return lambda c: (lambda x: (c.execute("UPDATE classes SET status=%s WHERE id=%s", (st, x.K1)), setattr(x, "xm", _xmin(c, x.K1)), x)[2])(
+            _world(c, None, org_b=True))
+    case(f"H26-{_opn}-ok", f"4d H26: {_opn} por el titular sobre K1 {_k_state} -> OK", _w26(_k_state),
+         (lambda x, _mk=_mk: [(_mk(x, x.P1, x.K1), "OK")]),
+         (lambda c, x, _other=_other: [("K1", _one(c, "SELECT status FROM classes WHERE id=%s", x.K1), _other)]))
+    case(f"H26-{_opn}-ist", f"4d H26: {_opn} sobre K1 ya {_other} -> INVALID_STATE_TRANSITION, sin OK vacio ni escritura", _w26(_other),
+         (lambda x, _mk=_mk: [(_mk(x, x.P1, x.K1), "INVALID_STATE_TRANSITION")]),
+         lambda c, x: [("fila sin reescribir", _xmin(c, x.K1), x.xm)])
+    case(f"H26-{_opn}-forbidden", f"4d H26: {_opn} por otro profesor de la organizacion -> FORBIDDEN", _w26(_k_state),
+         (lambda x, _mk=_mk: [(_mk(x, x.PM, x.K1), "FORBIDDEN")]),
+         (lambda c, x, _k_state=_k_state: [("K1", _one(c, "SELECT status FROM classes WHERE id=%s", x.K1), _k_state)]))
+    case(f"H26-{_opn}-foreign", f"4d H26: {_opn} sobre una clase de otra organizacion -> NOT_FOUND (no FORBIDDEN: no revela)",
+         _w26(_k_state), (lambda x, _mk=_mk: [(_mk(x, x.P1, x.KB), "NOT_FOUND")]),
+         lambda c, x: [("KB", _one(c, "SELECT status FROM classes WHERE id=%s", x.KB), "active")])
+    case(f"H26-{_opn}-missing", f"4d H26: {_opn} sobre una clase inexistente -> NOT_FOUND", _w26(_k_state),
+         (lambda x, _mk=_mk: [(_mk(x, x.P1, F.U()), "NOT_FOUND")]), lambda c, x: [])
+    case(f"H26-{_opn}-teacher-invalid", f"4d H26: {_opn} por una membresia de estudiante -> TEACHER_INVALID", _w26(_k_state),
+         (lambda x, _mk=_mk: [(_mk(x, x.S1, x.K1), "TEACHER_INVALID")]),
+         (lambda c, x, _k_state=_k_state: [("K1", _one(c, "SELECT status FROM classes WHERE id=%s", x.K1), _k_state)]))
+
+# TURN_END (X5)
+case("X5-expired-status", "4d X5: turno ya marcado expired (J-expire gano) -> TURN_EXPIRED", lambda c: (lambda x: (
+        c.execute("UPDATE help_turns SET status='expired' WHERE id=%s", (x.t,)), x)[1])(_turn(c, "now() - interval '1 second'")),
+     lambda x: [(TurnTerminator(conversation=x.cv, turn=x.t), "TURN_EXPIRED")],
+     lambda c, x: [("turno", _one(c, "SELECT status FROM help_turns WHERE id=%s", x.t), "expired")])
+case("X5-missing", "4d X5: turno inexistente -> NOT_FOUND", lambda c: _turn(c, "now() + interval '10 minutes'"),
+     lambda x: [(TurnTerminator(conversation=x.cv, turn=F.U()), "NOT_FOUND")], lambda c, x: [])
+case("X5-boundary", "4d X5: turno con expires_at = t -> TURN_EXPIRED (vencido si expires_at <= t)",
+     lambda c: _turn(c, "now() + interval '1 hour'"),
+     lambda x: [(SetClock("SELECT expires_at FROM help_turns WHERE id=%s", (x.t,)), "CLOCK"),
+                (TurnTerminator(conversation=x.cv, turn=x.t), "TURN_EXPIRED")],
+     lambda c, x: [("turno", _one(c, "SELECT status FROM help_turns WHERE id=%s", x.t), "reserved")])
 
 def _orgs(x):
     return [x.org] + ([x.orgB] if hasattr(x, "orgB") else [])

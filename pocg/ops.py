@@ -382,8 +382,10 @@ class C1(Op):
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (M,))
         yield HOLD
-        r = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (M,))
-        if not r or r[0] != ("active", "teacher"):
+        r = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (M,))
+        if not r or r[0][:2] != ("active", "teacher"):
+            return "TEACHER_INVALID"
+        if str(r[0][2]) != str(org) and not self.p.get("_mut_h25"):          # 4d H25 (MUT-H25-C1 lo omite)
             return "TEACHER_INVALID"
         c.execute("INSERT INTO classes (id, organization_id, teacher_membership_id, status) VALUES (%s,%s,%s,'active')",
                   (self.p.get("new_class") or uuid.uuid4(), org, M))
@@ -391,7 +393,9 @@ class C1(Op):
 
 
 class C3(Op):
-    """Desarchivar (clase K, titular T): L(R3,C,T) L(R4,X,K) RD cambia K a active. C3 exige titular activo."""
+    """Desarchivar (clase K, titular T): L(R3,C,T) L(R4,X,K) HOLD.
+    v0.3.8 etapa 4d (H26, §11.2): T no es profesor activo -> TEACHER_INVALID; K inexistente o de otra organizacion que T ->
+    NOT_FOUND (sin revelar existencia); T no es el titular -> FORBIDDEN; K ya activa -> INVALID_STATE_TRANSITION; OK (T)."""
     name = "C3"
     gate_param = "teacher"
     def body(self, c):
@@ -399,14 +403,28 @@ class C3(Op):
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (T,))
         self.L(c, "R4", "X", "SELECT id FROM classes WHERE id=%s", (K,))
         yield HOLD
-        t = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (T,))
-        if not t or t[0] != ("active", "teacher"):
-            return "TEACHER_INVALID"
-        k = self.RD(c, "SELECT status, teacher_membership_id FROM classes WHERE id=%s", (K,))
-        if not k or k[0][0] != "archived" or k[0][1] != T:
-            return "CLASS_INVALID"
+        res = _class_owner_check(self, c, T, K, "archived")
+        if res == "OK_NOOP":
+            return "OK"
+        if res:
+            return res
         c.execute("UPDATE classes SET status='active' WHERE id=%s", (K,))
         return "OK"
+
+
+def _class_owner_check(op, c, T, K, need):
+    """H26 comun a C3 y ARCHIVE. Devuelve el resultado E o None si K esta en `need` y T es su titular activo."""
+    t = op.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (T,))
+    if not t or t[0][:2] != ("active", "teacher"):
+        return "TEACHER_INVALID"
+    k = op.RD(c, "SELECT status, teacher_membership_id, organization_id FROM classes WHERE id=%s", (K,))
+    if not k or str(k[0][2]) != str(t[0][2]):
+        return "NOT_FOUND"
+    if str(k[0][1]) != str(T):
+        return "FORBIDDEN"
+    if k[0][0] != need:
+        return "OK_NOOP" if op.p.get("_mut_h26_archive") else "INVALID_STATE_TRANSITION"   # MUT-H26-ARCHIVE: OK sin transicion
+    return None
 
 
 class C4(Op):
@@ -418,9 +436,20 @@ class C4(Op):
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (M,))
         self.L(c, "R4", "X", "SELECT id FROM classes WHERE id=%s", (K,))
         yield HOLD
-        r = self.RD(c, "SELECT status, role FROM memberships WHERE id=%s", (M,))
-        if not r or r[0] != ("active", "teacher"):
+        # v0.3.8 etapa 4d (§11.2, H25, H26): K inexistente -> NOT_FOUND; M no es profesor activo de la organizacion de K ->
+        # TEACHER_INVALID; M ya es el titular -> ALREADY_ASSIGNED (I, sin escrituras); OK (T). Una clase archivada se puede reasignar.
+        k = self.RD(c, "SELECT teacher_membership_id, organization_id FROM classes WHERE id=%s", (K,))
+        if not k:
+            return "NOT_FOUND"
+        r = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (M,))
+        if not r or r[0][:2] != ("active", "teacher"):
             return "TEACHER_INVALID"
+        if str(r[0][2]) != str(k[0][1]) and not self.p.get("_mut_h25"):        # H25 (MUT-H25-C4 lo omite)
+            return "TEACHER_INVALID"
+        if str(k[0][0]) == str(M):
+            if self.p.get("_mut_h26_idemw"):                                      # MUT-H26-IDEMW: I con escritura
+                c.execute("UPDATE classes SET teacher_membership_id=%s WHERE id=%s", (M, K))
+            return "OK" if self.p.get("_mut_h26_idem") else "ALREADY_ASSIGNED"   # MUT-H26-IDEM: OK sin transicion
         c.execute("UPDATE classes SET teacher_membership_id=%s WHERE id=%s", (M, K))
         return "OK"
 
@@ -586,11 +615,16 @@ class C7(Op):
         s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
         if not s or s[0][:2] != ("active", "student"):
             return "NOT_FOUND"
+        # v0.3.8 etapa 4d (H24, §11.2): inexistente, ajena activa o ajena archivada -> el MISMO NOT_FOUND (la organizacion se
+        # compara ANTES que el estado: no revela existencia ni estado); propia archivada -> CLASS_ARCHIVED.
         k = self.RD(c, "SELECT status, organization_id FROM classes WHERE id=%s", (K,))
-        if not k or k[0][0] != "active":
-            return "CLASS_INVALID"
-        if str(s[0][2]) != str(k[0][1]):
-            return "NOT_FOUND"                       # membresia de otra organizacion: misma respuesta que inexistente
+        if self.p.get("_mut_h24"):                   # MUT-H24: estado antes que organizacion (orden de v0.3.7)
+            if not k: return "NOT_FOUND"
+            if k[0][0] != "active": return "CLASS_ARCHIVED"
+        if not k or str(s[0][2]) != str(k[0][1]):
+            return "NOT_FOUND"
+        if k[0][0] != "active":
+            return "CLASS_ARCHIVED"
         if self.adds_seat(c, K, S):                  # 4c: ∅/removed -> active consume plaza
             capr = self.cap_check(c, K, self.clock(c))
             if capr:
@@ -752,9 +786,20 @@ class B7(Op):
 
 
 class F1(Op):
-    """F1 simplificada (turno de S): L(R1,C) L(R3,C,S) L(R4,C,K) L(R5,C,T) L(R7,C,inscripcion) RD
-    inserta conversacion si no existe, L(R8,X,conversacion), inserta turno reserved. Sin presupuesto (R12).
-    La clase puede estar 'archived' (D-3): F1 exige inscripcion active, no clase activa."""
+    """F1 simplificada (turno de S). L(R1,C,org) L(R3,C,S) L(R4,C,K) L(R5,C,T) L(R7,C,inscripcion) -> evaluacion ->
+    [inserta conversacion si no existe, L(R8,X,conversacion), inserta turno reserved] HOLD. Sin presupuesto (R12).
+    v0.3.8 etapa 4d (DISENO_v038 §11.2, X4; X6): orden de evaluacion
+      1 relaciones (K y S de org, T de K, E = (K, S); inexistente o ajena) -> NOT_FOUND
+      2 S: no estudiante, anonimizada, pending o removed -> NOT_FOUND; suspended -> ACCOUNT_SUSPENDED
+      3 organizacion no activa -> ORG_UNAVAILABLE
+      4 inscripcion no active -> NOT_FOUND
+      5 clase archivada o actividad no publicada -> ASSIGNMENT_UNAVAILABLE (X6: ya no se escribe con la clase archivada)
+      6 clase POR ENCIMA de su limite (ENMIENDA 4c E2, respuesta 2 de Ignacio) -> ENTITLEMENT_LIMIT (reason class_over_capacity):
+        los mensajes se bloquean hasta que se vuelva a pagar o se saque a alumnos. Lectura de recuento y limite en UNA
+        sentencia (instantanea confirmada); sin R4^2 (no serializa los mensajes de la clase). seat_base NULL: no bloquea.
+    Los rechazos llegan a HOLD despues de los bloqueos, como los exitos: R1-R7 compartidos y R8 X de la conversacion si ya existe
+    (la ruta de la matriz; sin escribir). Excepcion declarada al instante efectivo: la comprobacion 6 usa pocg_clock() antes de
+    R8 X, porque despues de R8 la ruta de exito ya escribio la conversacion y un rechazo dejaria de ser E."""
     name = "F1"
     def body(self, c):
         org, S, K, T, E = (self.p[k] for k in ("org", "student", "klass", "assignment", "enrollment"))
@@ -763,19 +808,11 @@ class F1(Op):
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
         self.L(c, "R5", "C", "SELECT id FROM assignments WHERE id=%s", (T,))
         self.L(c, "R7", "C", "SELECT id FROM class_enrollments WHERE id=%s", (E,))
-        r = self.RD(c, "SELECT (SELECT status FROM organizations WHERE id=%s), (SELECT status||role FROM memberships WHERE id=%s), "
-                       "(SELECT status FROM class_enrollments WHERE id=%s), (SELECT status FROM assignments WHERE id=%s)",
-                    (org, S, E, T))[0]
-        if r != ("active", "activestudent", "active", "published"):
-            return "NOT_FOUND"
-        # v0.3.7 (H18): actividad, clase, inscripcion, estudiante y organizacion deben corresponderse (columnas inmutables de filas
-        # ya bloqueadas: no hace falta otro bloqueo). Si no, NOT_FOUND (misma respuesta que inexistente).
-        g = self.RD(c, "SELECT (SELECT organization_id FROM classes WHERE id=%s), (SELECT organization_id FROM memberships WHERE id=%s), "
-                       "(SELECT class_id FROM assignments WHERE id=%s), "
-                       "(SELECT class_id::text || '/' || student_membership_id::text FROM class_enrollments WHERE id=%s)",
-                    (K, S, T, E))[0]
-        if str(g[0]) != str(org) or str(g[1]) != str(org) or str(g[2]) != str(K) or g[3] != f"{K}/{S}":
-            return "NOT_FOUND"
+        res = self._evaluate(c, org, S, K, T, E)
+        if res is not None:                                                  # rechazo: R8 X de la conversacion SI existe
+            self.L(c, "R8", "X", "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s", (T, S))
+            yield HOLD                                                       # (mismos bloqueos que la ruta de exito; no escribe)
+            return res
         c.execute("INSERT INTO conversations (id, assignment_id, student_membership_id) VALUES (%s,%s,%s) "
                   "ON CONFLICT (assignment_id, student_membership_id) DO NOTHING", (uuid.uuid4(), T, S))
         conv = self.L(c, "R8", "X", "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
@@ -786,6 +823,39 @@ class F1(Op):
                   "VALUES (%s,%s,'reserved', %s + interval '10 minutes')", (uuid.uuid4(), conv, t))
         yield HOLD
         return "OK"
+
+    def _evaluate(self, c, org, S, K, T, E):
+        m = self.p.get
+        g = self.RD(c, "SELECT (SELECT organization_id FROM classes WHERE id=%s), (SELECT organization_id FROM memberships WHERE id=%s), "
+                       "(SELECT class_id FROM assignments WHERE id=%s), "
+                       "(SELECT class_id::text || '/' || student_membership_id::text FROM class_enrollments WHERE id=%s), "
+                       "(SELECT 1 FROM organizations WHERE id=%s)", (K, S, T, E, org))[0]
+        if g[4] is None or str(g[0]) != str(org) or str(g[1]) != str(org) or str(g[2]) != str(K) or g[3] != f"{K}/{S}":
+            return "NOT_FOUND"                                               # 1 (H18: misma respuesta que inexistente)
+        sm = self.RD(c, "SELECT status, role, anonymized_at IS NOT NULL FROM memberships WHERE id=%s", (S,))[0]
+        if sm[1] != "student" or sm[2]:
+            return "NOT_FOUND"
+        if sm[0] == "suspended" and not m("_mut_x4_susp"):                   # MUT-X4-SUSP: suspended como NOT_FOUND
+            return "ACCOUNT_SUSPENDED"                                       # 2
+        if sm[0] != "active":
+            return "NOT_FOUND"
+        if self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))[0][0] != "active":
+            return "ORG_UNAVAILABLE"                                         # 3
+        if self.RD(c, "SELECT status FROM class_enrollments WHERE id=%s", (E,))[0][0] != "active":
+            return "NOT_FOUND"                                               # 4
+        ks = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))[0][0]
+        ts = self.RD(c, "SELECT status FROM assignments WHERE id=%s", (T,))[0][0]
+        if (ks != "active" and not m("_mut_x6_archived")) or ts != "published":   # MUT-X6: escribe con la clase archivada
+            return "ASSIGNMENT_UNAVAILABLE"                                  # 5
+        if not m("_mut_f1_cap"):                                             # MUT-F1-CAP: no bloquea por cupo excedido
+            over = self.RD(c, "SELECT k.seat_base IS NOT NULL AND "
+                              "(SELECT count(*) FROM class_enrollments e WHERE e.class_id = k.id AND e.status IN ('pending','active')) > "
+                              "k.seat_base + (SELECT coalesce(sum(p.seats), 0) FROM class_seat_packs p WHERE p.class_id = k.id "
+                              "AND p.status = 'active' AND (p.expires_at IS NULL OR p.expires_at > pocg_clock())) "
+                              "FROM classes k WHERE k.id=%s", (K,))[0][0]
+            if over:
+                self.reason = "class_over_capacity"; return "ENTITLEMENT_LIMIT"   # 6
+        return None
 
 
 class M1(Op):
@@ -938,7 +1008,8 @@ class TurnTerminator(Op):
     """Termina (confirma) un turno reservado SIN bloqueos R1-R7 (variante de CON-38): L(R8) L(R9). Modela la confirmacion de F5.
     v0.3.7 (H12): regla de F5 del maestro v0.3 ("turno reserved y vigente; si no, TURN_EXPIRED"), con el instante efectivo
     tomado DESPUES del ultimo bloqueo (como T-1..T-3). Un turno vencido no se confirma: queda reserved hasta que J-expire lo
-    marque expired. El turno debe ser de la conversacion indicada (si no, NOT_FOUND)."""
+    marque expired. El turno debe ser de la conversacion indicada (si no, NOT_FOUND).
+    v0.3.8 etapa 4d (X5): OK / ALREADY_COMMITTED (I) / TURN_EXPIRED / NOT_FOUND; desaparece NOT_RESERVED."""
     name = "TURN_END"
     def gate_key(self):
         return "conversation", self.p["conversation"]
@@ -952,16 +1023,18 @@ class TurnTerminator(Op):
         r = self.RD(c, "SELECT status, conversation_id, expires_at > %s FROM help_turns WHERE id=%s", (t, turn))
         if not r or str(r[0][1]) != str(conv):
             return "NOT_FOUND"
-        if r[0][0] != "reserved":
-            return "NOT_RESERVED"                # ya committed/expired (p. ej. J-expire gano)
-        if not r[0][2]:
+        # v0.3.8 4d (X5): committed -> ALREADY_COMMITTED (I); expired (J-expire gano) o reserved vencido -> TURN_EXPIRED
+        if r[0][0] == "committed":
+            return "TURN_EXPIRED" if self.p.get("_mut_x5") else "ALREADY_COMMITTED"   # MUT-X5: confunde committed
+        if r[0][0] == "expired" or not r[0][2]:
             return "TURN_EXPIRED"
         c.execute("UPDATE help_turns SET status='committed' WHERE id=%s AND status='reserved'", (turn,))
         return "OK"
 
 
 class ArchiveClass(Op):
-    """Auxiliar de la mezcla: archiva una clase. L(R3,C,titular) L(R4,X,K)."""
+    """ARCHIVE: archiva una clase. L(R3,C,titular) L(R4,X,K) HOLD. v0.3.8 etapa 4d (H26): mismo contrato que C3 con la clase
+    'active' como estado de partida (TEACHER_INVALID / NOT_FOUND / FORBIDDEN / INVALID_STATE_TRANSITION / OK)."""
     name = "ARCHIVE"
     gate_param = "teacher"
     def body(self, c):
@@ -969,7 +1042,12 @@ class ArchiveClass(Op):
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (T,))
         self.L(c, "R4", "X", "SELECT id FROM classes WHERE id=%s", (K,))
         yield HOLD
-        c.execute("UPDATE classes SET status='archived' WHERE id=%s AND status='active' AND teacher_membership_id=%s", (K, T))
+        res = _class_owner_check(self, c, T, K, "active")                         # v0.3.8 4d (H26), como C3
+        if res == "OK_NOOP":
+            return "OK"
+        if res:
+            return res
+        c.execute("UPDATE classes SET status='archived' WHERE id=%s", (K,))
         return "OK"
 
 

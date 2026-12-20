@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import RevokeInvitation, RevokeCode, OrgUpdate, AddSeats, CancelSeats, B3, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
+from .ops import RevokeInvitation, RevokeCode, OrgUpdate, AddSeats, CancelSeats, ArchiveClass, B3, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -122,7 +122,7 @@ def p37e(c, x, order, o1, o2):
 def p38(c, x, order, o1, o2):
     n = _cnt(c, "SELECT count(*) FROM help_turns h JOIN conversations v ON v.id=h.conversation_id "
                 "WHERE v.student_membership_id=%s", x.S1)
-    want = 1 if order == "A" else 0
+    want = 0                                   # X6 (4d): F1 no escribe con la clase archivada; en B, S1 ya esta anonimizada
     return [] if n == want else [f"post: turnos de S1={n}, esperado {want}"]
 
 
@@ -177,9 +177,10 @@ SCENARIOS = [
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, p37e),
     Scn("CON-38", s38, lambda x: F1(org=x.org, student=x.S1, klass=x.K1, assignment=x.T1, enrollment=x.E),
         lambda x: x.S1,
-        {"A": A("DEFERRED(in_flight_turn)", "OK"), "B": A("ANONYMIZED", "NOT_FOUND")},
+        {"A": A("ANONYMIZED", "ASSIGNMENT_UNAVAILABLE"), "B": A("ANONYMIZED", "NOT_FOUND")},
         {"A": ("T1", "R3"), "B": ("T2", "R3")}, p38,
-        note="D-3: K1 archivada en este escenario para que P1=0 y se ejercite P2"),
+        note="X6 (v0.3.8 etapa 4d, fila corregida de DISENO_v038 §14): con K1 archivada F1 ya no escribe -> "
+             "ASSIGNMENT_UNAVAILABLE reteniendo R3 C; E8a espera y anonimiza (sin turno). P2 se ejercita en CON-38p/q"),
     Scn("CON-39", s39, lambda x: C3(teacher=x.PM, klass=x.K2), lambda x: x.S1,
         {"A": A("DEFERRED(active_enrollment)", "OK"), "B": A("ANONYMIZED", "OK")},
         {"A": ("T1", "R4"), "B": ("T2", "R4")}, p39),
@@ -790,6 +791,64 @@ EXTRA_V += [
         note="4c E3 + respuesta 2: cancelar el paquete mientras alguien usa su plaza. A: C6 entra y la cancelacion deja la clase "
              "POR ENCIMA del limite (permitido; V11 limpia); B: cancelado antes -> sin plaza"),
 ]
+
+
+# --- v0.3.8 etapa 4d: CON-38p/q (X6, DISENO_v038 §14; V-38P) y H26 bajo concurrencia (R4 X serializa C3, C4 y ARCHIVE).
+def s38p(c):
+    """Inscripcion active de S1 en K1 (activa) + turno reserved vigente de S1."""
+    x = F.base(c)
+    x.E = F.add_enrollment(c, x, x.S1, x.K1, "active")
+    x.conv = F.add_conversation(c, x, x.S1); x.turn = F.add_turn(c, x.conv, "reserved")
+    return x
+
+
+def p38pq(what):
+    def p(c, x, order, o1, o2):
+        got = [_one(c, "SELECT anonymized_at IS NULL FROM memberships WHERE id=%s", x.S1),
+               _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E) if what == "p" else
+               _one(c, "SELECT status FROM classes WHERE id=%s", x.K1),
+               _one(c, "SELECT status FROM help_turns WHERE id=%s", x.turn)]
+        want = [True, "removed" if what == "p" else "archived", "reserved"]
+        return [] if got == want else [f"post: (S1 sin anonimizar, {'E' if what == 'p' else 'K1'}, turno)={got}, esperado {want}"]
+    return p
+
+
+def s_h26(arch):
+    def f(c):
+        x = F.base(c)
+        if arch: c.execute("UPDATE classes SET status='archived' WHERE id=%s", (x.K1,))
+        return x
+    return f
+
+
+EXTRA_V += [
+    Scn("CON-38p", s38p, lambda x: Unenroll(student=x.S1, klass=x.K1, enrollment=x.E), lambda x: x.S1,
+        {"A": A("DEFERRED(in_flight_turn)", "OK"), "B": A("DEFERRED(active_enrollment)", "OK")},
+        {"A": ("T1", "R3"), "B": ("T2", "R3")}, p38pq("p"),
+        note="X6/V-38P: con el turno vigente, retirar la inscripcion antes de E8a deja P1 = 0 y P2 (turno en vuelo) aplaza"),
+    Scn("CON-38q", s38p, lambda x: ArchiveClass(teacher=x.P1, klass=x.K1), lambda x: x.S1,
+        {"A": A("DEFERRED(in_flight_turn)", "OK"), "B": A("DEFERRED(active_enrollment)", "OK")},
+        {"A": ("T1", "R4"), "B": ("T2", "R4")}, p38pq("q"),
+        note="X6/V-38P: archivar la clase antes de E8a deja P1 = 0 (D-3) y P2 aplaza; R4 serializa E8a (C) y ARCHIVE (X)"),
+    Scn("T-C4-ARCH", s_h26(False), lambda x: C4(new_teacher=x.PM, klass=x.K1), lambda x: x.S1,
+        {"A": A("FORBIDDEN", "OK"), "B": A("OK", "OK")}, {"A": ("T1", "R4"), "B": ("T2", "R4")},
+        lambda c, x, order, o1, o2: (lambda got, want: [] if got == want else [f"post: (estado, titular)={got}, esperado {want}"])(
+            (_one(c, "SELECT status FROM classes WHERE id=%s", x.K1), str(_one(c, "SELECT teacher_membership_id FROM classes WHERE id=%s", x.K1))),
+            {"A": ("active", str(x.PM)), "B": ("archived", str(x.PM))}[order]),
+        t1=lambda x, skip=(): ArchiveClass(teacher=x.P1, klass=x.K1, skip=skip),
+        note="4d H26: reasignar (C4) frente a archivar por el titular anterior. A: C4 primero -> P1 ya no es titular -> FORBIDDEN; "
+             "B: archiva primero y C4 reasigna la clase archivada"),
+    Scn("T-C3-ARCH", s_h26(True), lambda x: C3(teacher=x.P1, klass=x.K1), lambda x: x.S1,
+        {"A": A("OK", "OK"), "B": A("INVALID_STATE_TRANSITION", "OK")}, {"A": ("T1", "R4"), "B": ("T2", "R4")},
+        lambda c, x, order, o1, o2: (lambda got, want: [] if got == want else [f"post: K1={got}, esperado {want}"])(
+            _one(c, "SELECT status FROM classes WHERE id=%s", x.K1), {"A": "archived", "B": "active"}[order]),
+        t1=lambda x, skip=(): ArchiveClass(teacher=x.P1, klass=x.K1, skip=skip),
+        note="4d H26: desarchivar (C3) frente a archivar con K1 archivada. A: C3 primero -> activa y ARCHIVE la vuelve a archivar; "
+             "B: ARCHIVE primero -> INVALID_STATE_TRANSITION (sin OK vacio) y C3 la activa"),
+]
+for _s in EXTRA_V:
+    if _s.id in ("CON-38p", "CON-38q"):
+        _s.v5_relation_removed_after = ("B",)
 EXTRA_V_BY_ID = {x.id: x for x in EXTRA_V}
 MUT_V = {
     "MUT-REV-B7-R6": dict(name="MUT-REV-B7-R6", skip_t2=("R6",), required=["T-REV-B7"]),
@@ -805,6 +864,10 @@ MUT_V = {
     "MUT-C6-R2": dict(name="MUT-C6-R2", skip_t2=("R2",), required=["T-ACT-C6", "P-B7-C6"]),
     "MUT-B3-R3": dict(name="MUT-B3-R3", skip_t2=("R3",), required=["T-ACT-B3"]),
     # v0.3.8 4c: C6 (T2) sin la clave de capacidad
+    # v0.3.8 4d: E8a (T1) sin R3 / sin R4 frente a la retirada / el archivado; C3 y C4 (T2) sin R4
+    "MUT-38P-R3": dict(name="MUT-38P-R3", skip=("R3",), required=["CON-38p"]),
+    "MUT-38Q-R4": dict(name="MUT-38Q-R4", skip=("R4",), required=["CON-38q"]),
+    "MUT-H26-R4": dict(name="MUT-H26-R4", skip_t2=("R4",), required=["T-C4-ARCH", "T-C3-ARCH"]),
     "MUT-CAP-R4K": dict(name="MUT-CAP-R4K", skip_t2=("R4K",), required=["T-CAP-1", "T-CAP-2", "T-CAP-3", "T-CAP-4", "T-PACK-1",
                                                                          "T-PACK-2"]),
 }

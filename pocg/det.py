@@ -17,6 +17,11 @@ def _check_common(rig, x, scn, order, o1, o2, rec, failures, member):
         rec["v_violation"] = True
         failures.append("invariant:V1-V6 " + str(rec["v"]))
     e = verify.check_v5(o1.result, rig.fx, member)
+    # v0.3.8 4d: en CON-38p/q orden B, T2 retira DESPUES y legitimamente la relacion que motivo el aplazamiento (UNENROLL o
+    # ARCHIVE). V5 comprueba la relacion al final, asi que en esas celdas se omite SOLO ese mensaje; el post del escenario
+    # comprueba lo demas (S1 sin anonimizar, inscripcion retirada o clase archivada, turno intacto).
+    if scn is not None and order in getattr(scn, "v5_relation_removed_after", ()):
+        e = [m for m in e if "pero la relacion no existe" not in m]
     for m in e:
         failures.append("invariant:" + m)
         rec["v_violation"] = True

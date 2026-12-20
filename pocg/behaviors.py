@@ -212,7 +212,8 @@ def run_j_expire(rig, j_race_reps=20, seed=0):
         st = _st(rig.fx, [t])[str(t)]
         rec.update(observed=obs["status"], tt_result=r["result"], final=st)
         if obs["status"] != "blocked": rec["failures"].append(f"behavior:TURN_END no espero a J-expire ({obs['status']})")
-        if r["result"] != "NOT_RESERVED" or st != "expired": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado NOT_RESERVED/expired)")
+        # v0.3.8 4d (X5): un turno ya marcado expired -> TURN_EXPIRED (antes NOT_RESERVED)
+        if r["result"] != "TURN_EXPIRED" or st != "expired": rec["failures"].append(f"behavior:TURN_END={r['result']} estado={st} (esperado TURN_EXPIRED/expired)")
     out.append(_jcase(rig, "J-3a J-expire primero vs TURN_END", j3a))
 
     def j3b(rec):   # el cierre retiene: J lo salta sin esperar. v0.3.7 (H12, regla de F5): el turno esta vencido, asi que TURN_END
@@ -270,10 +271,10 @@ def run_j_expire(rig, j_race_reps=20, seed=0):
             fin = _st(rig.fx, [t])[str(t)]
             key = f"TT={ra['result']}|J={'expired' if j_took else '-'}|tras_carrera={st}|final={fin}"
             tally[key] = tally.get(key, 0) + 1
-            # resultados validos: J primero (TURN_END ve expired -> NOT_RESERVED); TURN_END primero sin escribir (TURN_EXPIRED) y J
-            # despues lo expira en la misma carrera; o TURN_END retiene, J lo salta y lo expira la pasada posterior. Nunca committed.
-            ok = ((ra["result"] == "NOT_RESERVED" and j_took and st == "expired") or
-                  (ra["result"] == "TURN_EXPIRED" and st == ("expired" if j_took else "reserved"))) and fin == "expired"
+            # resultados validos: J primero (TURN_END ve expired -> TURN_EXPIRED, X5 de la 4d); TURN_END primero sin escribir
+            # (TURN_EXPIRED) y J despues lo expira en la misma carrera; o TURN_END retiene, J lo salta y lo expira la pasada
+            # posterior. Nunca committed.
+            ok = (ra["result"] == "TURN_EXPIRED" and st == ("expired" if j_took else "reserved")) and fin == "expired"
             if not ok or ra["sqlstate"]:
                 rec["failures"].append(f"behavior:iteracion {i}: {key} sqlstate={ra['sqlstate']}")
         rec.update(reps=j_race_reps, outcomes=tally)

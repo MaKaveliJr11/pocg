@@ -155,3 +155,44 @@
 
 - **No se implementa en la 4c.** Ignacio lo dejó para cuando se definan los planes. Si se añade, será una segunda clave
   (`R1²` por organización) que se toma antes que R4², y el orden global lo admite sin cambios.
+
+---
+
+# Adenda de la etapa 4d (2026-12-19): decisiones de implementación de los contratos de §11.2
+
+Los contratos de F1 (X4), C7 (H24), C1/C4 (H25), C3/ARCHIVE/C4 (H26), TURN_END (X5) y la fila corregida de CON-38 (X6) ya estaban
+aprobados en la revisión 7. Lo que sigue son los detalles que la revisión 7 no fijaba. Los decidió Claude.
+
+- **F1, orden de evaluación** (los rechazos llegan a HOLD con los mismos bloqueos que el éxito, incluido R8 X de la
+  conversación si ya existe, y sin escribir):
+  1. relaciones (inexistente o ajena) → `NOT_FOUND`;
+  2. membresía:
+     - no estudiante, anonimizada, `pending` o `removed` → `NOT_FOUND`;
+     - `suspended` → `ACCOUNT_SUSPENDED`;
+  3. organización no activa → `ORG_UNAVAILABLE`;
+  4. inscripción no `active` → `NOT_FOUND`;
+  5. clase archivada o actividad no publicada → `ASSIGNMENT_UNAVAILABLE` (X6);
+  6. **clase por encima de su límite** (respuesta 2 de Ignacio) → `ENTITLEMENT_LIMIT`, motivo `class_over_capacity`.
+- **El paso 6 no toma R4^2.** Tomarla serializaría todos los mensajes de una clase. Lee el recuento y el límite en una sola
+  sentencia (una instantánea confirmada). No protege ninguna invariante, es una regla de negocio: si una compra o cancelación
+  de paquete llega a la vez, el resultado es el de uno de los dos órdenes. Hay una excepción declarada a la regla del instante
+  efectivo: el paso 6 usa el reloj antes de R8 X, porque después de R8 la ruta de éxito ya escribió la conversación.
+- **Con `seat_base` nulo, F1 no bloquea.** El error de configuración ya se informa en las altas, que devuelven `INTERNAL`.
+- **C7** añade `ENTITLEMENT_LIMIT` (4c) a su contrato.
+- **ARCHIVE** pasa a tener el contrato de C3: `TEACHER_INVALID` / `NOT_FOUND` / `FORBIDDEN` / `INVALID_STATE_TRANSITION` / `OK`.
+  - Una clase de otra organización da `NOT_FOUND`, no `FORBIDDEN`, para no revelar que existe.
+- **C4:**
+  - clase inexistente → `NOT_FOUND`;
+  - profesor no activo o de otra organización → `TEACHER_INVALID`;
+  - titular actual → `ALREADY_ASSIGNED` (I, sin escrituras);
+  - una clase archivada se puede reasignar.
+- **V10** (verificador): el titular de una clase es una membresía de profesor de la misma organización. Control negativo en
+  INT-19.
+- **TURN_END:**
+  - `committed` → `ALREADY_COMMITTED`;
+  - `expired`, o `reserved` vencido (`expires_at <= t`) → `TURN_EXPIRED`;
+  - desaparece `NOT_RESERVED`.
+- **Carga pgbench de F1 (C9-7, celda c3):** solo inserta el turno si la clase está activa. Los bloqueos no cambian.
+- **Limitación del arnés:** V5 comprueba la relación de un `DEFERRED` al final. En CON-38p/q, orden B, la segunda operación la
+  retira después y legítimamente, así que en esas dos celdas se omite solo ese mensaje. El post del escenario comprueba el
+  resto.
