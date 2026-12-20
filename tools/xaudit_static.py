@@ -129,6 +129,17 @@ CLASSIFY = [
     (("pocg/cost.py", None), "ARNES: preparacion de la medicion de coste"),
     (("pocg/det.py", None), "ARNES: preparacion de iteraciones"),
     (("pocg/harness.py", None), "ARNES: TRUNCATE/limpieza"),
+    # v0.3.8: pruebas de permanencia y controles (conexiones propias de pocg_app/pocg_fixture/pocg_inject; escriben a proposito,
+    # con o sin guardia, para comprobar que los disparadores permanentes y la guardia rechazan). Clasificadas en la etapa 4c.
+    (("pocg/int_v13perm.py", None), "PRUEBA: INT-V13-perm (escrituras deliberadas contra T-V13 y la separacion de roles)"),
+    (("pocg/int_v13perm_controls.py", None), "PRUEBA: controles negativos de INT-V13-perm"),
+    (("pocg/int_v14perm.py", None), "PRUEBA: INT-V14-perm (escrituras deliberadas contra T-V14; carreras sin coordinar)"),
+    (("pocg/v038_stage3.py", None), "PRUEBA: controles de la etapa 3 (W sin guardia, R-B7-UNGUARDED)"),
+    (("pocg/v038_stage4b.py", None), "PRUEBA: controles de la etapa 4b"),
+    (("pocg/v038_stage4c.py", None), "PRUEBA: controles de la etapa 4c (guardia de seat_base y paquetes)"),
+    (("pocg/install.py", None), "INSTALADOR / inyeccion explicita (pocg_inject, DR6-3b)"),
+    (("sql/v13_permanent.sql", None), "RESTRICCION PERMANENTE (no escribe tablas)"),
+    (("sql/v14_permanent.sql", None), "RESTRICCION PERMANENTE (no escribe tablas)"),
     (("sql/schema.sql", None), "ESQUEMA"),
     (("sql/guard_advisory.sql", None), "GUARDIA (no escribe tablas; texto de reglas)"),
 ]

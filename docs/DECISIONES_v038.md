@@ -60,6 +60,6 @@
 | 3 | Estados X1 en `schema.sql` y T-V13 en el arnés; V13/V14 en el verificador; G-V13b/c; B7, C8 y M1 en su parte de modelo de estados; `mix.py:148`; V13-INI/AUDIT por etapa | Ver `evidence/v038_etapa3/` |
 | 4a | Invitaciones con vencimiento y revocación (DA-2, REVOKE_INV); B7 con R1 C y organización activa (DA-3); B3 según §11.2; ORG_UPDATE | Ver `evidence/v038_etapa4a/` |
 | 4b | Códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1), sin capacidad; V12; T-INV-1 y fronteras `expires_at = t` | Ver `evidence/v038_etapa4b/` |
-| 4c | Membresías por rol (R-1); capacidad **por clase con paquetes de plazas** (decisión del 2026-12-18, enmienda a §9; paso 7 de C6, filas A15/A16/U15/U16/N4); B5 | Pendiente |
+| 4c | Membresías por rol (R-1); candado permanente de V14; capacidad **por clase con paquetes de plazas** (decisión del 2026-12-18; `docs/ENMIENDA_v038_4c.md`); CANCEL_PENDING; B5 | Ver `evidence/v038_etapa4c/` |
 | 4d | Contratos de F1, C7, C1, C3, C4 y TURN_END | Pendiente |
 | 5 | Batería formal completa (perfil full, 2 pasadas) | Pendiente |

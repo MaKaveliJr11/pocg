@@ -1,0 +1,1946 @@
+[
+ {
+  "test": "D1 auditoria de las rutas de la mezcla (secuencial)",
+  "n_ops": 30000,
+  "seed": 1001,
+  "by_op_result": {
+   "C1|OK": {
+    "n": 1582,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|OK": {
+    "n": 324,
+    "missing": 0,
+    "extra": 0
+   },
+   "C4|OK": {
+    "n": 1165,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|OK": {
+    "n": 585,
+    "missing": 0,
+    "extra": 0
+   },
+   "C8|OK": {
+    "n": 576,
+    "missing": 0,
+    "extra": 0
+   },
+   "F7|OK": {
+    "n": 1744,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_teacher|DEFERRED(active_class)": {
+    "n": 344,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(active_enrollment)": {
+    "n": 707,
+    "missing": 0,
+    "extra": 0
+   },
+   "F1|OK": {
+    "n": 3529,
+    "missing": 0,
+    "extra": 0
+   },
+   "ARCHIVE|OK": {
+    "n": 839,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|ALREADY_MEMBER": {
+    "n": 526,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|ENTITLEMENT_LIMIT": {
+    "n": 334,
+    "missing": 0,
+    "extra": 0
+   },
+   "ADD_SEATS|OK": {
+    "n": 271,
+    "missing": 0,
+    "extra": 0
+   },
+   "B5|OK": {
+    "n": 451,
+    "missing": 0,
+    "extra": 0
+   },
+   "UNENROLL|OK": {
+    "n": 1434,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|ANONYMIZED": {
+    "n": 588,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|ENTITLEMENT_LIMIT": {
+    "n": 204,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|OK": {
+    "n": 324,
+    "missing": 0,
+    "extra": 0
+   },
+   "TURN_END|OK": {
+    "n": 1078,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|CLASS_INVALID": {
+    "n": 597,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|CODE_INVALID": {
+    "n": 1463,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|CREATED/CREATED": {
+    "n": 188,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|CREATED": {
+    "n": 749,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|CLASS_INVALID": {
+    "n": 324,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|ENTITLEMENT_LIMIT": {
+    "n": 95,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|REACTIVATED": {
+    "n": 219,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|OK": {
+    "n": 702,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|ENTITLEMENT_LIMIT": {
+    "n": 182,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_INV|OK": {
+    "n": 173,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|ALREADY_ENROLLED": {
+    "n": 67,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_PENDING|OK": {
+    "n": 210,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|REACTIVATED_PENDING": {
+    "n": 138,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|CLASS_INVALID": {
+    "n": 814,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|OK": {
+    "n": 499,
+    "missing": 0,
+    "extra": 0
+   },
+   "ADD_SEATS|CLASS_INVALID": {
+    "n": 167,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|INVITATION_INVALID": {
+    "n": 164,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_INV|INVALID_STATE_TRANSITION": {
+    "n": 262,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|CLASS_INVALID": {
+    "n": 167,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|REACTIVATED": {
+    "n": 55,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_CODE|OK": {
+    "n": 127,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|ALREADY_PENDING": {
+    "n": 16,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_SEATS|OK": {
+    "n": 112,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|ENTITLEMENT_LIMIT": {
+    "n": 263,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|INVITATION_INVALID": {
+    "n": 426,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|CODE_INVALID": {
+    "n": 466,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_teacher|ANONYMIZED": {
+    "n": 31,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|ENTITLEMENT_LIMIT": {
+    "n": 81,
+    "missing": 0,
+    "extra": 0
+   },
+   "C1|TEACHER_INVALID": {
+    "n": 259,
+    "missing": 0,
+    "extra": 0
+   },
+   "UNENROLL|INVALID_STATE_TRANSITION": {
+    "n": 309,
+    "missing": 0,
+    "extra": 0
+   },
+   "C4|TEACHER_INVALID": {
+    "n": 165,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(pending_enrollment)": {
+    "n": 13,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_teacher|ALREADY_ANONYMIZED": {
+    "n": 72,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|ALREADY_ENROLLED": {
+    "n": 72,
+    "missing": 0,
+    "extra": 0
+   },
+   "F1|NOT_FOUND": {
+    "n": 796,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|ALREADY_ENROLLED": {
+    "n": 122,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|REACTIVATED": {
+    "n": 114,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_SEATS|INVALID_STATE_TRANSITION": {
+    "n": 85,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|NOT_FOUND": {
+    "n": 232,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|ALREADY_PENDING": {
+    "n": 10,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|ENTITLEMENT_LIMIT": {
+    "n": 64,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_CODE|INVALID_STATE_TRANSITION": {
+    "n": 74,
+    "missing": 0,
+    "extra": 0
+   },
+   "C8|INVALID_STATE_TRANSITION": {
+    "n": 216,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_PENDING|INVALID_STATE_TRANSITION": {
+    "n": 84,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|ALREADY_ANONYMIZED": {
+    "n": 321,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(in_flight_turn)": {
+    "n": 94,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|PROMOTED": {
+    "n": 1,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|NOT_FOUND": {
+    "n": 36,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|ENTITLEMENT_LIMIT": {
+    "n": 44,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|TEACHER_INVALID": {
+    "n": 2,
+    "missing": 0,
+    "extra": 0
+   }
+  },
+  "discrepancies": [],
+  "n_discrepancies": 0,
+  "sqlstates": {},
+  "status": "PASS"
+ },
+ {
+  "test": "D1b TODAS las rutas enumeradas del codigo (AST), forzadas y auditadas",
+  "reps_per_route": 30,
+  "enumerated": {
+   "E8a": [
+    "ALREADY_ANONYMIZED",
+    "ANONYMIZED",
+    "DEFERRED(active_class)",
+    "DEFERRED(active_enrollment)",
+    "DEFERRED(in_flight_turn)",
+    "DEFERRED(not_authorized)",
+    "DEFERRED(pending_enrollment)",
+    "NOT_ELIGIBLE",
+    "NOT_FOUND"
+   ],
+   "C1": [
+    "OK",
+    "TEACHER_INVALID"
+   ],
+   "C3": [
+    "CLASS_INVALID",
+    "OK",
+    "TEACHER_INVALID"
+   ],
+   "C4": [
+    "OK",
+    "TEACHER_INVALID"
+   ],
+   "C6": [
+    "ALREADY_ENROLLED",
+    "ALREADY_PENDING",
+    "CODE_INVALID",
+    "ENTITLEMENT_LIMIT",
+    "INTERNAL",
+    "OK",
+    "REACTIVATED_PENDING"
+   ],
+   "C7": [
+    "ALREADY_ENROLLED",
+    "ALREADY_PENDING",
+    "CLASS_INVALID",
+    "ENTITLEMENT_LIMIT",
+    "INTERNAL",
+    "NOT_FOUND",
+    "OK",
+    "REACTIVATED"
+   ],
+   "C8": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "B3": [
+    "ALREADY_ENROLLED",
+    "ENTITLEMENT_LIMIT",
+    "INTERNAL",
+    "INVITATION_INVALID",
+    "OK",
+    "ORG_UNAVAILABLE",
+    "PROMOTED",
+    "REACTIVATED"
+   ],
+   "B7": [
+    "ENTITLEMENT_LIMIT",
+    "INTERNAL",
+    "INVITATION_INVALID",
+    "OK",
+    "ORG_UNAVAILABLE",
+    "PROMOTED",
+    "REACTIVATED"
+   ],
+   "F1": [
+    "NOT_FOUND",
+    "OK"
+   ],
+   "M1": [
+    "ALREADY_MEMBER",
+    "ALREADY_MEMBER/ALREADY_ENROLLED",
+    "ALREADY_MEMBER/ALREADY_PENDING",
+    "ALREADY_MEMBER/CREATED",
+    "ALREADY_MEMBER/PROMOTED",
+    "ALREADY_MEMBER/REACTIVATED",
+    "CLASS_INVALID",
+    "CREATED",
+    "CREATED/CREATED",
+    "ENTITLEMENT_LIMIT",
+    "INTERNAL",
+    "INVALID_STATE_TRANSITION",
+    "ORG_UNAVAILABLE",
+    "PROFILE_INVALID",
+    "REACTIVATED",
+    "REACTIVATED/ALREADY_ENROLLED",
+    "REACTIVATED/ALREADY_PENDING",
+    "REACTIVATED/CREATED",
+    "REACTIVATED/PROMOTED",
+    "REACTIVATED/REACTIVATED",
+    "VALIDATION_FAILED"
+   ],
+   "REVOKE_INV": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "REVOKE_CODE": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "ORG_UPDATE": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "TURN_END": [
+    "NOT_FOUND",
+    "NOT_RESERVED",
+    "OK",
+    "TURN_EXPIRED"
+   ],
+   "ARCHIVE": [
+    "OK"
+   ],
+   "UNENROLL": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "ADD_SEATS": [
+    "CLASS_INVALID",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "CANCEL_SEATS": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "CANCEL_PENDING": [
+    "INVALID_STATE_TRANSITION",
+    "NOT_FOUND",
+    "OK"
+   ],
+   "B5": [
+    "OK",
+    "ORG_UNAVAILABLE",
+    "VALIDATION_FAILED"
+   ],
+   "F7": [
+    "OK"
+   ]
+  },
+  "routes_enumerated": 102,
+  "routes_with_recipe": 102,
+  "routes_without_recipe": [],
+  "recipes_not_in_code": [],
+  "by_op_result": {
+   "ADD_SEATS|CLASS_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ADD_SEATS|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ADD_SEATS|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ARCHIVE|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|ALREADY_ENROLLED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|ENTITLEMENT_LIMIT": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|INTERNAL": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|INVITATION_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3|ORG_UNAVAILABLE": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|PROMOTED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B3_re|REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B5|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B5|ORG_UNAVAILABLE": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B5|VALIDATION_FAILED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|ENTITLEMENT_LIMIT": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7_re|INTERNAL": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|INVITATION_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7|ORG_UNAVAILABLE": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7_re|PROMOTED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "B7_re|REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C1|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C1|TEACHER_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|CLASS_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C3|TEACHER_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C4|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C4|TEACHER_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|ALREADY_ENROLLED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|ALREADY_PENDING": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|CODE_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|ENTITLEMENT_LIMIT": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|INTERNAL": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C6_re|REACTIVATED_PENDING": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|ALREADY_ENROLLED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|ALREADY_PENDING": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|CLASS_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|ENTITLEMENT_LIMIT": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|INTERNAL": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C7_re|REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C8|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C8|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "C8|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_PENDING|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_PENDING|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_PENDING|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_SEATS|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_SEATS|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "CANCEL_SEATS|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|ALREADY_ANONYMIZED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|ANONYMIZED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_teacher|DEFERRED(active_class)": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(active_enrollment)": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(in_flight_turn)": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(not_authorized)": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|DEFERRED(pending_enrollment)": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|NOT_ELIGIBLE": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "E8a_student|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "F1|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "F1|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "F7|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|ALREADY_MEMBER": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|ALREADY_MEMBER/ALREADY_ENROLLED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|ALREADY_MEMBER/ALREADY_PENDING": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|ALREADY_MEMBER/CREATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|ALREADY_MEMBER/PROMOTED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|ALREADY_MEMBER/REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|CLASS_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|CREATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|CREATED/CREATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|ENTITLEMENT_LIMIT": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|INTERNAL": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|ORG_UNAVAILABLE": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|PROFILE_INVALID": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|REACTIVATED/ALREADY_ENROLLED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|REACTIVATED/ALREADY_PENDING": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class|REACTIVATED/CREATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|REACTIVATED/PROMOTED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1_class_re|REACTIVATED/REACTIVATED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "M1|VALIDATION_FAILED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ORG_UPDATE|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ORG_UPDATE|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "ORG_UPDATE|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_CODE|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_CODE|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_CODE|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_INV|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_INV|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "REVOKE_INV|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "TURN_END|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "TURN_END|NOT_RESERVED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "TURN_END|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "TURN_END|TURN_EXPIRED": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "UNENROLL|INVALID_STATE_TRANSITION": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "UNENROLL|NOT_FOUND": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   },
+   "UNENROLL|OK": {
+    "n": 30,
+    "missing": 0,
+    "extra": 0
+   }
+  },
+  "discrepancies": [],
+  "n_discrepancies": 0,
+  "sqlstates": {},
+  "wrong_result": [],
+  "status": "PASS"
+ },
+ {
+  "test": "D2 equivalencia E8a_student",
+  "same_statements_in_order": true,
+  "same_lock_set": true,
+  "fixed_clock_unset": true,
+  "statements": [
+   "BEGIN ISOLATION LEVEL READ COMMITTED",
+   "SELECT pg_current_xact_id()::xid::text",
+   "SELECT pocg_alock(ARRAY[pocg_akey(%s, %s, %s::uuid)], %s)",
+   "SELECT id FROM memberships WHERE id=%s FOR NO KEY UPDATE",
+   "SELECT status, role, anonymized_at IS NOT NULL FROM memberships WHERE id=%s",
+   "SELECT id, class_id FROM class_enrollments WHERE student_membership_id=%s AND status <> 'removed' ORDER BY id",
+   "SELECT pocg_alock(ARRAY(SELECT pocg_akey(%s, %s, id) FROM (SELECT id FROM classes WHERE id = ANY(%s::uuid[]) ORDER BY id) s), %s)",
+   "SELECT id FROM classes WHERE id = ANY(%s::uuid[]) ORDER BY id",
+   "SELECT pocg_alock(ARRAY(SELECT pocg_akey(%s, %s, id) FROM (SELECT id FROM invitations WHERE membership_id=%s ORDER BY id) s), %s)",
+   "SELECT id FROM invitations WHERE membership_id=%s ORDER BY id FOR NO KEY UPDATE",
+   "SELECT pocg_alock(ARRAY(SELECT pocg_akey(%s, %s, id) FROM (SELECT id FROM class_enrollments WHERE id = ANY(%s::uuid[]) ORDER BY id) s), %s)",
+   "SELECT id FROM class_enrollments WHERE id = ANY(%s::uuid[]) ORDER BY id FOR NO KEY UPDATE",
+   "SELECT pocg_clock()",
+   "SELECT count(*) FILTER (WHERE e.status='active'), count(*) FILTER (WHERE e.status='pending') FROM class_enrollments e JOIN classes k ON k.id=e.class_id WHERE e.student_membership_id=%s AND e.status IN ('active','pending') AND k.status='active'",
+   "SELECT count(*) FROM help_turns h JOIN conversations v ON v.id=h.conversation_id WHERE v.student_membership_id=%s AND h.status='reserved' AND h.expires_at > %s",
+   "UPDATE class_enrollments SET status='removed', removal_reason='anonymization_residual', removed_at=%s WHERE id = ANY(%s::uuid[]) AND status <> 'removed'",
+   "UPDATE memberships SET status='removed', anonymized_at=%s, anonymize_origin=%s WHERE id=%s",
+   "COMMIT",
+   "SELECT extract(epoch FROM pg_xact_commit_timestamp(%s::xid))::float8"
+  ],
+  "locks": {
+   "funcional": {
+    "n": 6,
+    "modes": [
+     "R3.1:ExclusiveLock",
+     "R4.1:ShareLock",
+     "R4.1:ShareLock",
+     "R6.1:ExclusiveLock",
+     "R7.1:ExclusiveLock",
+     "R7.1:ExclusiveLock"
+    ],
+    "session": {
+     "pocg_guard": "on",
+     "lock_timeout": "30s",
+     "fixed_clock": null
+    },
+    "result": "ANONYMIZED"
+   },
+   "medicion": {
+    "n": 6,
+    "modes": [
+     "R3.1:ExclusiveLock",
+     "R4.1:ShareLock",
+     "R4.1:ShareLock",
+     "R6.1:ExclusiveLock",
+     "R7.1:ExclusiveLock",
+     "R7.1:ExclusiveLock"
+    ],
+    "session": {
+     "pocg_guard": null,
+     "lock_timeout": "1min",
+     "fixed_clock": null
+    },
+    "result": "ANONYMIZED"
+   }
+  },
+  "differences": "solo set_config(application_name) (instrumentacion), pocg.guard (comprobacion de prueba) y lock_timeout (60 s exigido por C.8)",
+  "status": "PASS"
+ },
+ {
+  "test": "D2 equivalencia C3",
+  "same_statements_in_order": true,
+  "same_lock_set": true,
+  "fixed_clock_unset": true,
+  "statements": [
+   "BEGIN ISOLATION LEVEL READ COMMITTED",
+   "SELECT pg_current_xact_id()::xid::text",
+   "SELECT pocg_alock(ARRAY[pocg_akey(%s, %s, %s::uuid)], %s)",
+   "SELECT id FROM memberships WHERE id=%s",
+   "SELECT pocg_alock(ARRAY[pocg_akey(%s, %s, %s::uuid)], %s)",
+   "SELECT id FROM classes WHERE id=%s FOR NO KEY UPDATE",
+   "SELECT status, role FROM memberships WHERE id=%s",
+   "SELECT status, teacher_membership_id FROM classes WHERE id=%s",
+   "UPDATE classes SET status='active' WHERE id=%s",
+   "COMMIT",
+   "SELECT extract(epoch FROM pg_xact_commit_timestamp(%s::xid))::float8"
+  ],
+  "locks": {
+   "funcional": {
+    "n": 2,
+    "modes": [
+     "R3.1:ShareLock",
+     "R4.1:ExclusiveLock"
+    ],
+    "session": {
+     "pocg_guard": "on",
+     "lock_timeout": "30s",
+     "fixed_clock": null
+    },
+    "result": "OK"
+   },
+   "medicion": {
+    "n": 2,
+    "modes": [
+     "R3.1:ShareLock",
+     "R4.1:ExclusiveLock"
+    ],
+    "session": {
+     "pocg_guard": null,
+     "lock_timeout": "1min",
+     "fixed_clock": null
+    },
+    "result": "OK"
+   }
+  },
+  "differences": "solo set_config(application_name) (instrumentacion), pocg.guard (comprobacion de prueba) y lock_timeout (60 s exigido por C.8)",
+  "status": "PASS"
+ },
+ {
+  "test": "D2 replay pgbench c3_W8_f1.sql",
+  "missing": [],
+  "extra": [],
+  "held": 6,
+  "required": 6,
+  "status": "PASS"
+ },
+ {
+  "test": "D2 replay pgbench e8a_W8_f1.sql",
+  "missing": [],
+  "extra": [],
+  "held": 6,
+  "required": 6,
+  "status": "PASS"
+ },
+ {
+  "test": "D2 pgbench F1 con guardia activada",
+  "command": "/usr/lib/postgresql/16/bin/pgbench -n -h 127.0.0.1 -p 54329 -U pocg_app -c 8 -j 2 -t 200 -f /home/claude/work/xa4c/posterior/20261219-210315/guard_e8a_W8_f1.sql pocg",
+  "returncode": 0,
+  "processed": "1600",
+  "failed": "0",
+  "stderr_tail": "",
+  "status": "PASS"
+ },
+ {
+  "test": "D2 coste de la guardia",
+  "reps": 300,
+  "latency_s": {
+   "E8a_student|guardia=off": {
+    "p50": 0.003230022000025201,
+    "p99": 0.005679029000020819,
+    "max": 0.009270723000099679
+   },
+   "C3|guardia=off": {
+    "p50": 0.0013120730000082403,
+    "p99": 0.0021533879998969496,
+    "max": 0.0028537459998005943
+   },
+   "E8a_student|guardia=on": {
+    "p50": 0.00642402099992978,
+    "p99": 0.010006843999690318,
+    "max": 0.01592543900005694
+   },
+   "C3|guardia=on": {
+    "p50": 0.002266353999857529,
+    "p99": 0.0037746460002381355,
+    "max": 0.00425052999980835
+   }
+  },
+  "status": "INFO"
+ },
+ {
+  "test": "D5 comprobacion final de J-expire: criterio antiguo frente a A-2 (vence 1 turno cada 1 ms)",
+  "rounds": 200,
+  "expiry_every_ms": 1,
+  "rounds_with_false_pending_old_criterion": 197,
+  "rounds_with_pending_new_criterion": 0,
+  "max_pending_old": 5,
+  "status": "PASS"
+ },
+ {
+  "test": "D5b comprobacion final de J-expire: criterio antiguo frente a A-2 (vence 1 turno cada 40 ms)",
+  "rounds": 200,
+  "expiry_every_ms": 40,
+  "rounds_with_false_pending_old_criterion": 6,
+  "rounds_with_pending_new_criterion": 0,
+  "max_pending_old": 1,
+  "status": "PASS"
+ },
+ {
+  "test": "D6 auditoria de escrituras independiente de SPEC (disparador de catalogo + xid)",
+  "p1p2_columns": {
+   "memberships": [
+    "anonymized_at",
+    "id",
+    "organization_id",
+    "role",
+    "status",
+    "user_id"
+   ],
+   "class_enrollments": [
+    "class_id",
+    "id",
+    "status",
+    "student_membership_id"
+   ],
+   "classes": [
+    "id",
+    "organization_id",
+    "seat_base",
+    "status",
+    "teacher_membership_id"
+   ],
+   "help_turns": [
+    "conversation_id",
+    "expires_at",
+    "id",
+    "status"
+   ],
+   "conversations": [
+    "assignment_id",
+    "id",
+    "student_membership_id"
+   ],
+   "assignments": [
+    "class_id",
+    "id"
+   ],
+   "class_join_codes": [
+    "class_id",
+    "id",
+    "max_uses",
+    "use_count"
+   ],
+   "class_seat_packs": [
+    "class_id",
+    "seats"
+   ],
+   "profiles": [
+    "account_status",
+    "id"
+   ]
+  },
+  "log_rows": 41423,
+  "ops_attributed": 10920,
+  "writes_by_op": {
+   "UNENROLL": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C4": {
+    "observed": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "E8a_student": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "F1": {
+    "observed": [
+     [
+      "conversations",
+      "INSERT"
+     ],
+     [
+      "help_turns",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "conversations",
+      "INSERT"
+     ],
+     [
+      "help_turns",
+      "INSERT"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C7": {
+    "observed": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "ADD_SEATS": {
+    "observed": [
+     [
+      "class_seat_packs",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "class_seat_packs",
+      "INSERT"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C7_re": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "B5": {
+    "observed": [
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "profiles",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "profiles",
+      "INSERT"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C6": {
+    "observed": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "class_join_codes",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "class_join_codes",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": [
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ]
+   },
+   "C1": {
+    "observed": [
+     [
+      "classes",
+      "INSERT"
+     ]
+    ],
+    "declared": [
+     [
+      "classes",
+      "INSERT"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C8": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": [
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ]
+   },
+   "M1": {
+    "observed": [
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C3": {
+    "observed": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "B7": {
+    "observed": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ],
+     [
+      "profiles",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ],
+     [
+      "profiles",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "CANCEL_SEATS": {
+    "observed": [
+     [
+      "class_seat_packs",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_seat_packs",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "TURN_END": {
+    "observed": [
+     [
+      "help_turns",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "help_turns",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "REVOKE_CODE": {
+    "observed": [
+     [
+      "class_join_codes",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_join_codes",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "CANCEL_PENDING": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "C6_re": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "class_join_codes",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "class_join_codes",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": [
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ]
+   },
+   "ARCHIVE": {
+    "observed": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "classes",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "B3": {
+    "observed": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "B3_re": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "M1_class": {
+    "observed": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "INSERT"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "REVOKE_INV": {
+    "observed": [
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "invitations",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "E8a_teacher": {
+    "observed": [
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "B7_re": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ],
+     [
+      "profiles",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "invitations",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ],
+     [
+      "profiles",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "M1_class_re": {
+    "observed": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "class_enrollments",
+      "UPDATE"
+     ],
+     [
+      "memberships",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   },
+   "ORG_UPDATE": {
+    "observed": [
+     [
+      "organizations",
+      "UPDATE"
+     ]
+    ],
+    "declared": [
+     [
+      "organizations",
+      "UPDATE"
+     ]
+    ],
+    "undeclared": [],
+    "declared_not_observed": []
+   }
+  },
+  "writes_outside_ops": {
+   "xaudit-fx|organizations|INSERT|id,mode,status": 1022,
+   "xaudit-fx|memberships|INSERT|id,organization_id,role,status": 2072,
+   "xaudit-fx|profiles|INSERT|account_status,id": 6304,
+   "xaudit-fx|memberships|INSERT|id,organization_id,role,status,user_id": 5462,
+   "xaudit-fx|assignments|INSERT|class_id,id,status": 1221,
+   "xaudit-fx|classes|INSERT|id,organization_id,seat_base,status,teacher_membership_id": 3263,
+   "xaudit-fx|class_join_codes|INSERT|class_id,expires_at,id,status,use_count": 225,
+   "xaudit-fx|class_join_codes|INSERT|class_id,expires_at,id,max_uses,status,use_count": 65,
+   "xaudit-fx|classes|UPDATE|seat_base": 229,
+   "xaudit-fx|classes|UPDATE|": 51,
+   "xaudit-fx|class_enrollments|INSERT|class_id,id,status,student_membership_id": 2659,
+   "xaudit-fx|memberships|UPDATE|user_id": 300,
+   "xaudit-fx|invitations|INSERT|class_id,expires_at,id,membership_id,status": 885,
+   "xaudit-fx|invitations|UPDATE|status": 10,
+   "xaudit-fx|organizations|UPDATE|status": 40,
+   "xaudit-fx|class_enrollments|UPDATE|removal_reason,removed_at": 70,
+   "xaudit-fx|memberships|UPDATE|status,user_id": 60,
+   "xaudit-fx|memberships|UPDATE|status": 90,
+   "xaudit-fx|class_join_codes|UPDATE|status": 10,
+   "xaudit-fx|organizations|UPDATE|mode": 30,
+   "xaudit-fx|class_seat_packs|INSERT|class_id,id,seats,status": 20,
+   "xaudit-fx|memberships|UPDATE|anonymized_at,status": 10,
+   "xaudit-fx|conversations|INSERT|assignment_id,content_state,id,student_membership_id": 71,
+   "xaudit-fx|help_turns|INSERT|conversation_id,expires_at,id,status": 70,
+   "xaudit-j-expire|help_turns|UPDATE|status": 7970,
+   "xaudit-control-rogue|class_enrollments|UPDATE|status": 1
+  },
+  "findings": [],
+  "negative_control_detected": [
+   "escritura de columnas P1/P2 fuera de una operacion inventariada: xaudit-control-rogue|class_enrollments|UPDATE|status"
+  ],
+  "sub_audits": [
+   {
+    "test": "D1 auditoria de las rutas de la mezcla (secuencial)",
+    "n_discrepancies": 0,
+    "status": "PASS"
+   },
+   {
+    "test": "D1b TODAS las rutas enumeradas del codigo (AST), forzadas y auditadas",
+    "n_discrepancies": 0,
+    "status": "PASS"
+   }
+  ],
+  "status": "PASS"
+ }
+]

@@ -1,0 +1,9 @@
+{
+ "stage": "v038_stage4c_controls",
+ "reps": 5,
+ "n": 86,
+ "n_ok": 86,
+ "verdict": "APROBADO",
+ "seconds": 22.7,
+ "when": "2026-12-19T21:03:09"
+}
