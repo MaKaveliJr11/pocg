@@ -62,4 +62,4 @@
 | 4b | Códigos con `max_uses` y REVOKE_CODE (DA-4, DA-5); modos de C6 y contrato de respuesta (DR5-1), sin capacidad; V12; T-INV-1 y fronteras `expires_at = t` | Ver `evidence/v038_etapa4b/` |
 | 4c | Membresías por rol (R-1); candado permanente de V14; capacidad **por clase con paquetes de plazas** (decisión del 2026-12-18; `docs/ENMIENDA_v038_4c.md`); CANCEL_PENDING; B5 | Ver `evidence/v038_etapa4c/` |
 | 4d | Contratos de F1 (X4, X6, cupo excedido), C7 (H24), C1/C4 (H25), C3/ARCHIVE/C4 (H26), TURN_END (X5); V10; CON-38p/q | Ver `evidence/v038_etapa4d/` |
-| 5 | Batería formal completa (perfil full, 2 pasadas) | Pendiente |
+| 5 | Batería formal completa (perfil full, 2 pasadas) | **APROBADA en PostgreSQL local** (semillas 1001 y 2002, código 5d7dd30; no valida Supabase). Ver `evidence/v038_etapa5/` |
