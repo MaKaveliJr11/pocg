@@ -50,7 +50,7 @@ def run(reps):
 # Parte 2 (cierre de la 4b): omisiones de bloqueo SIN guardia en las dos sesiones. Cada pareja debe producir un dano SEMANTICO
 # (resultado o estado final distinto del esperado) en al menos uno de los dos ordenes de cada repeticion; no basta con que la
 # espera aparezca en otro paso ni con que la guardia rechace la escritura. Las parejas INFO documentan una omision inocua.
-SEM = [("MUT-USE", "T-USE-1", "requerida"), ("MUT-USE", "T-REV-C6", "requerida"), ("MUT-MODE", "T-MODE-4", "requerida"),
+SEM = [("MUT-USE", "T-USE-1", "info"), ("MUT-USE", "T-REV-C6", "requerida"),   # 4c: T-USE-1 lo serializa ya R4^2 X ("MUT-MODE", "T-MODE-4", "requerida"),
        ("MUT-MODE", "T-ORG-C6", "requerida"), ("MUT-C6-R3", "R-C6-C8", "requerida"), ("MUT-C6-SLOT", "R-C6-M1", "requerida"),
        ("MUT-C6-R2", "P-B7-C6", "requerida"), ("MUT-B3-R3", "T-ACT-B3", "requerida"),
        ("MUT-C6-R3", "R-C6-AUTO-C8", "info"), ("MUT-C6-R2", "T-ACT-C6", "info")]

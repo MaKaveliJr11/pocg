@@ -104,7 +104,7 @@ class Op:
         self.lock_log.append((rank, mode, "OMITIDO" if omitted else "ok"))
         return rows
 
-    def L_slot(self, c, org, user):
+    def L_slot(self, c, org, user, role="student"):
         """K-2: ranura (organizacion, usuario) en R3 X (sub 0). Con `rows`/`gate` no hay fila que bloquear para un par que
         aun no existe: se usa el perfil (R2 X) como sustituto (solo para que el codigo funcione; esos mecanismos estan
         rechazados por C9-7 y no se usan en la bateria v0.3.6)."""
@@ -113,7 +113,7 @@ class Op:
         if "R3S" in self.skip:
             self.lock_log.append(("R3S", "X", "OMITIDO")); return
         if MECH == "advisory":
-            c.execute("SELECT pocg_alock(ARRAY[pocg_akey_slot(%s::uuid, %s::uuid)], false)", (org, user))
+            c.execute("SELECT pocg_alock(ARRAY[pocg_akey_slot(%s::uuid, %s::uuid, %s)], false)", (org, user, role))   # R-1
         else:
             c.execute("SELECT id FROM profiles WHERE id=%s FOR NO KEY UPDATE", (user,))
         self.lock_log.append(("R3S", "X", "ok"))
@@ -136,6 +136,44 @@ class Op:
             rows = c.execute(sql + ("" if omitted else " " + MODE[mode]), (list(ids),)).fetchall()
         self.lock_log.append((rank, mode, "OMITIDO" if omitted else "ok"))
         return rows
+
+    def L_cap(self, c, K):
+        """v0.3.8 etapa 4c (ENMIENDA E2): clave de capacidad de la clase, R4^2 = pocg_akey(4, 2, K), en X. Va despues de R4 C de K
+        y antes de R6/R7 (orden global por clave). Se omite con skip 'R4K' (solo mutaciones)."""
+        if self.label_steps:
+            c.execute("SELECT set_config('application_name', %s, false)", (f"{self.name}:R4K",))
+        omitted = "R4K" in self.skip
+        if not omitted:
+            if MECH == "advisory":
+                c.execute("SELECT pocg_alock(ARRAY[pocg_akey(4, 2, %s::uuid)], false)", (K,))
+            else:
+                c.execute("SELECT id FROM classes WHERE id=%s FOR NO KEY UPDATE", (K,))
+        self.lock_log.append(("R4K", "X", "OMITIDO" if omitted else "ok"))
+
+    def cap_check(self, c, K, t):
+        """v0.3.8 etapa 4c (ENMIENDA E2): llamar SOLO en una transicion que sube el recuento (∅/removed -> pending/active), bajo
+        R4^2 X y ANTES de cualquier escritura. Devuelve None (hay plaza) o el resultado E ('ENTITLEMENT_LIMIT' / 'INTERNAL')."""
+        if self.p.get("_mut_cap_skip"):                                          # MUT-CAP-NOCHECK
+            return None
+        base = self.RD(c, "SELECT seat_base FROM classes WHERE id=%s", (K,))
+        if not base or base[0][0] is None:
+            self.reason = "entitlement_not_configured"; return "INTERNAL"
+        cmp = ">=" if self.p.get("_mut_pack_expiry_ge") else ">"                 # MUT-PACK-EXPIRY-GE: frontera expires_at = t
+        extra = self.RD(c, f"SELECT coalesce(sum(seats), 0) FROM class_seat_packs WHERE class_id=%s AND status='active' "
+                           f"AND (expires_at IS NULL OR expires_at {cmp} %s)", (K, t))[0][0]
+        counted = ["active"] if self.p.get("_mut_cap_active_only") else ["active", "pending"]   # MUT-CAP-NOCOUNT-PENDING
+        n = self.RD(c, "SELECT count(*) FROM class_enrollments WHERE class_id=%s AND status = ANY(%s)", (K, counted))[0][0]
+        limit = base[0][0] + extra
+        if (n > limit) if self.p.get("_mut_cap_off_by_one") else (n >= limit):  # MUT-CAP-OFF-BY-ONE
+            self.reason = "class_seats"; return "ENTITLEMENT_LIMIT"
+        return None
+
+    def adds_seat(self, c, K, S):
+        """True si asegurar la inscripcion (K, S) la crea o la reactiva (∅ o removed): la unica transicion que consume plaza."""
+        if S is None:
+            return True
+        e = self.RD(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, S))
+        return (not e) or e[0][0] == "removed"
 
     def clock(self, c):
         """Instante efectivo: SIEMPRE en una sentencia posterior al ultimo bloqueo de la operacion."""
@@ -434,11 +472,13 @@ class C6(Op):
         K, org = cd0[0]
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
         self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (prof,))
-        self.L_slot(c, org, prof)
-        live = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", (org, prof))
+        self.L_slot(c, org, prof, "student")                                   # R-1: ranura del rol estudiante
+        live = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND role='student' "
+                          "AND anonymized_at IS NULL", (org, prof))
         ids = sorted({str(new_id)} | {str(r[0]) for r in live})
         self.L_ids(c, "R3", "X", "memberships", ids)
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_cap(c, K)                                                         # 4c: R4^2 X (ENMIENDA E2)
         self.L(c, "R6", "X", "SELECT id FROM class_join_codes WHERE id=%s", (code,))
         self.L_enr(c, K, ids)
         yield HOLD
@@ -464,11 +504,9 @@ class C6(Op):
         pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,))
         if not pf or pf[0][0] != "active":
             self.reason = "profile_not_active"; return "CODE_INVALID"
-        # paso 3: autorizacion por modo (la membresia viva de estudiante, si existe; otra de otro rol: etapa 4c, R-1)
-        mm = self.RD(c, "SELECT id, status, role FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
-                     (org, prof))
-        if mm and mm[0][2] != "student":
-            self.reason = "other_role"; return "CODE_INVALID"
+        # paso 3: autorizacion por modo con la membresia viva DE ESTUDIANTE (R-1: las de otros roles no cuentan)
+        mm = self.RD(c, "SELECT id, status, role FROM memberships WHERE organization_id=%s AND user_id=%s AND role='student' "
+                        "AND anonymized_at IS NULL", (org, prof))
         m = mm[0] if mm else None
         mst = m[1] if m else None
         if mode == "invite_only" and mst != "active":
@@ -482,6 +520,10 @@ class C6(Op):
             self.reason = "integrity_v14"; return "INTERNAL"
         # paso 5: idempotencia (ninguna entidad cambia)
         if est in ("active", "pending"):
+            if self.p.get("_mut_cap_idem"):                                     # MUT-CAP-IDEM: consulta tambien en filas I (N4)
+                capr = self.cap_check(c, K, t)
+                if capr:
+                    return capr
             self.membership_status, self.enrollment_status = mst, est
             res = "ALREADY_ENROLLED" if est == "active" else "ALREADY_PENDING"
             if self.p.get("_mut_use_idem"):                                     # MUT-USE-IDEM
@@ -495,7 +537,12 @@ class C6(Op):
             available = (max_uses is None) or (use_count < max_uses)
         if not available:
             self.reason = "exhausted"; return "CODE_INVALID"
-        # paso 7: capacidad -> etapa 4c (R1^2 X, max_students)
+        # paso 7 (4c, ENMIENDA E2): toda fila T crea o reactiva la inscripcion (sube el recuento) -> consulta el limite
+        capr = self.cap_check(c, K, t)
+        if capr:
+            return capr
+        if self.p.get("_hold_after_check"):                                     # punto de retencion A' (solo controles 4c)
+            yield HOLD
         # paso 8: escritura
         if m is None:
             mnew = "active" if mode == "code_auto" else "pending"
@@ -533,6 +580,7 @@ class C7(Op):
         S, K = self.p["student"], self.p["klass"]
         self.L(c, "R3", "C", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_cap(c, K)                                                         # 4c: R4^2 X
         self.L_enr(c, K, [S])
         yield HOLD
         s = self.RD(c, "SELECT status, role, organization_id FROM memberships WHERE id=%s", (S,))
@@ -543,6 +591,10 @@ class C7(Op):
             return "CLASS_INVALID"
         if str(s[0][2]) != str(k[0][1]):
             return "NOT_FOUND"                       # membresia de otra organizacion: misma respuesta que inexistente
+        if self.adds_seat(c, K, S):                  # 4c: ∅/removed -> active consume plaza
+            capr = self.cap_check(c, K, self.clock(c))
+            if capr:
+                return capr
         res, _, _ = self.ensure_enrollment(c, K, S, "active", T_C7)
         self.enrollment_result = res
         return "OK" if res == "CREATED" else res
@@ -596,6 +648,7 @@ class B3(Op):
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_cap(c, K)                                                         # 4c: R4^2 X
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
         self.L_enr(c, K, [S])
         yield HOLD
@@ -620,6 +673,10 @@ class B3(Op):
             return "ORG_UNAVAILABLE"
         if k[0][1] != "active":
             self.reason = "class_not_active"; return "INVITATION_INVALID"      # sin consumir la invitacion
+        if self.adds_seat(c, K, S):                                             # 4c: sin plaza -> sin consumir la invitacion
+            capr = self.cap_check(c, K, t)
+            if capr:
+                return capr
         res, _, _ = self.ensure_enrollment(c, K, S, "active", T_INV)
         self.enrollment_result = res
         c.execute("UPDATE invitations SET status='accepted' WHERE id=%s", (inv,))
@@ -643,6 +700,7 @@ class B7(Op):
         self.L(c, "R2", "X", "SELECT id FROM profiles WHERE id=%s", (prof,))
         self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
         self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_cap(c, K)                                      # 4c: R4^2 X (la activacion puede consumir plaza)
         self.L(c, "R6", "X", "SELECT id FROM invitations WHERE id=%s", (inv,))
         self.L_enr(c, K, [S])
         yield HOLD
@@ -678,6 +736,10 @@ class B7(Op):
         e = self.RD(c, "SELECT status FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", (K, S))
         if e and e[0][0] == "active":                         # paso 6: S pending con inscripcion active viola V14
             self.reason = "integrity_v14"; return "INTERNAL"
+        if not e or e[0][0] == "removed":                     # 4c: la activacion consume plaza -> todo o nada (sin escrituras)
+            capr = self.cap_check(c, K, t)
+            if capr:
+                return capr
         if not self.p.get("_mut_no_profile"):                 # MUT-V13-B7: activa S sin activar el perfil
             c.execute("UPDATE profiles SET account_status='active' WHERE id=%s", (prof,))
         c.execute("UPDATE memberships SET status='active' WHERE id=%s", (S,))
@@ -734,8 +796,8 @@ class M1(Op):
       Validaciones (v0.3.8, DISENO_v038 §11.1): target_status en {active, pending}; active exige perfil active; pending admite
       perfil provisioned o active; klass solo con rol student y target active. Viva pending -> ALREADY_MEMBER (M1 nunca activa);
       viva suspended + target pending -> INVALID_STATE_TRANSITION (DA-6); klass con viva pending -> INVALID_STATE_TRANSITION
-      (DA-7). Etapa 4: membresias por rol (R-1, sin ROLE_MISMATCH) y capacidad (R1^2).
-      RD releer: viva con OTRO rol -> ROLE_MISMATCH (el cambio de rol exige invitacion nueva, A4); viva en el estado pedido o
+      (DA-7). Etapa 4c: membresias por rol (R-1): la ranura, el indice y la busqueda son del ROL pedido; sin ROLE_MISMATCH.
+      RD releer (del rol pedido): viva en el estado pedido o
       active -> ALREADY_MEMBER (nunca degrada); viva removed/suspended -> REACTIVATED; ninguna o ya anonimizada -> CREATED.
       [klass] D4: asegura SIEMPRE la inscripcion (tambien con ALREADY_MEMBER); resultado "MEMBRESIA/INSCRIPCION".
     Anonimizar es terminal: nunca se reactiva una membresia con anonymized_at."""
@@ -749,13 +811,14 @@ class M1(Op):
         K, enroll_status = self.p.get("klass"), self.p.get("enroll_status", "active")
         self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
         self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (user,))      # v0.3.7 D5: el estado del perfil decide
-        self.L_slot(c, org, user)
-        found = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
-                        (org, user))
+        self.L_slot(c, org, user, role)                                          # R-1: ranura por rol
+        found = self.RD(c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND role=%s AND anonymized_at IS NULL",
+                        (org, user, role))
         ids = sorted({str(new_id)} | {str(r[0]) for r in found})
         self.L_ids(c, "R3", "X", "memberships", ids)   # descubierta + id nuevo, por parametro (K-1), en UNA llamada
         if K is not None:
             self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+            self.L_cap(c, K)                                                     # 4c: R4^2 X
             self.L_enr(c, K, ids)
         yield HOLD
         if (target not in ("active", "pending") or role not in ("student", "teacher", "org_admin")
@@ -772,12 +835,19 @@ class M1(Op):
             if not k or k[0][0] != "active":
                 return "CLASS_INVALID"
         cur = self.RD(c, "SELECT id, status, anonymized_at IS NOT NULL, role FROM memberships WHERE id = ANY(%s::uuid[]) "
-                         "AND organization_id=%s AND user_id=%s ORDER BY anonymized_at IS NOT NULL, id", (ids, org, user))
+                         "AND organization_id=%s AND user_id=%s AND role=%s ORDER BY anonymized_at IS NOT NULL, id",
+                      (ids, org, user, role))
         live = [r for r in cur if not r[2] or self.p.get("_mut_reactivate_anonymized")]
+        if K is not None:                                       # 4c: capacidad ANTES de cualquier escritura (todo o nada)
+            cand = live[0] if live else None
+            blocked = cand is not None and ((cand[1] == "pending" and not cand[2]) or
+                                            (cand[1] == "suspended" and target == "pending" and not cand[2]))
+            if not blocked and self.adds_seat(c, K, cand[0] if cand else None):
+                capr = self.cap_check(c, K, self.clock(c))
+                if capr:
+                    return capr
         if live:
-            mid, st, _, mrole = live[0]
-            if mrole != role:
-                return "ROLE_MISMATCH"
+            mid, st, _, mrole = live[0]                         # R-1: solo la viva del rol pedido (sin ROLE_MISMATCH)
             if st in ("active", "pending") and not live[0][2]:
                 if K is not None and st == "pending":          # DA-7: la membresia final debe estar active
                     self.reason = "membership_pending"; return "INVALID_STATE_TRANSITION"
@@ -922,6 +992,113 @@ class Unenroll(Op):
         t = self.clock(c)
         self.t_effective = t
         c.execute("UPDATE class_enrollments SET status='removed', removal_reason='manual', removed_at=%s WHERE id=%s", (t, E))
+        return "OK"
+
+
+# ---------------------------------------------------------------- v0.3.8 etapa 4c (docs/ENMIENDA_v038_4c.md)
+class AddSeats(Op):
+    """ADD_SEATS (E3): L(R4,C,K) L(R4^2,X,K) HOLD; clase inexistente -> NOT_FOUND; clase no activa -> CLASS_INVALID; OK (T)
+    inserta un paquete 'active' de `seats` plazas con `expires_at` opcional. seats <= 0 es un error del llamador (ValueError)."""
+    name = "ADD_SEATS"
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        if not isinstance(self.p.get("seats"), int) or self.p["seats"] <= 0:
+            raise ValueError("ADD_SEATS: seats debe ser un entero > 0")
+    def body(self, c):
+        K = self.p["klass"]
+        self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L_cap(c, K)
+        yield HOLD
+        k = self.RD(c, "SELECT status FROM classes WHERE id=%s", (K,))
+        if not k:
+            return "NOT_FOUND"
+        if k[0][0] != "active":
+            return "CLASS_INVALID"
+        self.pack_id = self.p.get("pack_id") or uuid.uuid4()
+        c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status, expires_at) VALUES (%s,%s,%s,'active',%s)",
+                  (self.pack_id, K, self.p["seats"], self.p.get("expires_at")))
+        return "OK"
+
+
+class CancelSeats(Op):
+    """CANCEL_SEATS (E3): la clase del paquete se descubre sin bloqueo (columna inmutable) -> L(R4^2,X,K) HOLD; inexistente ->
+    NOT_FOUND; ya cancelado -> INVALID_STATE_TRANSITION; active -> cancelled (OK). Puede dejar la clase POR ENCIMA del limite:
+    esta permitido (E2, respuesta 2 de Ignacio); solo se rechazan las altas nuevas."""
+    name = "CANCEL_SEATS"
+    def body(self, c):
+        pk = self.p["pack"]
+        k = self.RD(c, "SELECT class_id FROM class_seat_packs WHERE id=%s", (pk,))
+        if k:
+            self.L_cap(c, k[0][0])
+        yield HOLD
+        st = self.RD(c, "SELECT status FROM class_seat_packs WHERE id=%s", (pk,))
+        if not st:
+            return "NOT_FOUND"
+        if st[0][0] != "active":
+            return "INVALID_STATE_TRANSITION"
+        c.execute("UPDATE class_seat_packs SET status='cancelled' WHERE id=%s", (pk,))
+        return "OK"
+
+
+class CancelPending(Op):
+    """CANCEL_PENDING (E4, respuesta 1 de Ignacio): el profesor cancela un ingreso pendiente y libera la plaza.
+    S, K y el perfil de S se descubren sin bloqueo (columnas inmutables) -> [L(R2,C,perfil)] L(R3,X,S) L(R4,C,K) L(R7,X,E) HOLD.
+    E inexistente -> NOT_FOUND; E no pending -> INVALID_STATE_TRANSITION; OK (T): E -> removed ('rejected'); si S esta pending,
+    no le queda otra inscripcion pending/active y su perfil esta 'active', S -> removed (sin solicitud huerfana). Con perfil
+    'provisioned' S se conserva pending: V13 (T-V13-2) prohibe una membresia viva no pending de un perfil no activo, y esa cuenta
+    es una activacion pendiente (B5/B7), no una solicitud por codigo. No consulta la capacidad (Δ -1)."""
+    name = "CANCEL_PENDING"
+    def body(self, c):
+        E = self.p["enrollment"]
+        d = self.RD(c, "SELECT e.student_membership_id, e.class_id, m.user_id FROM class_enrollments e "
+                       "JOIN memberships m ON m.id = e.student_membership_id WHERE e.id=%s", (E,))
+        if d:
+            S, K, prof = d[0]
+            if prof is not None:
+                self.L(c, "R2", "C", "SELECT id FROM profiles WHERE id=%s", (prof,))   # G-V13c: retirar S lee el perfil
+            self.L(c, "R3", "X", "SELECT id FROM memberships WHERE id=%s", (S,))
+            self.L(c, "R4", "C", "SELECT id FROM classes WHERE id=%s", (K,))
+        self.L(c, "R7", "X", "SELECT id FROM class_enrollments WHERE id=%s", (E,))     # por parametro, tambien si no existe (K-1)
+        yield HOLD
+        if not d:
+            return "NOT_FOUND"
+        e = self.RD(c, "SELECT status FROM class_enrollments WHERE id=%s", (E,))
+        if e[0][0] != "pending":
+            return "INVALID_STATE_TRANSITION"
+        t = self.clock(c)
+        self.t_effective = t
+        c.execute("UPDATE class_enrollments SET status='removed', removal_reason='rejected', removed_at=%s WHERE id=%s", (t, E))
+        m = self.RD(c, "SELECT status FROM memberships WHERE id=%s", (S,))
+        others = self.RD(c, "SELECT 1 FROM class_enrollments WHERE student_membership_id=%s AND id<>%s "
+                            "AND status IN ('pending','active') LIMIT 1", (S, E))
+        pf = self.RD(c, "SELECT account_status FROM profiles WHERE id=%s", (prof,)) if prof is not None else []
+        if (m and m[0][0] == "pending" and not others and pf and pf[0][0] == "active"
+                and not self.p.get("_mut_keep_orphan")):
+            c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (S,))
+            self.membership_change = "removed"
+        return "OK"
+
+
+class B5(Op):
+    """B5 (E6): alta de un alumno aprovisionado sin clase. L(R1,C,org) L(R2,X,perfil nuevo) L(R3S,X,ranura estudiante)
+    L(R3,X,membresia nueva) HOLD. Perfil ya existente -> VALIDATION_FAILED; organizacion no activa -> ORG_UNAVAILABLE;
+    OK (T): perfil 'provisioned' + membresia 'pending'. No ocupa plaza (la plaza la ocupa la inscripcion, ENMIENDA E2)."""
+    name = "B5"
+    def body(self, c):
+        org, prof, mid = self.p["org"], self.p["profile"], self.p["new_id"]
+        self.L(c, "R1", "C", "SELECT id FROM organizations WHERE id=%s", (org,))
+        self.L_ids(c, "R2", "X", "profiles", [prof])
+        self.L_slot(c, org, prof, "student")
+        self.L_ids(c, "R3", "X", "memberships", [mid])
+        yield HOLD
+        if self.RD(c, "SELECT 1 FROM profiles WHERE id=%s", (prof,)):
+            self.reason = "profile_exists"; return "VALIDATION_FAILED"
+        o = self.RD(c, "SELECT status FROM organizations WHERE id=%s", (org,))
+        if not o or o[0][0] != "active":
+            return "ORG_UNAVAILABLE"
+        c.execute("INSERT INTO profiles VALUES (%s,'provisioned')", (prof,))
+        c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','pending')",
+                  (mid, org, prof))
         return "OK"
 
 

@@ -18,8 +18,8 @@ import ast, inspect, json, os, random, re, subprocess, sys, time, traceback, dat
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import psycopg
-from pocg import config, db, harness, ops as OPS, coverage as COV, fixtures as F, verify, mix
-from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, RevokeCode, OrgUpdate
+from pocg import config, db, harness, install, ops as OPS, coverage as COV, fixtures as F, verify, mix
+from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, RevokeCode, OrgUpdate, AddSeats, CancelSeats, CancelPending, B5
 
 OPS.set_mech("advisory")
 EARLY_EXIT = {   # (op, resultado) -> rangos que la operacion alcanza antes de decidir SIN escribir (derivado del codigo)
@@ -139,7 +139,8 @@ def enumerate_routes():
       - las tablas de transicion de inscripcion del modulo (T_*: el 2.o elemento de cada valor es un resultado) que se pasan a
         `ensure_enrollment`, cuyo resultado de alta es 'CREATED';
       - `"OK" if res == "CREATED" else res`  -> {"OK"} U (valores de res - {"CREATED"});
-      - f"{res}/{eres}" (M1 con klass)       -> producto de los valores de ambas variables.
+      - f"{res}/{eres}" (M1 con klass)       -> producto de los valores de ambas variables;
+      - v0.3.8 4c: capr = self.cap_check(...) -> {"ENTITLEMENT_LIMIT", "INTERNAL"}.
     Las combinaciones del producto que el codigo no puede producir se declaran en INFEASIBLE con su justificacion."""
     tree = ast.parse(open(os.path.join(ROOT, "pocg", "ops.py"), encoding="utf-8").read())
     tables = {}
@@ -170,6 +171,10 @@ def enumerate_routes():
                     if (isinstance(t, ast.Tuple) and isinstance(t.elts[0], ast.Name) and isinstance(sub.value, ast.Call)
                             and getattr(sub.value.func, "attr", None) == "ensure_enrollment"):
                         vals.setdefault(t.elts[0].id, set()).update(ens_vals(sub.value))
+                    # v0.3.8 4c: capr = self.cap_check(...) -> 'ENTITLEMENT_LIMIT' o 'INTERNAL' (literales de Op.cap_check)
+                    if (isinstance(t, ast.Name) and isinstance(sub.value, ast.Call)
+                            and getattr(sub.value.func, "attr", None) == "cap_check"):
+                        vals.setdefault(t.id, set()).update({"ENTITLEMENT_LIMIT", "INTERNAL"})
             def ev(e):
                 if isinstance(e, ast.Constant) and isinstance(e.value, str): return {e.value}
                 if isinstance(e, ast.Name): return set(vals.get(e.id, set()))
@@ -290,16 +295,69 @@ def _recipes():
     def _(c): F.base(c); return RevokeInvitation(invitation=F.U(), **nl)
     # v0.3.8 etapa 4b: C6 por modo (§7), REVOKE_CODE (DA-5)
     @reg("C6", "INTERNAL")
-    def _(c):   # A12: S1 pending con inscripcion active (V14) en code_with_approval
-        x = F.base(c); F.set_mode(c, x.org, "code_with_approval"); F.add_code(c, x)
-        c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,)); F.add_enrollment(c, x, x.S1, x.K1, "active")
-        return C6(profile=x.prof_S1, code=x.code, **nl)
+    def _(c):   # A12: S1 pending con inscripcion active (V14) en code_with_approval; 4c: el pending se inyecta
+        x = F.base(c); F.set_mode(c, x.org, "code_with_approval"); F.add_code(c, x); F.add_enrollment(c, x, x.S1, x.K1, "active")
+        o = C6(profile=x.prof_S1, code=x.code, **nl)
+        o._inject = [("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,), "memberships", 1)]
+        return o
     @reg("REVOKE_CODE", "OK")
     def _(c): x = F.base(c); F.add_code(c, x); return RevokeCode(code=x.code, **nl)
     @reg("REVOKE_CODE", "INVALID_STATE_TRANSITION")
     def _(c): x = F.base(c); F.add_code(c, x, status="revoked"); return RevokeCode(code=x.code, **nl)
     @reg("REVOKE_CODE", "NOT_FOUND")
     def _(c): F.base(c); return RevokeCode(code=F.U(), **nl)
+    # v0.3.8 etapa 4c: capacidad por clase, paquetes, CANCEL_PENDING, B5 (ENMIENDA E2-E4, E6)
+    def _full(c, x, K=None):
+        K = K or x.K1
+        c.execute("UPDATE classes SET seat_base=(SELECT count(*) FROM class_enrollments WHERE class_id=%s AND status IN ('pending','active')) "
+                  "WHERE id=%s", (K, K))
+    @reg("C6", "ENTITLEMENT_LIMIT")
+    def _(c): x = F.base(c); F.set_mode(c, x.org, "code_auto"); F.add_code(c, x); _full(c, x); return C6(profile=_pf(c), code=x.code, **nl)
+    @reg("C7", "ENTITLEMENT_LIMIT")
+    def _(c): x = F.base(c); _full(c, x); return C7(student=x.S1, klass=x.K1, **nl)
+    @reg("B3", "ENTITLEMENT_LIMIT")
+    def _(c): x = F.base(c); F.add_invitation(c, x); _full(c, x); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("B7", "ENTITLEMENT_LIMIT")
+    def _(c):
+        x = F.base(c); F.add_invitation(c, x); F.make_pending_activation(c, x); _full(c, x)
+        return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("M1", "ENTITLEMENT_LIMIT")
+    def _(c): x = F.base(c); _full(c, x); return M1(org=x.org, profile=_pf(c), new_id=F.U(), klass=x.K1, **nl)
+    def _null(c, x): c.execute("UPDATE classes SET seat_base=NULL WHERE id=%s", (x.K1,))
+    @reg("C7", "INTERNAL")
+    def _(c): x = F.base(c); _null(c, x); return C7(student=x.S1, klass=x.K1, **nl)          # entitlement_not_configured
+    @reg("B3", "INTERNAL")
+    def _(c): x = F.base(c); F.add_invitation(c, x); _null(c, x); return B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    @reg("M1", "INTERNAL")
+    def _(c): x = F.base(c); _null(c, x); return M1(org=x.org, profile=_pf(c), new_id=F.U(), klass=x.K1, **nl)
+    @reg("ADD_SEATS", "OK")
+    def _(c): x = F.base(c); return AddSeats(klass=x.K1, seats=5, **nl)
+    @reg("ADD_SEATS", "CLASS_INVALID")
+    def _(c): x = F.base(c); return AddSeats(klass=x.K2, seats=5, **nl)
+    @reg("ADD_SEATS", "NOT_FOUND")
+    def _(c): F.base(c); return AddSeats(klass=F.U(), seats=5, **nl)
+    def _pack(c, x, st="active"):
+        pk = F.U(); c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status) VALUES (%s,%s,5,%s)", (pk, x.K1, st)); return pk
+    @reg("CANCEL_SEATS", "OK")
+    def _(c): x = F.base(c); return CancelSeats(pack=_pack(c, x), **nl)
+    @reg("CANCEL_SEATS", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return CancelSeats(pack=_pack(c, x, "cancelled"), **nl)
+    @reg("CANCEL_SEATS", "NOT_FOUND")
+    def _(c): F.base(c); return CancelSeats(pack=F.U(), **nl)
+    @reg("CANCEL_PENDING", "OK")
+    def _(c):   # membresia pending de perfil active sin otra solicitud: tambien la retira (ruta con UPDATE de memberships)
+        x = F.base(c); c.execute("UPDATE memberships SET status='pending' WHERE id=%s", (x.S1,))
+        return CancelPending(enrollment=_e(c, x, "pending"), **nl)
+    @reg("CANCEL_PENDING", "INVALID_STATE_TRANSITION")
+    def _(c): x = F.base(c); return CancelPending(enrollment=_e(c, x, "active"), **nl)
+    @reg("CANCEL_PENDING", "NOT_FOUND")
+    def _(c): F.base(c); return CancelPending(enrollment=F.U(), **nl)
+    @reg("B5", "OK")
+    def _(c): x = F.base(c); return B5(org=x.org, profile=F.U(), new_id=F.U(), **nl)
+    @reg("B5", "VALIDATION_FAILED")
+    def _(c): x = F.base(c); return B5(org=x.org, profile=x.prof_S1, new_id=F.U(), **nl)
+    @reg("B5", "ORG_UNAVAILABLE")
+    def _(c): x = F.base(c); c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)); return B5(org=x.org, profile=F.U(), new_id=F.U(), **nl)
     @reg("ORG_UPDATE", "OK")
     def _(c): x = F.base(c); return OrgUpdate(org=x.org, status="suspended", **nl)
     @reg("ORG_UPDATE", "INVALID_STATE_TRANSITION")
@@ -372,9 +430,12 @@ def _recipes():
                 F.make_pending_activation(c, x)
                 return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
     @reg("B7", "INTERNAL")
-    def _(c):   # B7-21 (integrity_v14); B7-20 y B7-23/24 necesitan inyeccion y estan en V-I y en pocg.v038_stage3
-        x = F.base(c); F.add_invitation(c, x); _e(c, x, "active"); F.make_pending_activation(c, x)
-        return B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+    def _(c):   # B7-21 (integrity_v14); 4c: la inscripcion active de S pending se inyecta (T-V14 permanente)
+        x = F.base(c); F.add_invitation(c, x); F.make_pending_activation(c, x)
+        o = B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, **nl)
+        o._inject = [("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,'active')",
+                      (F.U(), x.K1, x.S1), "class_enrollments", 1)]
+        return o
     @reg("UNENROLL", "NOT_FOUND")
     def _(c): x = F.base(c); return Unenroll(student=x.S1, klass=x.K1, enrollment=_e(c, x, "active", who=x.S2), **nl)
     @reg("UNENROLL", "INVALID_STATE_TRANSITION")
@@ -397,8 +458,6 @@ def _recipes():
     def _(c):   # v0.3.8 DA-6: viva suspended + target pending
         x = F.base(c); c.execute("UPDATE memberships SET status='suspended' WHERE id=%s", (x.S1,))
         return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), target_status="pending", **nl)
-    @reg("M1", "ROLE_MISMATCH")
-    def _(c): x = F.base(c); return M1(org=x.org, profile=x.prof_P1, new_id=F.U(), role="student", **nl)
     @reg("M1", "CREATED/CREATED")
     def _(c): x = F.base(c); return M1(org=x.org, profile=_pf(c), new_id=F.U(), klass=x.K1, **nl)
     # membresia: ALREADY_MEMBER (S1 activa) o REACTIVATED (S1 retirada); inscripcion de S1 en K1 segun el estado previo
@@ -408,7 +467,10 @@ def _recipes():
             @reg("M1", f"{mres}/{eres}")
             def _(c, mst=mst, est=est, es=es):
                 x = F.base(c)
-                if mst != "active": c.execute("UPDATE memberships SET status=%s WHERE id=%s", (mst, x.S1))
+                # 4c (T-V14 permanente): una membresia removed no puede tener inscripciones vivas; para reactivar CON una
+                # inscripcion viva previa se parte de 'suspended' (DA-6: puede conservarlas), que M1 tambien reactiva.
+                st0 = "suspended" if (mst == "removed" and est in ("pending", "active")) else mst
+                if st0 != "active": c.execute("UPDATE memberships SET status=%s WHERE id=%s", (st0, x.S1))
                 if est: _e(c, x, est)
                 return M1(org=x.org, profile=x.prof_S1, new_id=F.U(), klass=x.K1, enroll_status=es, **nl)
     return R
@@ -429,6 +491,8 @@ def d1b_all_routes(run_, out, reps=30, executed=None):
             for i in range(reps):
                 with fx.transaction():
                     o = mk(fx)
+                if getattr(o, "_inject", None):          # 4c: corrupcion previa solo por inyeccion (T-V14 permanente, DR6-3b)
+                    install.inject_corruption(run_.schema, o._inject)
                 try:
                     r = o.run_all(conn)
                     if r.get("sqlstate"): errors[f"{op}|{res}:{r['sqlstate']}"] = errors.get(f"{op}|{res}:{r['sqlstate']}", 0) + 1

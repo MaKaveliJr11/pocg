@@ -21,7 +21,7 @@ _Q = {
         "GROUP BY 1, 2 HAVING count(*) > 1"),
  # V7 (v0.3.6, K-2): como mucho UNA membresia viva (sin anonimizar) por (organizacion, usuario).
  "V7": ("SELECT m.organization_id, m.user_id, count(*) FROM memberships m "
-        "WHERE m.anonymized_at IS NULL AND m.user_id IS NOT NULL{w} GROUP BY 1, 2 HAVING count(*) > 1"),
+        "WHERE m.anonymized_at IS NULL AND m.user_id IS NOT NULL{w} GROUP BY 1, 2, m.role HAVING count(*) > 1"),   # R-1: por rol
  # V8 (v0.3.7, H7-H11): ninguna inscripcion mezcla organizaciones ni es de una membresia que no sea de estudiante.
  "V8": ("SELECT e.id FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
         "JOIN classes k ON k.id = e.class_id WHERE (k.organization_id <> m.organization_id OR m.role <> 'student'){w}"),
@@ -33,6 +33,12 @@ _Q = {
  # V12 (v0.3.8 DA-4, DISENO_v038 §8): ningun codigo con limite supera sus usos.
  "V12": ("SELECT d.id FROM class_join_codes d JOIN classes k ON k.id = d.class_id "
          "WHERE d.max_uses IS NOT NULL AND d.use_count > d.max_uses{wk}"),
+ # V11 (v0.3.8 etapa 4c, ENMIENDA E2): capacidad por clase. Comprobable en cualquier estado, tambien por encima del limite:
+ # recuento (pending + active) <= seat_base + plazas de TODOS los paquetes de la clase (cualquier estado). Bajar el limite
+ # (paquete vencido o cancelado) puede dejar recuento > limite efectivo, y eso esta permitido; nunca puede superar esta cota.
+ "V11": ("SELECT k.id FROM classes k WHERE k.seat_base IS NOT NULL{wk} AND "
+         "(SELECT count(*) FROM class_enrollments e WHERE e.class_id = k.id AND e.status IN ('pending','active')) > "
+         "k.seat_base + (SELECT coalesce(sum(p.seats), 0) FROM class_seat_packs p WHERE p.class_id = k.id)"),
  # V13 (v0.3.8, DISENO_v038 §1): un perfil que no esta 'active' (provisioned o inexistente) no tiene membresias vivas que no
  # esten 'pending'. Es la consulta V13-AUDIT (§16). Las membresias con user_id nulo quedan fuera (L-NULL, DR7-2).
  "V13": ("SELECT m.id, m.user_id FROM memberships m LEFT JOIN profiles p ON p.id = m.user_id "
@@ -53,7 +59,7 @@ def run_v(conn, org=None):
         if org is None:
             out[k] = conn.execute(q.format(w="", w2="", wk="")).fetchall()
         else:
-            if k == "V12":
+            if k in ("V12", "V11"):
                 out[k] = conn.execute(q.format(wk=" AND k.organization_id=%s"), (org,)).fetchall()
             elif k in ("V6",):
                 out[k] = conn.execute(q.format(w="", w2=" AND m.organization_id=%s"), (org,)).fetchall()

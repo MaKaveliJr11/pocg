@@ -35,6 +35,8 @@ def op_lock_sequences():
                     seq.append(dict(rank=sub.args[1].value, mode=sub.args[2].value, table=sub.args[3].value, line=sub.lineno, sql="L_ids"))
                 elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_slot":
                     seq.append(dict(rank="R3S", mode="X", table="ranura(organizacion,usuario)", line=sub.lineno, sql="L_slot"))
+                elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_cap":   # v0.3.8 4c
+                    seq.append(dict(rank="R4K", mode="X", table="capacidad(clase)", line=sub.lineno, sql="L_cap"))
                 elif isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "L_enr":   # v0.3.7
                     seq.append(dict(rank="R7", mode="X", table="class_enrollments", line=sub.lineno, sql="L_enr"))
             seq.sort(key=lambda d: d["line"])
@@ -64,7 +66,7 @@ def compare_ops(seqs):
         extra = [g for g in got if g not in exp]
         order_ok = got == exp
         tbl_bad = [f"{d['rank']} sobre {d['table']} (la tabla corresponde a {TABLE_RANK.get(d['table'])})"
-                   for d in seq if d["rank"] != "R3S" and TABLE_RANK.get(d["table"]) != d["rank"]]
+                   for d in seq if d["rank"] not in ("R3S", "R4K") and TABLE_RANK.get(d["table"]) != d["rank"]]
         rows.append(dict(op=opname, matrix=exp, code=got, missing_in_code=missing, not_in_matrix=extra, same_order=order_ok,
                          table_rank_mismatch=tbl_bad, lines=[d["line"] for d in seq]))
         for x in missing: disc.append(f"{opname}: la matriz exige {x} y el codigo no lo toma")

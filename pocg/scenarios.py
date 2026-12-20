@@ -5,7 +5,7 @@ Orden B: E8a (T1) retiene primero; T2 debe observarse bloqueada.
 Las desviaciones respecto a la tabla de C.6 estan marcadas D-n y descritas en docs/DESVIACIONES.md."""
 from types import SimpleNamespace as NS
 from . import fixtures as F
-from .ops import RevokeInvitation, RevokeCode, OrgUpdate, B3, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
+from .ops import RevokeInvitation, RevokeCode, OrgUpdate, AddSeats, CancelSeats, B3, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, Unenroll
 
 
 def _one(c, sql, *a):
@@ -359,8 +359,9 @@ EXTRA_R = [
              "pending violaria V14 y B7 responde INTERNAL). A: B7 promueve y UNENROLL retira; B: UNENROLL retira y B7 reactiva"),
     # dos reinscripciones simultaneas de la misma fila retirada
     Scn("R-RE-C7C7", s_r("removed"), _C7, _S1, {"A": A("ALREADY_ENROLLED", "REACTIVATED"), "B": A("REACTIVATED", "ALREADY_ENROLLED")},
-        {"A": ("T1", "R7"), "B": ("T2", "R7")}, pr({"A": "active", "B": "active"}), t1=_C7,
-        note="las dos comparten R3/R4: R7 X decide; la segunda ve la fila ya activa"),
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")}, pr({"A": "active", "B": "active"}), t1=_C7,
+        note="las dos comparten R3/R4 y, desde la 4c, R4^2 X de la clase (que ahora decide antes que R7); la segunda ve la fila "
+             "ya activa"),
     Scn("R-RE-C6B3", s_r("removed", code=True, inv=True), _B3, _S1,
         {"A": A("ALREADY_ENROLLED", "REACTIVATED"), "B": A("REACTIVATED_PENDING", "PROMOTED")},
         {"A": ("T1", "R3"), "B": ("T2", "R3")},
@@ -640,14 +641,14 @@ _K3e = lambda c, x: _one(c, "SELECT status FROM class_enrollments WHERE class_id
 
 EXTRA_V += [
     Scn("T-USE-1", s_use(1), _C6B, _S1, {"A": A("CODE_INVALID", "OK"), "B": A("OK", "CODE_INVALID")},
-        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": [None, "pending", 1], "B": ["pending", None, 1]}, _r_use),
-        t1=_C6A, note="DA-4: ultimo uso disputado por dos altas nuevas (I1/I1 en code_with_approval: A1/A1); R6 X serializa; "
-                      "use_count nunca supera max_uses"),
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")}, _post_v({"A": [None, "pending", 1], "B": ["pending", None, 1]}, _r_use),
+        t1=_C6A, note="DA-4: ultimo uso disputado por dos altas nuevas (A1/A1); desde la 4c los serializa primero R4^2 X de "
+                      "la clase del codigo (R6 X sigue serializando REVOKE_CODE frente a C6); use_count nunca supera max_uses"),
     Scn("T-USE-2", s_use(1, reactivate=True), _C6B, _S1, {"A": A("CODE_INVALID", "OK"), "B": A("OK", "CODE_INVALID")},
-        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["removed", "pending", 1], "B": ["pending", None, 1]}, _r_use),
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")}, _post_v({"A": ["removed", "pending", 1], "B": ["pending", None, 1]}, _r_use),
         t1=_C6A, note="DA-4: ultimo uso, reactivacion (A2) frente a alta nueva (A1)"),
     Scn("T-USE-3", s_use(None), _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "OK")},
-        {"A": ("T1", "R6"), "B": ("T2", "R6")}, _post_v({"A": ["pending", "pending", 2], "B": ["pending", "pending", 2]}, _r_use),
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")}, _post_v({"A": ["pending", "pending", 2], "B": ["pending", "pending", 2]}, _r_use),
         t1=_C6A, note="DA-4: max_uses NULL (ilimitado): los dos OK y exactamente +2 usos"),
     Scn("T-REV-C6", s_rev_c6, _C6B, _S1, {"A": A("OK", "OK"), "B": A("OK", "CODE_INVALID")},
         {"A": ("T1", "R6"), "B": ("T2", "R6")},
@@ -703,16 +704,107 @@ EXTRA_V += [
         t1=_B7, note="§11.2 paso 2 bajo R3 X: B3 exige S active. A: B3 ve S pending -> INVITATION_INVALID sin consumir la "
                      "invitacion; B: B7 activa S y B3 la acepta (inscripcion active en K3)"),
 ]
+
+
+# --- v0.3.8 etapa 4c: capacidad por clase (docs/ENMIENDA_v038_4c.md E2, E3). T2 es siempre C6 de un actor nuevo PB (code_auto).
+def _counted(c, K):
+    return _one(c, "SELECT count(*) FROM class_enrollments WHERE class_id=%s AND status IN ('pending','active')", K)
+
+
+def s_cap(extra=None, cap="last", pack=False):
+    """K1 con la ULTIMA plaza (cap='last': seat_base = recuento + 1) o llena (cap='full'). pack: ademas un paquete active de 1
+    plaza con seat_base = recuento (la unica plaza libre es la del paquete). extra(c, x): datos de T1."""
+    def f(c):
+        x = F.base(c); F.set_mode(c, x.org, "code_auto"); F.add_code(c, x)
+        x.PB, x.NB = _newprof(c), F.U()
+        if extra: extra(c, x)
+        n = _counted(c, x.K1)
+        c.execute("UPDATE classes SET seat_base=%s WHERE id=%s", (n + 1 if (cap == "last" and not pack) else n, x.K1))
+        if pack:
+            x.pack = F.U(); c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status) VALUES (%s,%s,1,'active')", (x.pack, x.K1))
+        x.base0 = n
+        return x
+    return f
+
+
+_C6PB = lambda x: C6(profile=x.PB, code=x.code, new_id=x.NB)
+_cap_read = lambda c, x: [_live(c, x.org, x.PB), _counted(c, x.K1)]
+
+
+def _strict(want):
+    """Post estricto: estado de PB y recuento; ademas, si el limite no bajo, recuento <= limite efectivo (ENMIENDA E2)."""
+    def p(c, x, order, o1, o2):
+        errs = _post_v(want, _cap_read)(c, x, order, o1, o2)
+        lim = _one(c, "SELECT seat_base FROM classes WHERE id=%s", x.K1) + _one(
+            c, "SELECT coalesce(sum(seats),0) FROM class_seat_packs WHERE class_id=%s AND status='active'", x.K1)
+        if want.get("strict", True) and _counted(c, x.K1) > lim:
+            errs.append(f"post: recuento {_counted(c, x.K1)} > limite {lim} sin que el limite bajara")
+        return errs
+    return p
+
+
+def _x_inv(c, x):
+    F.add_invitation(c, x)
+
+
+def _x_b7(c, x):
+    F.add_invitation(c, x); F.make_pending_activation(c, x)
+
+
+EXTRA_V += [
+    Scn("T-CAP-1", s_cap(lambda c, x: (setattr(x, "PA", _newprof(c)), setattr(x, "NA", F.U()))), _C6PB, _S1,
+        {"A": A("ENTITLEMENT_LIMIT", "OK"), "B": A("OK", "ENTITLEMENT_LIMIT")}, {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        _strict({"A": ["active", None], "B": [None, None]}) if False else
+        (lambda c, x, order, o1, o2: _strict({"A": ["active", x.base0 + 1], "B": [None, x.base0 + 1]})(c, x, order, o1, o2)),
+        t1=lambda x, skip=(): C6(profile=x.PA, code=x.code, new_id=x.NA, skip=skip),
+        note="4c E2: ultima plaza disputada por dos canjes (U1/U1); R4^2 X serializa; recuento = limite"),
+    Scn("T-CAP-2", s_cap(), _C6PB, _S1, {"A": A("ENTITLEMENT_LIMIT", "OK"), "B": A("OK", "ENTITLEMENT_LIMIT")},
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        lambda c, x, order, o1, o2: _strict({"A": ["active", x.base0 + 1], "B": [None, x.base0 + 1]})(c, x, order, o1, o2),
+        t1=lambda x, skip=(): C7(student=x.S2, klass=x.K1, skip=skip),
+        note="4c E2: ultima plaza, C7 (profesor anade a S2) frente a C6"),
+    Scn("T-CAP-3", s_cap(_x_inv), _C6PB, _S1, {"A": A("ENTITLEMENT_LIMIT", "OK"), "B": A("OK", "ENTITLEMENT_LIMIT")},
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        lambda c, x, order, o1, o2: _strict({"A": ["active", x.base0 + 1], "B": [None, x.base0 + 1]})(c, x, order, o1, o2) + (
+            [] if _one(c, "SELECT status FROM invitations WHERE id=%s", x.inv) == {"A": "pending", "B": "accepted"}[order]
+            else ["post: la invitacion se consumio sin plaza o no se consumio con plaza"]),
+        t1=lambda x, skip=(): B3(org=x.org, student=x.S1, klass=x.K1, invitation=x.inv, skip=skip),
+        note="4c E2: ultima plaza, B3 frente a C6; sin plaza B3 no consume la invitacion"),
+    Scn("T-CAP-4", s_cap(_x_b7), _C6PB, _S1, {"A": A("ENTITLEMENT_LIMIT", "OK"), "B": A("OK", "ENTITLEMENT_LIMIT")},
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        lambda c, x, order, o1, o2: _strict({"A": ["active", x.base0 + 1], "B": [None, x.base0 + 1]})(c, x, order, o1, o2) + (
+            [] if _one(c, "SELECT account_status FROM profiles WHERE id=%s", x.prof_S1) == {"A": "provisioned", "B": "active"}[order]
+            else ["post: B7 activo sin plaza o no activo con plaza"]),
+        t1=lambda x, skip=(): B7(profile=x.prof_S1, student=x.S1, klass=x.K1, invitation=x.inv, skip=skip),
+        note="4c E2: ultima plaza, activacion (B7) frente a C6; sin plaza B7 no activa nada (todo o nada)"),
+    Scn("T-PACK-1", s_cap(cap="full"), _C6PB, _S1, {"A": A("OK", "ENTITLEMENT_LIMIT"), "B": A("OK", "OK")},
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        lambda c, x, order, o1, o2: _strict({"A": [None, x.base0], "B": ["active", x.base0 + 1]})(c, x, order, o1, o2),
+        t1=lambda x, skip=(): AddSeats(klass=x.K1, seats=1, skip=skip),
+        note="4c E3: comprar un paquete mientras alguien canjea con la clase llena. A: C6 primero -> sin plaza; B: el paquete "
+             "primero -> C6 entra"),
+    Scn("T-PACK-2", s_cap(pack=True), _C6PB, _S1, {"A": A("OK", "OK"), "B": A("OK", "ENTITLEMENT_LIMIT")},
+        {"A": ("T1", "R4K"), "B": ("T2", "R4K")},
+        lambda c, x, order, o1, o2: _post_v({"A": ["active", x.base0 + 1], "B": [None, x.base0]}, _cap_read)(c, x, order, o1, o2),
+        t1=lambda x, skip=(): CancelSeats(pack=x.pack, skip=skip),
+        note="4c E3 + respuesta 2: cancelar el paquete mientras alguien usa su plaza. A: C6 entra y la cancelacion deja la clase "
+             "POR ENCIMA del limite (permitido; V11 limpia); B: cancelado antes -> sin plaza"),
+]
 EXTRA_V_BY_ID = {x.id: x for x in EXTRA_V}
 MUT_V = {
     "MUT-REV-B7-R6": dict(name="MUT-REV-B7-R6", skip_t2=("R6",), required=["T-REV-B7"]),
     "MUT-REV-B3-R6": dict(name="MUT-REV-B3-R6", skip_t2=("R6",), required=["T-REV-B3"]),
     "MUT-ORG-B7": dict(name="MUT-ORG-B7", skip_t2=("R1",), required=["T-ORG-B7"]),
     # v0.3.8 etapa 4b (T2 = C6)
-    "MUT-USE": dict(name="MUT-USE", skip_t2=("R6",), required=["T-USE-1", "T-USE-2", "T-REV-C6"]),
+    # 4c: entre dos C6 del mismo codigo (misma clase) ya serializa R4^2 X, asi que T-USE-1/2 enmascaran la omision de R6; R6 X
+    # sigue siendo lo unico que ordena REVOKE_CODE frente a C6 (T-REV-C6). Ver evidence/v038_etapa4c/LEEME.md.
+    "MUT-USE": dict(name="MUT-USE", skip_t2=("R6",), required=["T-REV-C6"]),
     "MUT-MODE": dict(name="MUT-MODE", skip_t2=("R1",), required=["T-MODE-4", "T-ORG-C6"]),
     "MUT-C6-R3": dict(name="MUT-C6-R3", skip_t2=("R3",), required=["R-C6-AUTO-C8", "R-C6-C8"]),
     "MUT-C6-SLOT": dict(name="MUT-C6-SLOT", skip_t2=("R3S",), required=["R-C6-M1"]),
     "MUT-C6-R2": dict(name="MUT-C6-R2", skip_t2=("R2",), required=["T-ACT-C6", "P-B7-C6"]),
     "MUT-B3-R3": dict(name="MUT-B3-R3", skip_t2=("R3",), required=["T-ACT-B3"]),
+    # v0.3.8 4c: C6 (T2) sin la clave de capacidad
+    "MUT-CAP-R4K": dict(name="MUT-CAP-R4K", skip_t2=("R4K",), required=["T-CAP-1", "T-CAP-2", "T-CAP-3", "T-CAP-4", "T-PACK-1",
+                                                                         "T-PACK-2"]),
 }

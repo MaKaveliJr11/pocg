@@ -8,7 +8,7 @@ exito) con un estado final que no lo respalda es un fallo ('resultado OK enganos
 import traceback
 from . import fixtures as F, verify
 from .harness import PASS, FAIL, INCONCLUSIVE
-from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate, RevokeCode
+from .ops import C6, C7, C8, B3, B7, F1, M1, Unenroll, TurnTerminator, j_expire_batch, RevokeInvitation, OrgUpdate, RevokeCode, AddSeats, CancelSeats, CancelPending, B5
 
 
 def _one(c, sql, *a):
@@ -246,13 +246,21 @@ case("N-M1-target-removed", "H11/D5", lambda c: (lambda x: (setattr(x, "pf", F.U
 case("N-M1-klass-teacher-role", "H11/D5", lambda c: (lambda x: (setattr(x, "pf", F.U()), c.execute("INSERT INTO profiles VALUES (%s,'active')", (x.pf,)), x)[2])(_world(c, None)),
      lambda x: [(M1(org=x.org, profile=x.pf, new_id=x.NEW, role="teacher", klass=x.K1), "VALIDATION_FAILED")],
      lambda c, x: [("membresias", _one(c, "SELECT count(*) FROM memberships WHERE user_id=%s", x.pf), 0)])
-case("N-M1-role-mismatch-active", "H11/D5", lambda c: _world(c, None),
-     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="student", klass=x.K1), "ROLE_MISMATCH")],
-     lambda c, x: [("rol", _one(c, "SELECT role FROM memberships WHERE id=%s", x.P1), "teacher"), ("inscripciones", _nenr(c, x.P1), 0)])
-case("N-M1-role-mismatch-removed", "H11/D5", lambda c: (lambda x: (c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (x.P1,)), x)[1])(_world(c, None)),
-     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="student", klass=x.K1), "ROLE_MISMATCH")],
-     lambda c, x: [("membresia", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.P1), "removed/teacher"),
-                   ("inscripciones", _nenr(c, x.P1), 0)])
+# v0.3.8 etapa 4c (R-1, ENMIENDA E1): sin ROLE_MISMATCH; la viva de OTRO rol no cuenta y se crea la del rol pedido
+case("R1-M1-other-role-active", "R-1: profesor activo recibe ademas una membresia de estudiante", lambda c: _world(c, None),
+     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="student", klass=x.K1), "CREATED/CREATED")],
+     lambda c, x: [("profesor intacto", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.P1), "active/teacher"),
+                   ("estudiante nueva", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.NEW), "active/student"),
+                   ("inscripcion de la nueva", _nenr(c, x.NEW), 1), ("inscripciones del profesor", _nenr(c, x.P1), 0)])
+case("R1-M1-other-role-removed", "R-1: profesor retirado; la de estudiante es independiente",
+     lambda c: (lambda x: (c.execute("UPDATE memberships SET status='removed' WHERE id=%s", (x.P1,)), x)[1])(_world(c, None)),
+     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="student", klass=x.K1), "CREATED/CREATED")],
+     lambda c, x: [("profesor", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.P1), "removed/teacher"),
+                   ("estudiante nueva", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.NEW), "active/student")])
+case("R1-M1-same-role-idem", "R-1: segunda alta del MISMO rol -> ALREADY_MEMBER (la ranura y el indice siguen por rol)",
+     lambda c: _world(c, None),
+     lambda x: [(M1(org=x.org, profile=x.prof_P1, new_id=x.NEW, role="teacher"), "ALREADY_MEMBER")],
+     lambda c, x: [("membresias del perfil", _one(c, "SELECT count(*) FROM memberships WHERE user_id=%s", x.prof_P1), 1)])
 case("N-M1-klass-other-org", "H11", lambda c: _world(c, None, org_b=True),
      lambda x: [(M1(org=x.org, profile=x.prof_S1, new_id=x.NEW, klass=x.KB), "CLASS_INVALID")],
      lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
@@ -336,9 +344,12 @@ for _st20 in ("active", "suspended", "removed"):
          lambda c, x: [("motivo", x.op.reason, "integrity_v13")] + _NO_WRITES_B7(c, x),
          inject=_INJ_S1(_st20), expect_v={"V13": 1})
 case("N-B7-21", "v0.3.8 B7-21: S pending con inscripcion active (V14) -> INTERNAL",
-     lambda c: _world(c, "active", inv=True, b7=True), lambda x: [(_B7(x), "INTERNAL")],
+     lambda c: _world(c, None, inv=True, b7=True), lambda x: [(_B7(x), "INTERNAL")],
      lambda c, x: [("motivo", x.op.reason, "integrity_v14"), ("perfil", _pf(c, x.prof_S1), "provisioned"),
                    ("invitacion", _inv(c, x.inv), "pending")],
+     # 4c: la V14 previa solo se crea por inyeccion (T-V14 permanente, ENMIENDA E5)
+     inject=lambda x: [("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,'active')",
+                        (F.U(), x.K1, x.S1), "class_enrollments", 1)],
      expect_v={"V14": 1})
 for _cid, _st23 in (("N-B7-23", "active"), ("N-B7-24", "suspended")):
     case(_cid, f"v0.3.8 {_cid[2:]}: otra membresia {_st23} del usuario (corrupcion previa) -> INTERNAL; B7 detecta, no repara",
@@ -498,7 +509,7 @@ def _c6op(x, **k):
 
 
 def _mfinal(c, x):
-    return _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL",
+    return _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s AND role='student' AND anonymized_at IS NULL",
                 x.org, x.actor)
 
 
@@ -605,14 +616,37 @@ for (_id, _mode, _m, _e, _cond, _res, _cat, _mf, _ef, _du, _ch) in C6_ROWS:
     _cond = dict(_cond); _missing = _cond.pop("code", None) == "missing"
     if _id == "G2":
         _cond["code"] = "revoked"
-    case(f"C6-{_id}", f"v0.3.8 §7.3 fila {_id} ({_mode}, m={_m}, e={_e})", _c6w(_mode, _m, _e, **_cond),
+    _inj = None
+    if _res == "INTERNAL":                       # 4c: la V14 previa solo por inyeccion (T-V14 permanente)
+        _inj = (lambda _m: (lambda x: [("UPDATE memberships SET status=%s WHERE id=%s", (_m, x.S1), "memberships", 1)]))(_m)
+    case(f"C6-{_id}", f"v0.3.8 §7.3 fila {_id} ({_mode}, m={_m}, e={_e})",
+         _c6w(_mode, "active" if _res == "INTERNAL" else _m, _e, **_cond),
          (lambda x, _missing=_missing, _res=_res: [((_op(x, C6(profile=x.actor, code=F.U(), new_id=x.NEWM)) if _missing
                                                    else _c6op(x)), _res)]),
          (lambda c, x, _cat=_cat, _mf=_mf, _ef=_ef, _du=_du, _ch=_ch, _missing=_missing, _res=_res:
              ([("m final", _mfinal(c, x), _mf), ("e final", _efinal(c, x), _ef)] if _missing
               else _c6checks(_cat, _mf, _ef, _du, _ch)(c, x))
              + ([("motivo", x.op.reason, "integrity_v14")] if _res == "INTERNAL" else [])),
-         expect_v={"V14": 1} if _res == "INTERNAL" else None)
+         expect_v={"V14": 1} if _res == "INTERNAL" else None, inject=_inj)
+
+# R-1 (ENMIENDA E1): un profesor que canjea un codigo se trata como usuario SIN membresia de estudiante
+def _c6_teacher(mode):
+    def f(c):
+        x = _world(c, None); F.set_mode(c, x.org, mode); F.add_code(c, x)
+        x.actor, x.mem, x.uc0, x.NEWM = x.prof_P1, None, 0, F.U()
+        return x
+    return f
+for _mode, _res, _mf, _ef, _du in (("invite_only", "CODE_INVALID", None, None, 0), ("code_with_approval", "OK", "pending", "pending", 1),
+                                   ("code_auto", "OK", "active", "active", 1)):
+    case(f"C6-R1-teacher-{_mode}", f"R-1: profesor canjea en {_mode} -> como sin membresia de estudiante", _c6_teacher(_mode),
+         lambda x, _res=_res: [(_c6op(x), _res)],
+         lambda c, x, _mf=_mf, _ef=_ef, _du=_du: [
+             ("profesor intacto", _one(c, "SELECT status||'/'||role FROM memberships WHERE id=%s", x.P1), "active/teacher"),
+             ("estudiante", _one(c, "SELECT status FROM memberships WHERE organization_id=%s AND user_id=%s AND role='student'",
+                                 x.org, x.prof_P1), _mf),
+             ("inscripcion", _one(c, "SELECT e.status FROM class_enrollments e JOIN memberships m ON m.id=e.student_membership_id "
+                                    "WHERE e.class_id=%s AND m.user_id=%s", x.K1, x.prof_P1), _ef),
+             ("Δuso", _duso(c, x), _du)])
 
 # Reintentos (§7.3.6): primer canje T confirmado y segundo canje identico -> I, sin escrituras, Δuso total = 1
 RETRIES = [("I1", "invite_only", "active", "none", "OK", "ALREADY_PENDING", "active", "pending"),
@@ -683,6 +717,173 @@ case("I-ORG-UPDATE-mode", "v0.3.8 §11.2: ORG_UPDATE cambia el modo; el mismo mo
      lambda c: _world(c, None),
      lambda x: [(OrgUpdate(org=x.org, mode="code_auto"), "OK"), (OrgUpdate(org=x.org, mode="code_auto"), "INVALID_STATE_TRANSITION")],
      lambda c, x: [("modo", _one(c, "SELECT mode FROM organizations WHERE id=%s", x.org), "code_auto")])
+
+
+# --- v0.3.8 etapa 4c: capacidad POR CLASE (docs/ENMIENDA_v038_4c.md E2-E4, E6). Recuento = inscripciones pending + active de la
+# clase; limite = seat_base + paquetes active no vencidos (expires_at > t). Solo las transiciones que SUBEN el recuento consultan.
+def _one_enr(x):
+    return x._enr3
+
+
+def _counted(c, K):
+    return _one(c, "SELECT count(*) FROM class_enrollments WHERE class_id=%s AND status IN ('pending','active')", K)
+
+
+def _setcap(c, K, mode):
+    """full: seat_base = recuento (sin plaza); last: recuento + 1 (ultima plaza); null: sin configurar."""
+    n = _counted(c, K)
+    c.execute("UPDATE classes SET seat_base=%s WHERE id=%s", ({"full": n, "last": n + 1, "null": None}[mode], K))
+
+
+def _capw(inner, mode):
+    def f(c):
+        x = inner(c); _setcap(c, x.K1, mode); x.n0 = _counted(c, x.K1); return x
+    return f
+
+
+_T_ROWS = [r for r in C6_ROWS if r[6] == "T" and "-" not in r[0]]          # I1, I2, A1-A5, A7, A8, U1-U5, U7, U8
+_I_ROWS = [r for r in C6_ROWS if r[6] == "I" and "-" not in r[0]]          # I3, I4, A6, A9, A10, U6, U9, U10
+for (_id, _mode, _m, _e, _cond, _res, _cat, _mf, _ef, _du, _ch) in _T_ROWS:
+    _m0, _e0 = (None if _m == "none" else _m), (None if _e == "none" else _e)
+    for _cap, _want, _why in (("full", "ENTITLEMENT_LIMIT", "class_seats"), ("null", "INTERNAL", "entitlement_not_configured")):
+        case(f"CAP-{_cap}-C6-{_id}", f"4c E2: fila T {_id} con la clase {'llena' if _cap == 'full' else 'sin limite'} -> {_want}",
+             _capw(_c6w(_mode, _m, _e, **_cond), _cap), (lambda x, _want=_want: [(_c6op(x), _want)]),
+             (lambda c, x, _m0=_m0, _e0=_e0, _why=_why: [
+                 ("motivo", x.op.reason, _why), ("m sin cambios", _mfinal(c, x), _m0), ("e sin cambios", _efinal(c, x), _e0),
+                 ("Δuso", _duso(c, x), 0), ("recuento sin cambios", _counted(c, x.K1), x.n0),
+                 ("sin campos de estado (E)", (x.op.membership_status, x.op.enrollment_status), (None, None))]))
+    case(f"CAP-last-C6-{_id}", f"4c E2: fila T {_id} con la ULTIMA plaza -> {_res}; recuento = limite",
+         _capw(_c6w(_mode, _m, _e, **_cond), "last"), (lambda x, _res=_res: [(_c6op(x), _res)]),
+         (lambda c, x, _cat=_cat, _mf=_mf, _ef=_ef, _du=_du, _ch=_ch:
+             _c6checks(_cat, _mf, _ef, _du, _ch)(c, x) +
+             [("recuento = limite", _counted(c, x.K1), _one(c, "SELECT seat_base FROM classes WHERE id=%s", x.K1))]))
+for (_id, _mode, _m, _e, _cond, _res, _cat, _mf, _ef, _du, _ch) in _I_ROWS:
+    for _cap in ("full", "null"):
+        case(f"N4-{_cap}-C6-{_id}", f"4c E2 (N4): fila idempotente {_id} con la clase {_cap}: el limite NO se consulta -> {_res}",
+             _capw(_c6w(_mode, _m, _e, **_cond), _cap), (lambda x, _res=_res: [(_c6op(x), _res)]),
+             _c6checks(_cat, _mf, _ef, _du, _ch))
+
+case("CAP-full-pending-counts", "4c E2 (respuesta 1): un PENDIENTE ocupa plaza: la unica inscripcion de K1 es pending y el "
+     "limite es 1 -> ENTITLEMENT_LIMIT",
+     _capw(lambda c: (lambda x: (F.add_enrollment(c, x, x.S2, x.K1, "pending"), x)[1])(_c6w("code_auto", "none", "none")(c)), "full"),
+     lambda x: [(_c6op(x), "ENTITLEMENT_LIMIT")], lambda c, x: [("recuento", _counted(c, x.K1), 1)])
+
+# Paquetes de plazas (E3): ADD_SEATS abre plaza; vencido (frontera expires_at = t) o cancelado no cuenta
+def _fullpack(expires="NULL", status="active", seats=1):
+    def f(c):
+        x = _c6w("code_auto", "none", "none")(c); _setcap(c, x.K1, "full")
+        x.pack = F.U()
+        c.execute(f"INSERT INTO class_seat_packs (id, class_id, seats, status, expires_at) VALUES (%s,%s,%s,%s,{expires})",
+                  (x.pack, x.K1, seats, status))
+        x.n0 = _counted(c, x.K1)
+        return x
+    return f
+case("CAP-pack-active", "4c E3: clase llena + paquete active de 1 plaza -> C6 OK", _fullpack(),
+     lambda x: [(_c6op(x), "OK")], lambda c, x: [("recuento", _counted(c, x.K1), x.n0 + 1)])
+case("CAP-pack-cancelled", "4c E3: paquete cancelado no cuenta -> ENTITLEMENT_LIMIT", _fullpack(status="cancelled"),
+     lambda x: [(_c6op(x), "ENTITLEMENT_LIMIT")], lambda c, x: [("recuento", _counted(c, x.K1), x.n0)])
+case("CAP-pack-boundary", "4c E3: paquete con expires_at = t -> ya no cuenta (vencido)", _fullpack(expires="now() + interval '1 hour'"),
+     lambda x: [(SetClock("SELECT expires_at FROM class_seat_packs WHERE id=%s", (x.pack,)), "CLOCK"), (_c6op(x), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("motivo", x.op.reason, "class_seats"), ("recuento", _counted(c, x.K1), x.n0)])
+case("CAP-pack-boundary-1us", "4c E3: paquete con expires_at = t + 1 µs -> cuenta", _fullpack(expires="now() + interval '1 hour'"),
+     lambda x: [(SetClock("SELECT expires_at - interval '1 microsecond' FROM class_seat_packs WHERE id=%s", (x.pack,)), "CLOCK"),
+                (_c6op(x), "OK")],
+     lambda c, x: [("recuento", _counted(c, x.K1), x.n0 + 1)])
+case("CAP-add-seats", "4c E3: clase llena -> ENTITLEMENT_LIMIT; ADD_SEATS(+5) -> OK; el canje repetido entra",
+     _capw(_c6w("code_auto", "none", "none"), "full"),
+     lambda x: [(C6(profile=x.actor, code=x.code, new_id=x.NEWM), "ENTITLEMENT_LIMIT"), (AddSeats(klass=x.K1, seats=5), "OK"),
+                (_c6op(x), "OK")],
+     lambda c, x: [("recuento", _counted(c, x.K1), x.n0 + 1),
+                   ("paquetes", _one(c, "SELECT count(*) FROM class_seat_packs WHERE class_id=%s AND status='active'", x.K1), 1)])
+case("CAP-over-limit", "4c E2 (respuesta 2): cancelar el paquete deja la clase POR ENCIMA del limite: nadie sale; las altas se "
+     "rechazan; V11 sigue limpia", _fullpack(),
+     lambda x: [(C6(profile=x.actor, code=x.code, new_id=x.NEWM), "OK"), (CancelSeats(pack=x.pack), "OK"),
+                (C7(student=x.S2, klass=x.K1), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("recuento > limite efectivo", _counted(c, x.K1) > _one(c, "SELECT seat_base FROM classes WHERE id=%s", x.K1), True),
+                   ("la alta de antes sigue", _efinal(c, x), "active")])
+case("I-ADD-SEATS-states", "4c E3: ADD_SEATS en clase archivada -> CLASS_INVALID; inexistente -> NOT_FOUND",
+     lambda c: _world(c, None),
+     lambda x: [(AddSeats(klass=x.K2, seats=5), "CLASS_INVALID"), (AddSeats(klass=F.U(), seats=5), "NOT_FOUND")],
+     lambda c, x: [("sin paquetes", _one(c, "SELECT count(*) FROM class_seat_packs WHERE class_id=%s", x.K2), 0)])
+case("I-CANCEL-SEATS-states", "4c E3: CANCEL_SEATS active -> cancelled; repetir -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND",
+     _fullpack(), lambda x: [(CancelSeats(pack=x.pack), "OK"), (CancelSeats(pack=x.pack), "INVALID_STATE_TRANSITION"),
+                             (CancelSeats(pack=F.U()), "NOT_FOUND")],
+     lambda c, x: [("paquete", _one(c, "SELECT status FROM class_seat_packs WHERE id=%s", x.pack), "cancelled")])
+
+# Las demas altas tambien consultan el limite (C7, B3, B7, M1 con clase); las transiciones sin Δ no
+case("CAP-full-C7-new", "4c E2: C7 (∅ -> active) con la clase llena -> ENTITLEMENT_LIMIT",
+     _capw(lambda c: _world(c, None), "full"), lambda x: [(C7(student=x.S1, klass=x.K1), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("inscripciones", _nenr(c, x.S1), 0)])
+case("CAP-full-C7-react", "4c E2: C7 (removed -> active) con la clase llena -> ENTITLEMENT_LIMIT",
+     _capw(lambda c: _world(c, "removed"), "full"), lambda x: [(C7(student=x.S1, klass=x.K1), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "removed")])
+case("N4-full-C7-idem", "4c E2: C7 sobre una inscripcion active con la clase llena -> ALREADY_ENROLLED (no consulta)",
+     _capw(lambda c: _world(c, "active"), "full"), lambda x: [(C7(student=x.S1, klass=x.K1), "ALREADY_ENROLLED")],
+     lambda c, x: [("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "active")])
+case("CAP-full-B3", "4c E2: B3 con la clase llena -> ENTITLEMENT_LIMIT SIN consumir la invitacion",
+     _capw(_w4(b7=False), "full"), lambda x: [(_B3(x), "ENTITLEMENT_LIMIT")], lambda c, x: _NO_WRITES_B3(c, x))
+case("N4-full-B3-promoted", "4c E2: B3 pending -> active con la clase llena -> PROMOTED (Δ 0, no consulta)",
+     _capw(_w4(e="pending", b7=False), "full"), lambda x: [(_B3(x), "PROMOTED")],
+     lambda c, x: [("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "active"),
+                   ("invitacion", _inv(c, x.inv), "accepted")])
+case("CAP-full-B7", "4c E2: B7 con la clase llena -> ENTITLEMENT_LIMIT y NO activa nada (todo o nada)",
+     _capw(_w4(), "full"), lambda x: [(_B7(x), "ENTITLEMENT_LIMIT")],
+     lambda c, x: _NO_WRITES_B7(c, x) + [("membresia", _st(c, x.S1), "pending")])
+case("N4-full-B7-promoted", "4c E2: B7 con inscripcion pending y la clase llena -> PROMOTED (Δ 0)",
+     _capw(_w4(e="pending"), "full"), lambda x: [(_B7(x), "PROMOTED")],
+     lambda c, x: [("perfil", _pf(c, x.prof_S1), "active"), ("membresia", _st(c, x.S1), "active")])
+case("CAP-full-M1-class", "4c E2: M1 con clase llena -> ENTITLEMENT_LIMIT ANTES de crear la membresia",
+     _capw(lambda c: (lambda x: (setattr(x, "pf", F.U()), c.execute("INSERT INTO profiles VALUES (%s,'active')", (x.pf,)), x)[2])(
+         _world(c, None)), "full"),
+     lambda x: [(M1(org=x.org, profile=x.pf, new_id=x.NEW, klass=x.K1), "ENTITLEMENT_LIMIT")],
+     lambda c, x: [("sin membresia nueva", _one(c, "SELECT count(*) FROM memberships WHERE user_id=%s", x.pf), 0)])
+case("N4-full-C8", "4c E2: C8 (pending -> active) con la clase llena -> OK (Δ 0)",
+     _capw(lambda c: _world(c, "pending"), "full"),
+     lambda x: [(C8(student=x.S1, klass=x.K1, enrollment=x.E), "OK")],
+     lambda c, x: [("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "active")])
+
+# CANCEL_PENDING (E4, respuesta 1): libera la plaza; la membresia pending sin otra solicitud no queda huerfana
+case("I-CANCEL-PENDING-frees", "4c E4: clase llena; CANCEL_PENDING de un pendiente -> OK; un canje que antes no cabia ahora entra",
+     _capw(_c6w("code_auto", "active", "pending"), "full"),
+     lambda x: [(C6(profile=F.U(), code=x.code, new_id=F.U()), "CODE_INVALID"), (CancelPending(enrollment=x.E), "OK"),
+                (C7(student=x.S2, klass=x.K1), "OK")],
+     lambda c, x: [("cancelada", _one(c, "SELECT status||'/'||removal_reason FROM class_enrollments WHERE id=%s", x.E), "removed/rejected"),
+                   ("membresia active intacta", _st(c, x.S1), "active"), ("recuento", _counted(c, x.K1), x.n0)])
+case("I-CANCEL-PENDING-orphan", "4c E4: membresia pending sin otra solicitud -> tambien removed",
+     lambda c: _c6w("code_with_approval", "pending", "pending")(c),
+     lambda x: [(CancelPending(enrollment=x.E), "OK")],
+     lambda c, x: [("membresia", _st(c, x.S1), "removed"), ("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "removed")])
+case("I-CANCEL-PENDING-keep", "4c E4: membresia pending con OTRA solicitud pendiente -> sigue pending",
+     lambda c: (lambda x: (F.add_enrollment(c, x, x.S1, x.K3, "pending"), x)[1])(_c6w("code_with_approval", "pending", "pending")(c)),
+     lambda x: [(CancelPending(enrollment=x.E), "OK")],
+     lambda c, x: [("membresia", _st(c, x.S1), "pending")])
+case("I-CANCEL-PENDING-provisioned", "4c E4: membresia pending de un perfil provisioned (activacion pendiente) -> se conserva "
+     "pending (V13)",
+     lambda c: (lambda x: (setattr(x, "_enr3", F.add_enrollment(c, x, x.S1, x.K3, "pending")), x)[1])(_world(c, None, b7=True)),
+     lambda x: [(CancelPending(enrollment=_one_enr(x)), "OK")],
+     lambda c, x: [("membresia", _st(c, x.S1), "pending"), ("perfil", _pf(c, x.prof_S1), "provisioned")])
+case("I-CANCEL-PENDING-states", "4c E4: inscripcion active -> INVALID_STATE_TRANSITION; inexistente -> NOT_FOUND",
+     lambda c: _world(c, "active"),
+     lambda x: [(CancelPending(enrollment=x.E), "INVALID_STATE_TRANSITION"), (CancelPending(enrollment=F.U()), "NOT_FOUND")],
+     lambda c, x: [("inscripcion", _one(c, "SELECT status FROM class_enrollments WHERE id=%s", x.E), "active")])
+case("I-CANCEL-PENDING-rejoin", "4c E4: tras cancelar (membresia removed) un nuevo canje sigue X3 -> pending",
+     lambda c: _c6w("code_with_approval", "pending", "pending")(c),
+     lambda x: [(CancelPending(enrollment=x.E), "OK"), (_c6op(x), "REACTIVATED_PENDING")],
+     lambda c, x: [("membresia", _st(c, x.S1), "pending"), ("inscripcion", _efinal(c, x), "pending")])
+
+# B5 (E6): alta aprovisionada sin clase; no ocupa plaza
+case("I-B5-ok", "4c E6: B5 -> perfil provisioned + membresia pending; despues B7 la activa",
+     _capw(lambda c: (lambda x: (setattr(x, "pnew", F.U()), setattr(x, "mnew", F.U()), x)[2])(_world(c, None)), "full"),
+     lambda x: [(B5(org=x.org, profile=x.pnew, new_id=x.mnew), "OK")],
+     lambda c, x: [("perfil", _pf(c, x.pnew), "provisioned"), ("membresia", _st(c, x.mnew), "pending"),
+                   ("no ocupa plaza", _counted(c, x.K1), x.n0)])
+case("I-B5-exists", "4c E6: perfil ya existente -> VALIDATION_FAILED", lambda c: _world(c, None),
+     lambda x: [(B5(org=x.org, profile=x.prof_S1, new_id=x.NEW), "VALIDATION_FAILED")],
+     lambda c, x: [("sin membresia", _st(c, x.NEW), None)])
+case("I-B5-org", "4c E6: organizacion suspendida -> ORG_UNAVAILABLE",
+     lambda c: (lambda x: (c.execute("UPDATE organizations SET status='suspended' WHERE id=%s", (x.org,)), x)[1])(_world(c, None)),
+     lambda x: [(B5(org=x.org, profile=F.U(), new_id=x.NEW), "ORG_UNAVAILABLE")],
+     lambda c, x: [("sin membresia", _st(c, x.NEW), None)])
 
 def _orgs(x):
     return [x.org] + ([x.orgB] if hasattr(x, "orgB") else [])

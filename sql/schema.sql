@@ -27,7 +27,18 @@ CREATE TABLE classes (
   id uuid PRIMARY KEY,
   organization_id uuid NOT NULL REFERENCES organizations(id),
   teacher_membership_id uuid NOT NULL REFERENCES memberships(id),
-  status text NOT NULL CHECK (status IN ('active','archived'))
+  status text NOT NULL CHECK (status IN ('active','archived')),
+  -- v0.3.8 etapa 4c (ENMIENDA E2): limite base de plazas de la clase; NULL = sin configurar (INTERNAL). 25 es el ejemplo de
+  -- producto (Ignacio, 2026-12-18); el valor real vendra del plan. Inmutable en la PoC (la guardia lo congela).
+  seat_base integer DEFAULT 25 CHECK (seat_base IS NULL OR seat_base >= 0)
+);
+-- v0.3.8 etapa 4c (ENMIENDA E3): paquetes de plazas extra de una clase. Solo cuentan los 'active' no vencidos (expires_at > t).
+CREATE TABLE class_seat_packs (
+  id uuid PRIMARY KEY,
+  class_id uuid NOT NULL REFERENCES classes(id),
+  seats integer NOT NULL CHECK (seats > 0),
+  status text NOT NULL CHECK (status IN ('active','cancelled')),
+  expires_at timestamptz
 );
 CREATE TABLE assignments (
   id uuid PRIMARY KEY,
@@ -78,15 +89,16 @@ CREATE INDEX ON classes (organization_id);
 CREATE INDEX ON assignments (class_id);
 CREATE INDEX ON class_enrollments (student_membership_id);
 CREATE INDEX ON class_join_codes (class_id);
+CREATE INDEX ON class_seat_packs (class_id);
 CREATE INDEX ON invitations (membership_id);
 CREATE INDEX ON conversations (student_membership_id);
 CREATE INDEX ON help_turns (conversation_id);
 -- O-1 (aprobado): indice parcial para el job de caducidad J-expire (turnos reserved por vencimiento)
 CREATE INDEX help_turns_reserved_expiry ON help_turns (expires_at) WHERE status = 'reserved';
--- K-2 (v0.3.6): como mucho UNA membresia viva por (organizacion, usuario). Red de seguridad del protocolo de la ranura
--- (docs/DECISIONES_v036.md §2): con la ranura R3 sub 0 nunca debe dispararse; si salta (23505) es un defecto.
+-- K-2 (v0.3.6) + R-1 (v0.3.8 etapa 4c): como mucho UNA membresia viva por (organizacion, usuario, ROL). Red de seguridad del
+-- protocolo de la ranura (docs/DECISIONES_v036.md §2): con la ranura R3 sub 0 nunca debe dispararse; si salta (23505) es un defecto.
 -- Permite que un usuario anonimizado vuelva con una membresia NUEVA (la anonimizada queda fuera del indice).
-CREATE UNIQUE INDEX memberships_live_org_user ON memberships (organization_id, user_id)
+CREATE UNIQUE INDEX memberships_live_org_user_role ON memberships (organization_id, user_id, role)
   WHERE anonymized_at IS NULL AND user_id IS NOT NULL;
 
 -- T-1..T-3 (v0.3.6): instante efectivo. Las operaciones lo toman con una sentencia POSTERIOR a su ultimo bloqueo.
@@ -103,8 +115,9 @@ CREATE FUNCTION pocg_h56(t text) RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PA
   AS $$ SELECT ('x' || substr(md5(t), 1, 14))::bit(56)::bigint $$;
 CREATE FUNCTION pocg_akey(rnk int, sub int, u uuid) RETURNS bigint LANGUAGE sql STABLE STRICT PARALLEL SAFE
   AS $$ SELECT ((((rnk << 3) | sub)::bigint) << 56) | pocg_h56(u::text) $$;
-CREATE FUNCTION pocg_akey_slot(org uuid, usr uuid) RETURNS bigint LANGUAGE sql STABLE STRICT PARALLEL SAFE
-  AS $$ SELECT ((((3 << 3) | 0)::bigint) << 56) | pocg_h56(org::text || '/' || usr::text) $$;
+-- R-1 (v0.3.8 etapa 4c): la ranura es por (organizacion, usuario, rol).
+CREATE FUNCTION pocg_akey_slot(org uuid, usr uuid, rl text) RETURNS bigint LANGUAGE sql STABLE STRICT PARALLEL SAFE
+  AS $$ SELECT ((((3 << 3) | 0)::bigint) << 56) | pocg_h56(org::text || '/' || usr::text || '/' || rl) $$;
 -- Toma en UNA llamada los bloqueos de un paso, sin duplicados y en orden ascendente de clave. Sin bloque EXCEPTION
 -- (TX-5: un bloqueo tomado en una subtransaccion que se deshace se libera); lo comprueba COV-static.
 CREATE FUNCTION pocg_alock(keys bigint[], shared boolean) RETURNS int LANGUAGE plpgsql AS $$

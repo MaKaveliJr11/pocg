@@ -17,7 +17,7 @@ import array, hashlib, os, random, re, threading, time, traceback, uuid
 import psycopg
 from . import config, db, det, fixtures as F, verify, ops as OPS
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
-from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate, RevokeCode
+from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate, RevokeCode, AddSeats, CancelSeats, CancelPending, B5
 from .scenarios import Scn, p39, BY_ID
 
 # ------------------------------------------------------------------ 1. matriz (de C.5)
@@ -33,12 +33,12 @@ SPEC = {
     # v0.3.8 4b: los recursos de C6 se derivan del codigo (clase y organizacion inmutables) y del actor (profile, o el user_id de
     # student en las llamadas de compatibilidad), como hace la propia operacion
     "C6": [("R1", "C", "c6_org"), ("R2", "C", "c6_profile"), ("R3S", "X", "c6_slot"), ("R3", "X", "c6_members"), ("R4", "C", "c6_klass"),
-           ("R6", "X", "code")],
-    "C7": [("R3", "C", "student"), ("R4", "C", "klass")],
+           ("R4K", "X", "c6_cap"), ("R6", "X", "code")],
+    "C7": [("R3", "C", "student"), ("R4", "C", "klass"), ("R4K", "X", "cap")],   # 4c: R4^2 X
     "C8": [("R2", "C", "profile_of_student"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R7", "X", "enrollment")],   # v0.3.8 DA-1
-    "B3": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation")],
+    "B3": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R4K", "X", "cap"), ("R6", "X", "invitation")],
     "B7": [("R1", "C", "org_of_student"), ("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"),
-           ("R6", "X", "invitation")],   # v0.3.8 DA-3: R1 C de la organizacion de S
+           ("R4K", "X", "cap"), ("R6", "X", "invitation")],   # v0.3.8 DA-3: R1 C de la organizacion de S
     "F1": [("R1", "C", "org"), ("R3", "C", "student"), ("R4", "C", "klass"), ("R5", "C", "assignment"),
            ("R7", "C", "enrollment"), ("R8", "X", "conversation_of")],
     # auxiliares de la mezcla (no son operaciones del plan, pero crean o cambian P1/P2)
@@ -48,27 +48,35 @@ SPEC = {
     # K-2 (v0.3.6): alta/reactivacion de membresia (docs/DECISIONES_v036.md §2.2). R3S = ranura (organizacion, usuario), R3 sub 0.
     # v0.3.7 (docs/DECISIONES_v037.md §3): M1 toma R2 C del perfil (D5: el estado del perfil decide active/suspended).
     "M1": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members")],
-    "M1_class": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass")],
+    "M1_class": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass"),
+                 ("R4K", "X", "cap")],
     "F7": [("R3", "C", "student"), ("R4", "C", "klass")],
     # v0.3.7: rutas de REACTIVACION de una inscripcion retirada. Mismos bloqueos que la ruta de alta + R7 X de la fila (clase,
     # estudiante) existente, descubierta sin bloquear y bloqueada por id antes de HOLD (el id es unico, inmutable y no se borra).
     "C6_re": [("R1", "C", "c6_org"), ("R2", "C", "c6_profile"), ("R3S", "X", "c6_slot"), ("R3", "X", "c6_members"),
-              ("R4", "C", "c6_klass"), ("R6", "X", "code"), ("R7", "X", "c6_pair")],
+              ("R4", "C", "c6_klass"), ("R4K", "X", "c6_cap"), ("R6", "X", "code"), ("R7", "X", "c6_pair")],
     "REVOKE_CODE": [("R6", "X", "code")],   # v0.3.8 DA-5
-    "C7_re": [("R3", "C", "student"), ("R4", "C", "klass"), ("R7", "X", "pair_enrollment")],
-    "B3_re": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+    "C7_re": [("R3", "C", "student"), ("R4", "C", "klass"), ("R4K", "X", "cap"), ("R7", "X", "pair_enrollment")],
+    "B3_re": [("R1", "C", "org"), ("R3", "X", "student"), ("R4", "C", "klass"), ("R4K", "X", "cap"), ("R6", "X", "invitation"),
+              ("R7", "X", "pair_enrollment")],
     "B7_re": [("R1", "C", "org_of_student"), ("R2", "X", "profile"), ("R3", "X", "student"), ("R4", "C", "klass"),
-              ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
+              ("R4K", "X", "cap"), ("R6", "X", "invitation"), ("R7", "X", "pair_enrollment")],
     # v0.3.8 auxiliares: REVOKE_INV (DA-2) y ORG_UPDATE
     "REVOKE_INV": [("R6", "X", "invitation")],
     "ORG_UPDATE": [("R1", "X", "org")],
     "M1_class_re": [("R1", "C", "org"), ("R2", "C", "profile"), ("R3S", "X", "slot"), ("R3", "X", "m1_members"), ("R4", "C", "klass"),
-                    ("R7", "X", "m1_pair_enrollments")],
+                    ("R4K", "X", "cap"), ("R7", "X", "m1_pair_enrollments")],
+    # v0.3.8 etapa 4c (ENMIENDA E3, E4, E6). R4K = R4 sub 2 = clave de capacidad de la clase.
+    "ADD_SEATS": [("R4", "C", "klass"), ("R4K", "X", "cap")],
+    "CANCEL_SEATS": [("R4K", "X", "pack_cap")],
+    "CANCEL_PENDING": [("R2", "C", "enr_profile"), ("R3", "X", "enr_student"), ("R4", "C", "enr_class"), ("R7", "X", "enrollment")],
+    "B5": [("R1", "C", "org"), ("R2", "X", "profile"), ("R3S", "X", "slot"), ("R3", "X", "new_member")],
 }
 OP_CLASS = {"E8a_student": E8a, "E8a_teacher": E8a, "C1": C1, "C3": C3, "C4": C4, "C6": C6, "C7": C7, "C8": C8, "B3": B3,
             "B7": B7, "F1": F1, "ARCHIVE": ArchiveClass, "UNENROLL": Unenroll, "TURN_END": TurnTerminator, "F7": ReadPoll,
             "M1": M1, "M1_class": M1, "C6_re": C6, "C7_re": C7, "B3_re": B3, "B7_re": B7, "M1_class_re": M1,
-            "REVOKE_INV": RevokeInvitation, "ORG_UPDATE": OrgUpdate, "REVOKE_CODE": RevokeCode}
+            "REVOKE_INV": RevokeInvitation, "ORG_UPDATE": OrgUpdate, "REVOKE_CODE": RevokeCode,
+            "ADD_SEATS": AddSeats, "CANCEL_SEATS": CancelSeats, "CANCEL_PENDING": CancelPending, "B5": B5}
 EXPECTED_RESULT = {"E8a_student": "ANONYMIZED", "E8a_teacher": "ANONYMIZED", "M1": "CREATED", "M1_class": "CREATED/CREATED",
                    "C6_re": "REACTIVATED_PENDING", "C7_re": "REACTIVATED", "B3_re": "REACTIVATED", "B7_re": "REACTIVATED",
                    "M1_class_re": "ALREADY_MEMBER/REACTIVATED"}   # resto: OK
@@ -88,7 +96,11 @@ GUARD_EXPECTED = {
     ("B3_re", "R3"), ("B3_re", "R4"), ("B3_re", "R6"), ("B3_re", "R7"),
     ("B7_re", "R2"), ("B7_re", "R3"), ("B7_re", "R4"), ("B7_re", "R6"), ("B7_re", "R7"),
     ("M1_class_re", "R3"), ("M1_class_re", "R4"), ("M1_class_re", "R7"),
-    ("REVOKE_INV", "R6"), ("ORG_UPDATE", "R1"), ("REVOKE_CODE", "R6"),   # v0.3.8: R6 X protege el UPDATE de invitations; R1 X el de organizations
+    ("REVOKE_INV", "R6"), ("ORG_UPDATE", "R1"), ("REVOKE_CODE", "R6"),
+    # v0.3.8 4c: R4^2 X protege el alta contada de una inscripcion y las escrituras de paquetes
+    ("C6", "R4K"), ("C6_re", "R4K"), ("C7", "R4K"), ("C7_re", "R4K"), ("B3", "R4K"), ("B3_re", "R4K"), ("B7", "R4K"), ("B7_re", "R4K"),
+    ("M1_class", "R4K"), ("M1_class_re", "R4K"), ("ADD_SEATS", "R4"), ("ADD_SEATS", "R4K"), ("CANCEL_SEATS", "R4K"),
+    ("CANCEL_PENDING", "R3"), ("CANCEL_PENDING", "R7"), ("B5", "R1"), ("B5", "R2"), ("B5", "R3S"), ("B5", "R3"),   # v0.3.8: R6 X protege el UPDATE de invitations; R1 X el de organizations
 }
 # Escrituras DECLARADAS por operacion (tabla, operacion). v0.3.6: la auditoria D6 (tools/xaudit_dynamic.py) las contrasta con las
 # escrituras REGISTRADAS por un disparador instalado desde el catalogo (fuente independiente de SPEC).
@@ -111,6 +123,9 @@ WRITES = {
     "M1_class_re": {("memberships", "UPDATE"), ("class_enrollments", "UPDATE")},   # D6 (v0.3.7) detecto la omision del UPDATE de memberships
     "REVOKE_INV": {("invitations", "UPDATE")}, "ORG_UPDATE": {("organizations", "UPDATE")},
     "REVOKE_CODE": {("class_join_codes", "UPDATE")},
+    "ADD_SEATS": {("class_seat_packs", "INSERT")}, "CANCEL_SEATS": {("class_seat_packs", "UPDATE")},
+    "CANCEL_PENDING": {("class_enrollments", "UPDATE"), ("memberships", "UPDATE")},
+    "B5": {("profiles", "INSERT"), ("memberships", "INSERT")},
 }
 # (rango, subespacio) de la clave de cada recurso de SPEC: la tabla del recurso decide el subespacio (R6: invitacion 1, codigo 2).
 RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1), "new_teacher": (3, 1), "student": (3, 1),
@@ -118,6 +133,7 @@ RES_NS = {"org": (1, 1), "profile": (2, 1), "member": (3, 1), "teacher": (3, 1),
           "invitation": (6, 1), "invitations_of_member": (6, 1), "code": (6, 2), "enrollment": (7, 1),
           "enrollments_of_member": (7, 1), "conversation": (8, 1), "conversation_of": (8, 1), "turn": (9, 1),
           "pair_enrollment": (7, 1), "m1_pair_enrollments": (7, 1), "profile_of_student": (2, 1),
+          "cap": (4, 2), "c6_cap": (4, 2), "pack_cap": (4, 2), "enr_student": (3, 1), "enr_class": (4, 1), "enr_profile": (2, 1), "new_member": (3, 1),
           "org_of_student": (1, 1), "c6_org": (1, 1), "c6_profile": (2, 1), "c6_slot": SLOT_NS, "c6_members": (3, 1),
           "c6_klass": (4, 1), "c6_pair": (7, 1)}
 
@@ -140,13 +156,20 @@ def _c6_ctx(c, p):
 def _c6_members(c, p):
     K, org, prof = _c6_ctx(c, p)
     return sorted({str(p["new_id"])} | {str(u) for u in _ids(
-        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", org, prof)})
+        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND role='student' AND anonymized_at IS NULL", org, prof)})
 
 
 RESOLVE = {
+    "cap": lambda c, p: [p["klass"]], "c6_cap": lambda c, p: [_c6_ctx(c, p)[0]],
+    "pack_cap": lambda c, p: _ids(c, "SELECT class_id FROM class_seat_packs WHERE id=%s", p["pack"]),
+    "enr_student": lambda c, p: _ids(c, "SELECT student_membership_id FROM class_enrollments WHERE id=%s", p["enrollment"]),
+    "enr_class": lambda c, p: _ids(c, "SELECT class_id FROM class_enrollments WHERE id=%s", p["enrollment"]),
+    "enr_profile": lambda c, p: _ids(c, "SELECT m.user_id FROM class_enrollments e JOIN memberships m ON m.id = e.student_membership_id "
+                                        "WHERE e.id=%s AND m.user_id IS NOT NULL", p["enrollment"]),
+    "new_member": lambda c, p: [p["new_id"]],
     "c6_org": lambda c, p: [_c6_ctx(c, p)[1]], "c6_klass": lambda c, p: [_c6_ctx(c, p)[0]],
     "c6_profile": lambda c, p: [_c6_ctx(c, p)[2]],
-    "c6_slot": lambda c, p: [("slot", _c6_ctx(c, p)[1], _c6_ctx(c, p)[2])],
+    "c6_slot": lambda c, p: [("slot", _c6_ctx(c, p)[1], _c6_ctx(c, p)[2], "student")],
     "c6_members": _c6_members,
     "c6_pair": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id::text = ANY(%s)",
                                  _c6_ctx(c, p)[0], _c6_members(c, p)),
@@ -160,7 +183,7 @@ RESOLVE = {
     "invitations_of_member": lambda c, p: _ids(c, "SELECT id FROM invitations WHERE membership_id=%s", p["member"]),
     "conversation_of": lambda c, p: _ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
                                          p["assignment"], p["student"]),   # el fixture de F1 la crea antes (F1: ON CONFLICT DO NOTHING)
-    "slot": lambda c, p: [("slot", p["org"], p["profile"])],
+    "slot": lambda c, p: [("slot", p["org"], p["profile"], p.get("role", "student"))],
     "org_of_student": lambda c, p: _ids(c, "SELECT organization_id FROM memberships WHERE id=%s", p["student"]),
     "profile_of_student": lambda c, p: [u for u in _ids(c, "SELECT user_id FROM memberships WHERE id=%s", p["student"]) if u is not None],
     "pair_enrollment": lambda c, p: _ids(c, "SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s",
@@ -169,7 +192,8 @@ RESOLVE = {
                                              "WHERE e.class_id=%s AND m.organization_id=%s AND m.user_id=%s AND m.anonymized_at IS NULL",
                                              p["klass"], p["org"], p["profile"]),
     "m1_members": lambda c, p: sorted({str(p["new_id"])} | {str(u) for u in _ids(
-        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND anonymized_at IS NULL", p["org"], p["profile"])}),
+        c, "SELECT id FROM memberships WHERE organization_id=%s AND user_id=%s AND role=%s AND anonymized_at IS NULL", p["org"],
+        p["profile"], p.get("role", "student"))}),   # R-1
 }
 
 
@@ -206,6 +230,12 @@ def _fixture(c, opname):
     if opname == "REVOKE_INV": F.add_invitation(c, x); return dict(invitation=x.inv)
     if opname == "REVOKE_CODE": F.add_code(c, x); return dict(code=x.code)
     if opname == "ORG_UPDATE": return dict(org=x.org, status="suspended")
+    if opname == "ADD_SEATS": return dict(klass=x.K1, seats=5)
+    if opname == "CANCEL_SEATS":
+        pk = F.U(); c.execute("INSERT INTO class_seat_packs (id, class_id, seats, status) VALUES (%s,%s,5,'active')", (pk, x.K1))
+        return dict(pack=pk)
+    if opname == "CANCEL_PENDING": return dict(enrollment=F.add_enrollment(c, x, x.S1, x.K1, "pending"))
+    if opname == "B5": return dict(org=x.org, profile=F.U(), new_id=F.U())
     if opname in ("M1", "M1_class"):       # usuario nuevo sin membresia en la organizacion: ruta CREATED
         prof = F.U(); c.execute("INSERT INTO profiles VALUES (%s,'active')", (prof,))
         p = dict(org=x.org, profile=prof, new_id=F.U())
@@ -241,7 +271,7 @@ def _held(fx, pid):
 def key_of(fx, res, u):
     """Clave de 64 bits de un recurso de SPEC calculada en el SERVIDOR (pocg_akey / pocg_akey_slot)."""
     if isinstance(u, tuple) and u[0] == "slot":
-        return fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid)", (u[1], u[2])).fetchone()[0]
+        return fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid, %s)", (u[1], u[2], u[3] if len(u) > 3 else "student")).fetchone()[0]
     r, sub = RES_NS[res]
     return fx.execute("SELECT pocg_akey(%s, %s, %s::uuid)", (r, sub, u)).fetchone()[0]
 
@@ -336,7 +366,7 @@ def static_checks():
     # v0.3.7: orden global. Cada ruta de la matriz adquiere los rangos en orden NO decreciente de (rango, subespacio)
     # (R3S = R3 sub 0 va antes de R3 sub 1). Con las claves de cada llamada ordenadas (pocg_alock), ninguna pareja de transacciones
     # puede esperarse en ciclo por bloqueos de aviso. Las comparaciones de mismo rango usan la misma llamada o el mismo recurso.
-    order_key = lambda r: (int(r[1]) if r != "R3S" else 3, 0 if r == "R3S" else 1)
+    order_key = lambda r: {"R3S": (3, 0), "R4K": (4, 2)}[r] if r in ("R3S", "R4K") else (int(r[1:]), 1)   # 4c: R4K = R4 sub 2
     bad_order = [f"{k}: {[r for r, _, _ in v]}" for k, v in SPEC.items()
                  if any(order_key(a) > order_key(b) for (a, _, _), (b, _, _) in zip(v, v[1:]))]
     rec["global_order_violations"] = bad_order
@@ -544,8 +574,8 @@ def akey_py(rank, sub, u, bits=56):
     return mk(rank, sub, h56_py(str(u), bits))
 
 
-def akey_slot_py(org, usr, bits=56):
-    return mk(3, 0, h56_py(f"{org}/{usr}", bits))
+def akey_slot_py(org, usr, role="student", bits=56):
+    return mk(3, 0, h56_py(f"{org}/{usr}/{role}", bits))
 
 
 def col_schema_setup(run_):
@@ -640,7 +670,7 @@ def col_static(rig_main, rig, pool):
             srv = dict(rg.fx.execute("SELECT u::text, pocg_akey(%s, %s, u) FROM unnest(%s::uuid[]) u", (r_, s_, sample)).fetchall())
             bad += [f"{bits}b R{r_}.{s_} {u}" for u in sample if srv[str(u)] != akey_py(r_, s_, u, bits)]
         org, usr = uuid.uuid4(), uuid.uuid4()
-        if rg.fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid)", (org, usr)).fetchone()[0] != akey_slot_py(org, usr, bits):
+        if rg.fx.execute("SELECT pocg_akey_slot(%s::uuid, %s::uuid, 'student')", (org, usr)).fetchone()[0] != akey_slot_py(org, usr, "student", bits):
             bad.append(f"{bits}b ranura")
     same = all(rig.fx.execute("SELECT pocg_akey(3,1,%s::uuid) = pocg_akey(3,1,%s::uuid)", (a_, b_)).fetchone()[0] for a_, b_ in pool.pairs[:50])
     distinct_main = all(not rig_main.fx.execute("SELECT pocg_akey(3,1,%s::uuid) = pocg_akey(3,1,%s::uuid)", (a_, b_)).fetchone()[0]

@@ -8,7 +8,7 @@ Adicionalmente: V6 se valida en un esquema auxiliar sin la UNIQUE (porque con el
 y V5 (check_v5) se valida con estados falsificados."""
 import random, traceback
 import psycopg
-from . import config, db, fixtures as F, verify
+from . import config, db, fixtures as F, install, verify
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
 from .ops import E8a
 import os
@@ -70,12 +70,12 @@ def run(rig, run_, seed, n_valid, writer):
         c = rig.fx
         with c.transaction():
             x = F.base(c)
-            if letter == "a":
-                c.execute("UPDATE memberships SET anonymized_at=now(), status='removed' WHERE id=%s", (x.S1,))
-                F.add_enrollment(c, x, x.S1, x.K1, "active"); return x, "V1"
-            if letter == "b":
-                c.execute("UPDATE memberships SET anonymized_at=now(), status='removed' WHERE id=%s", (x.S1,))
-                F.add_enrollment(c, x, x.S1, x.K1, "pending"); return x, "V1"
+            # v0.3.8 4c: (a) y (b) tambien violan V14, que ahora tiene candado permanente (T-V14): la membresia se retira por
+            # inyeccion explicita (pocg_inject, replica; DR6-3b) DESPUES de confirmar el fixture legal.
+            if letter in ("a", "b"):
+                F.add_enrollment(c, x, x.S1, x.K1, "active" if letter == "a" else "pending")
+                x._inject = [("UPDATE memberships SET anonymized_at=now(), status='removed' WHERE id=%s", (x.S1,), "memberships", 1)]
+                return x, "V1"
             if letter == "c":
                 c.execute("UPDATE memberships SET anonymized_at=now(), status='removed' WHERE id=%s", (x.P1,)); return x, "V2"
             if letter == "d":
@@ -88,6 +88,8 @@ def run(rig, run_, seed, n_valid, writer):
                    inconclusive=[], sqlstates=[])
         try:
             x, expected_v = corrupt(letter)
+            if getattr(x, "_inject", None):
+                install.inject_corruption(rig.schema, x._inject)
             v = verify.run_v(rig.fx, org=x.org)
             rec["v"] = verify.v_summary(v); rec["expected_detector"] = expected_v
             if len(v[expected_v]) == 0:
@@ -151,7 +153,7 @@ def run(rig, run_, seed, n_valid, writer):
             a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
         with db.connect(aux, "v7-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
-            c.execute("DROP INDEX memberships_live_org_user")
+            c.execute("DROP INDEX memberships_live_org_user_role")
             x = F.base(c)
             c.execute("INSERT INTO memberships (id, organization_id, user_id, role, status) VALUES (%s,%s,%s,'student','active')",
                       (F.U(), x.org, x.prof_S1))

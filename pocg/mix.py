@@ -7,26 +7,30 @@ referencia de la pasada final de J-expire, con evidencia por turno."""
 import random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
-from .ops import RevokeInvitation, RevokeCode, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
+from .ops import RevokeInvitation, RevokeCode, AddSeats, CancelSeats, CancelPending, B5, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
 J_EXPIRE_EVERY_S = 5.0     # O-1: el job de caducidad corre en su propio hilo/conexion cada 5 s durante la mezcla
 from .harness import PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS
 
 WEIGHTS = [("E8a_s", 8), ("E8a_t", 2), ("C1", 8), ("C3", 6), ("C4", 6), ("C6", 12), ("C7", 12), ("C8", 8), ("B3", 6),
            ("B7", 4), ("F1", 20), ("F7", 8), ("ARCHIVE", 4), ("UNENROLL", 8), ("TURN_END", 6), ("M1_new", 3), ("M1_rejoin", 3), ("M1_class", 2),
-           ("REVOKE_INV", 2), ("REVOKE_CODE", 1)]   # v0.3.8 DA-2/DA-5: revocaciones con baja frecuencia (DISENO_v038 §15)
+           ("REVOKE_INV", 2), ("REVOKE_CODE", 1),   # v0.3.8 DA-2/DA-5: revocaciones con baja frecuencia (DISENO_v038 §15)
+           ("ADD_SEATS", 2), ("CANCEL_SEATS", 1), ("CANCEL_PENDING", 3), ("B5", 2)]   # v0.3.8 4c (ENMIENDA E3, E4, E6)
 ALLOWED = {
     "E8a": {"ANONYMIZED", "ALREADY_ANONYMIZED", "NOT_FOUND", "NOT_ELIGIBLE"},   # + DEFERRED(*)
     "C1": {"OK", "TEACHER_INVALID"}, "C3": {"OK", "TEACHER_INVALID", "CLASS_INVALID"}, "C4": {"OK", "TEACHER_INVALID"},
     # v0.3.7 (docs/DECISIONES_v037.md D1-D4, D7, H12): resultados explicitos de reinscripcion; UNENROLL nunca OK sin transicion.
     # NOT_FOUND no se admite en UNENROLL ni en TURN_END: la mezcla solo les pasa pares coherentes (seria un defecto).
-    "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED_PENDING"},
-    "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED"},
+    # v0.3.8 4c (ENMIENDA E2): toda alta o reactivacion de inscripcion puede encontrar la clase llena -> ENTITLEMENT_LIMIT
+    "C6": {"OK", "CODE_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED_PENDING", "ENTITLEMENT_LIMIT"},
+    "C7": {"OK", "NOT_FOUND", "CLASS_INVALID", "ALREADY_ENROLLED", "ALREADY_PENDING", "REACTIVATED", "ENTITLEMENT_LIMIT"},
     "C8": {"OK", "NOT_FOUND", "INVALID_STATE_TRANSITION"},   # v0.3.8 R-2
-    "B3": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED"},
-    "B7": {"OK", "INVITATION_INVALID", "PROMOTED", "REACTIVATED"},   # v0.3.8: ALREADY_ENROLLED ya no es alcanzable (V14)
+    "B3": {"OK", "INVITATION_INVALID", "ALREADY_ENROLLED", "PROMOTED", "REACTIVATED", "ENTITLEMENT_LIMIT"},
+    "B7": {"OK", "INVITATION_INVALID", "PROMOTED", "REACTIVATED", "ENTITLEMENT_LIMIT"},   # v0.3.8: ALREADY_ENROLLED ya no es alcanzable (V14)
     "F1": {"OK", "NOT_FOUND"}, "F7": {"OK"}, "ARCHIVE": {"OK"}, "UNENROLL": {"OK", "INVALID_STATE_TRANSITION"},
     "TURN_END": {"OK", "NOT_RESERVED", "TURN_EXPIRED"},
-    "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ROLE_MISMATCH"},
+    "M1": {"CREATED", "REACTIVATED", "ALREADY_MEMBER", "CLASS_INVALID", "ENTITLEMENT_LIMIT"},
+    "ADD_SEATS": {"OK", "CLASS_INVALID"}, "CANCEL_SEATS": {"OK", "INVALID_STATE_TRANSITION"},
+    "CANCEL_PENDING": {"OK", "INVALID_STATE_TRANSITION"}, "B5": {"OK"},
     "REVOKE_INV": {"OK", "INVALID_STATE_TRANSITION"},
     "REVOKE_CODE": {"OK", "INVALID_STATE_TRANSITION"},   # v0.3.8 DA-5: un codigo revocado da CODE_INVALID en C6   # v0.3.8: revoca invitaciones recientes (puede llegar tarde: ya aceptada)
 }
@@ -76,9 +80,14 @@ class World:
                     enr.append((F.U(), k, s, st))
                     (self.actives if st == "active" else self.pendings).append((k, s))
             cur.executemany("INSERT INTO class_enrollments (id, class_id, student_membership_id, status) VALUES (%s,%s,%s,%s)", enr)
+            # v0.3.8 4c: limites pequenos para que haya clases llenas; nunca por debajo del recuento sembrado (V11 limpia)
+            cur.executemany("UPDATE classes SET seat_base = GREATEST(%s, (SELECT count(*) FROM class_enrollments e "
+                            "WHERE e.class_id = classes.id AND e.status IN ('pending','active'))) WHERE id=%s",
+                            [(rng.choice([5, 10, 20, 25]), k) for k in self.classes])
         self.idle_students = [s for s in self.students[:200]]
         self.removed = []          # v0.3.7: pares (clase, estudiante) retirados por UNENROLL (candidatos a reinscripcion)
         self.invs = []             # v0.3.8: invitaciones creadas por B3/B7 (candidatas a REVOKE_INV)
+        self.packs = []            # v0.3.8 4c: paquetes creados por ADD_SEATS (candidatos a CANCEL_SEATS)
         # K-2: usuarios con perfil para M1 (altas, reingresos, reactivaciones): 300 alumnos activos con perfil y 100
         # membresias retiradas SIN anonimizar (reactivables). (organizacion, perfil) -> se elige al azar en M1_rejoin.
         self.profiled = []
@@ -154,6 +163,29 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
         k = _pick(w, w.classes, rng)
         o = RevokeCode(code=w.code[k], label_steps=False)
         return o.name, run(o)
+    if kind == "ADD_SEATS":                                   # v0.3.8 4c: la mitad vence a los pocos segundos (E3)
+        k = _pick(w, w.classes, rng)
+        exp = None if rng.random() < 0.5 else c.execute("SELECT clock_timestamp() + %s * interval '1 second'",
+                                                         (rng.randint(1, 20),)).fetchone()[0]
+        o = AddSeats(klass=k, seats=rng.choice([5, 10, 20]), expires_at=exp, label_steps=False); out = run(o)
+        if out["result"] == "OK":
+            with w.lock: w.packs.append(o.pack_id)
+        return o.name, out
+    if kind == "CANCEL_SEATS":
+        pk = _pick(w, w.packs, rng)
+        if not pk: return "CANCEL_SEATS", dict(result="SKIP", sqlstate=None, error=None)
+        o = CancelSeats(pack=pk, label_steps=False); return o.name, run(o)
+    if kind == "CANCEL_PENDING":
+        pr = _pick(w, w.pendings, rng)
+        if not pr: return "CANCEL_PENDING", dict(result="SKIP", sqlstate=None, error=None)
+        e = c.execute("SELECT id FROM class_enrollments WHERE class_id=%s AND student_membership_id=%s", pr).fetchone()
+        if not e: return "CANCEL_PENDING", dict(result="SKIP", sqlstate=None, error=None)
+        o = CancelPending(enrollment=e[0], label_steps=False); out = run(o)
+        if out["result"] == "OK":
+            with w.lock: w.removed.append(pr)
+        return o.name, out
+    if kind == "B5":
+        o = B5(org=w.org, profile=F.U(), new_id=F.U(), label_steps=False); return o.name, run(o)
     if kind == "REVOKE_INV":
         inv = _pick(w, w.invs, rng)
         if not inv: return "REVOKE_INV", dict(result="SKIP", sqlstate=None, error=None)

@@ -5,7 +5,7 @@ import psycopg
 from . import config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SQL_ORDER = ["schema.sql", "v13_permanent.sql", "guard_advisory.sql"]   # etapa 3: X1 integrado en schema.sql
+SQL_ORDER = ["schema.sql", "v13_permanent.sql", "v14_permanent.sql", "guard_advisory.sql"]   # etapa 3: X1; etapa 4c: T-V14
 
 
 def _sql(name):
@@ -25,7 +25,7 @@ def install_schema(schema, with_guard=True, with_v13=True):
             for name in SQL_ORDER:
                 if name == "guard_advisory.sql" and not with_guard:
                     continue
-                if name == "v13_permanent.sql" and not with_v13:
+                if name in ("v13_permanent.sql", "v14_permanent.sql") and not with_v13:   # 4c: V14 va con V13
                     continue
                 a.execute(_sql(name))
             a.execute(_sql("grants_v038.sql").replace("{schema}", schema))

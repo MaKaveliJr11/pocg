@@ -34,8 +34,8 @@ BEGIN
       IF NOT pocg_has_alock(1, 1, NEW.organization_id, false) THEN miss := array_append(miss, 'R1 C/X organizacion'::text); END IF;
       IF NEW.user_id IS NOT NULL AND NOT pocg_has_alock(2, 1, NEW.user_id, false) THEN    -- v0.3.7 D5: estado del perfil
         miss := array_append(miss, 'R2 C/X perfil'::text); END IF;
-      IF NEW.user_id IS NOT NULL AND NOT pocg_has_key(pocg_akey_slot(NEW.organization_id, NEW.user_id), true) THEN
-        miss := array_append(miss, 'R3 X ranura (organizacion, usuario)'::text); END IF;
+      IF NEW.user_id IS NOT NULL AND NOT pocg_has_key(pocg_akey_slot(NEW.organization_id, NEW.user_id, NEW.role), true) THEN
+        miss := array_append(miss, 'R3 X ranura (organizacion, usuario, rol)'::text); END IF;
       IF NOT pocg_has_alock(3, 1, NEW.id, true) THEN miss := array_append(miss, 'R3 X membresia nueva'::text); END IF;
     ELSE                                                      -- E8a, B7, C8, M1 (reactivar)
       IF NOT pocg_has_alock(3, 1, NEW.id, true) THEN miss := array_append(miss, 'R3 X membresia'::text); END IF;
@@ -57,11 +57,16 @@ BEGIN
     IF TG_OP = 'INSERT' THEN                                  -- C6, C7, B3, B7, M1(clase): P1 nueva
       IF NOT pocg_has_alock(3, 1, NEW.student_membership_id, false) THEN miss := array_append(miss, 'R3 C/X estudiante'::text); END IF;
       IF NOT pocg_has_alock(4, 1, NEW.class_id, false)              THEN miss := array_append(miss, 'R4 C/X clase'::text); END IF;
+      -- v0.3.8 4c (ENMIENDA E2): una inscripcion contada (pending/active) nueva exige la clave de capacidad R4^2 X de la clase
+      IF NEW.status IN ('pending','active') AND NOT pocg_has_alock(4, 2, NEW.class_id, true) THEN
+        miss := array_append(miss, 'R4^2 X capacidad de la clase'::text); END IF;
     ELSE                                                      -- C8, UNENROLL, E8a (K-7), v0.3.7 reactivaciones: cambio de P1
       IF NOT pocg_has_alock(7, 1, NEW.id, true)                     THEN miss := array_append(miss, 'R7 X inscripcion'::text); END IF;
       IF NOT pocg_has_alock(3, 1, NEW.student_membership_id, false) THEN miss := array_append(miss, 'R3 C/X estudiante'::text); END IF;
       IF OLD.status = 'removed' AND NEW.status <> 'removed'         -- v0.3.7: reactivar crea una relacion P1 nueva, como un INSERT
          AND NOT pocg_has_alock(4, 1, NEW.class_id, false)          THEN miss := array_append(miss, 'R4 C/X clase (reactivacion)'::text); END IF;
+      IF OLD.status = 'removed' AND NEW.status <> 'removed'         -- v0.3.8 4c: reactivar sube el recuento -> R4^2 X
+         AND NOT pocg_has_alock(4, 2, NEW.class_id, true)           THEN miss := array_append(miss, 'R4^2 X capacidad (reactivacion)'::text); END IF;
       IF NEW.id <> OLD.id OR NEW.class_id <> OLD.class_id OR NEW.student_membership_id <> OLD.student_membership_id THEN
         miss := array_append(miss, 'cambio de identidad de la inscripcion no previsto'::text); END IF;
     END IF;
@@ -75,7 +80,21 @@ BEGIN
       IF NOT pocg_has_alock(3, 1, NEW.teacher_membership_id, false) THEN miss := array_append(miss, 'R3 C/X titular'::text); END IF;
       IF NEW.id <> OLD.id OR NEW.organization_id <> OLD.organization_id THEN
         miss := array_append(miss, 'cambio de identidad de la clase no previsto'::text); END IF;
+      IF NEW.seat_base IS DISTINCT FROM OLD.seat_base THEN          -- v0.3.8 4c: congelado hasta que exista el plan
+        miss := array_append(miss, 'seat_base inmutable en la PoC'::text); END IF;
     END IF;
+
+  ELSIF TG_TABLE_NAME = 'class_seat_packs' THEN                 -- v0.3.8 4c: ADD_SEATS (INSERT), CANCEL_SEATS (UPDATE)
+    IF NOT pocg_has_alock(4, 2, NEW.class_id, true) THEN miss := array_append(miss, 'R4^2 X capacidad de la clase'::text); END IF;
+    IF TG_OP = 'INSERT' AND NOT pocg_has_alock(4, 1, NEW.class_id, false) THEN miss := array_append(miss, 'R4 C/X clase'::text); END IF;
+    IF TG_OP = 'UPDATE' AND (NEW.id <> OLD.id OR NEW.class_id <> OLD.class_id OR NEW.seats <> OLD.seats
+                             OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+                             OR NOT (OLD.status = 'active' AND NEW.status = 'cancelled')) THEN
+      miss := array_append(miss, 'cambio de paquete no previsto (solo active -> cancelled)'::text); END IF;
+
+  ELSIF TG_TABLE_NAME = 'profiles' AND TG_OP = 'INSERT' THEN  -- v0.3.8 4c: B5 crea el perfil aprovisionado
+    IF NOT pocg_has_alock(2, 1, NEW.id, true) THEN miss := array_append(miss, 'R2 X perfil nuevo'::text); END IF;
+    IF NEW.account_status <> 'provisioned' THEN miss := array_append(miss, 'B5 solo crea perfiles provisioned'::text); END IF;
 
   ELSIF TG_TABLE_NAME = 'profiles' AND TG_OP = 'UPDATE' THEN  -- B7
     IF NOT pocg_has_alock(2, 1, NEW.id, true) THEN miss := array_append(miss, 'R2 X perfil'::text); END IF;

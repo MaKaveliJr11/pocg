@@ -59,7 +59,7 @@ def judge(case_id, got, exp_state, exp_constraint=None):
 
 def all_locks_sql(org, user, mid):
     keys = ("SELECT pocg_alock(ARRAY[pocg_akey(1,1,%s::uuid)], true), pocg_alock(ARRAY[pocg_akey(2,1,%s::uuid)], true), "
-            "pocg_alock(ARRAY[pocg_akey_slot(%s::uuid,%s::uuid), pocg_akey(3,1,%s::uuid)], false)")
+            "pocg_alock(ARRAY[pocg_akey_slot(%s::uuid,%s::uuid,'student'), pocg_akey(3,1,%s::uuid)], false)")
     return (keys, (org, user, org, user, mid))
 
 
