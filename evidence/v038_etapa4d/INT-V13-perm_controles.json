@@ -1,0 +1,109 @@
+{
+ "suite": "INT-V13-perm controles negativos",
+ "datetime_utc": "2026-12-20T03:50:55.345711+00:00",
+ "commit": "19f0677fb9b33fdda3613921f7048eef0df0713b",
+ "overall": "APROBADO",
+ "mutants": [
+  {
+   "mutant": "no-v13",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 17,
+   "detected": 17,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "neg-ins-active": "FAIL",
+    "neg-ins-suspended": "FAIL",
+    "neg-ins-removed": "FAIL",
+    "neg-upd-active": "FAIL",
+    "neg-upd-suspended": "FAIL",
+    "neg-upd-removed": "FAIL",
+    "neg-upd-unanon": "FAIL",
+    "neg-upd-user": "FAIL",
+    "neg-unknown": "ARNES_INVALIDO",
+    "neg-prof-back": "FAIL",
+    "neg-prof-id": "FAIL",
+    "neg-guard-on": "FAIL",
+    "neg-null-assign": "FAIL",
+    "neg-corrupt-touch": "FAIL",
+    "own-trg": "FAIL",
+    "vol-check": "FAIL",
+    "vol-concurrent": "FAIL"
+   }
+  },
+  {
+   "mutant": "app-owner-member",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 8,
+   "detected": 8,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "byp-disable": "ARNES_INVALIDO",
+    "byp-drop-trigger": "ARNES_INVALIDO",
+    "byp-replace": "ARNES_INVALIDO",
+    "byp-alter-table": "ARNES_INVALIDO",
+    "byp-delete": "ARNES_INVALIDO",
+    "byp-truncate": "ARNES_INVALIDO",
+    "role-setrole-pocg_owner": "ARNES_INVALIDO",
+    "role-member": "FAIL"
+   }
+  },
+  {
+   "mutant": "app-replica",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 2,
+   "detected": 2,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "byp-replica": "ARNES_INVALIDO",
+    "own-privs": "FAIL"
+   }
+  },
+  {
+   "mutant": "app-delete",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 2,
+   "detected": 2,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "byp-delete": "ARNES_INVALIDO",
+    "own-privs": "FAIL"
+   }
+  },
+  {
+   "mutant": "fixture-owner-member",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 4,
+   "detected": 4,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "byp-fixture-disable": "ARNES_INVALIDO",
+    "byp-fixture-replace": "ARNES_INVALIDO",
+    "role-setrole-fixture-pocg_owner": "ARNES_INVALIDO",
+    "role-member": "FAIL"
+   }
+  },
+  {
+   "mutant": "v13-stable",
+   "suite_overall": "NO APROBADO",
+   "must_detect": 2,
+   "detected": 2,
+   "undetected": [],
+   "missing_cases": [],
+   "control": "PASS",
+   "verdicts_of_must": {
+    "vol-check": "FAIL",
+    "own-trg": "FAIL"
+   }
+  }
+ ]
+}

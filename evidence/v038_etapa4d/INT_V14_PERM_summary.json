@@ -1,0 +1,71 @@
+{
+ "stage": "INT-V14-perm",
+ "totals": {
+  "PASS": 57
+ },
+ "n": 57,
+ "controls": [
+  {
+   "mutant": "sin-T-V14-1",
+   "targeted_cases": [
+    "neg-ins-active-of-pending-app",
+    "neg-ins-active-of-pending-fixture",
+    "neg-ins-active-of-removed-app",
+    "neg-ins-active-of-removed-fixture",
+    "neg-ins-pending-of-removed-app",
+    "neg-ins-pending-of-removed-fixture",
+    "neg-upd-enr-move-to-removed-app",
+    "neg-upd-enr-move-to-removed-fixture",
+    "neg-upd-enr-pending-to-active-app",
+    "neg-upd-enr-pending-to-active-fixture"
+   ],
+   "failing": [
+    "neg-ins-active-of-pending-app",
+    "neg-ins-active-of-pending-fixture",
+    "neg-ins-active-of-removed-app",
+    "neg-ins-active-of-removed-fixture",
+    "neg-ins-pending-of-removed-app",
+    "neg-ins-pending-of-removed-fixture",
+    "neg-upd-enr-move-to-removed-app",
+    "neg-upd-enr-move-to-removed-fixture",
+    "neg-upd-enr-pending-to-active-app",
+    "neg-upd-enr-pending-to-active-fixture"
+   ],
+   "detected": true
+  },
+  {
+   "mutant": "sin-T-V14-2",
+   "targeted_cases": [
+    "C3",
+    "neg-upd-mem-active-to-pending-app",
+    "neg-upd-mem-active-to-pending-fixture",
+    "neg-upd-mem-active-to-removed-app",
+    "neg-upd-mem-active-to-removed-fixture",
+    "neg-violation-persists-app",
+    "neg-violation-persists-fixture"
+   ],
+   "failing": [
+    "C3",
+    "neg-upd-mem-active-to-pending-app",
+    "neg-upd-mem-active-to-pending-fixture",
+    "neg-upd-mem-active-to-removed-app",
+    "neg-upd-mem-active-to-removed-fixture",
+    "neg-violation-persists-app",
+    "neg-violation-persists-fixture"
+   ],
+   "detected": true
+  },
+  {
+   "mutant": "sin-FOR-SHARE",
+   "targeted_cases": [
+    "C3"
+   ],
+   "failing": [
+    "C3"
+   ],
+   "detected": true
+  }
+ ],
+ "verdict": "APROBADO",
+ "when": "2026-12-19T21:54:19"
+}
