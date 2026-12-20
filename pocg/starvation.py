@@ -204,12 +204,12 @@ def _wait(fn, timeout, what):
     raise RuntimeError(f"timeout esperando: {what}")
 
 
-def _monitor_checks(rec):
+def _monitor_checks(rec, probe_ok=("OK",)):
     m = rec.get("monitor") or {}
     for e in m.get("monitor_errors", []):
         rec["inconclusive"].append("monitor: " + e)
     for r, n in (m.get("f1_probe", {}).get("results") or {}).items():
-        if r not in ("OK",):
+        if r not in probe_ok:
             if r in ("40P01", "55P03") or (isinstance(r, str) and len(r) == 5 and r[:2].isdigit()):
                 rec["sqlstates"] += [r] * n
                 rec["failures"].append(f"sqlstate:{r} x{n} en la sonda F1")
@@ -217,8 +217,8 @@ def _monitor_checks(rec):
                 rec["failures"].append(f"result_mismatch:sonda F1 devolvio {r} x{n}")
 
 
-def _summ(rec, durs, results, t_max, hard):
-    _monitor_checks(rec)
+def _summ(rec, durs, results, t_max, hard, probe_ok=("OK",)):
+    _monitor_checks(rec, probe_ok)
     over = sum(1 for d in durs if d > t_max)
     rec["attempts"] = len(durs); rec["attempts_planned"] = rec.get("attempts_planned", len(durs)); rec["over_tmax"] = over
     rec["pct_under_tmax"] = 100.0 * (len(durs) - over) / max(1, len(durs))
@@ -301,8 +301,9 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
                 cur.executemany("INSERT INTO memberships (id, organization_id, role, status) VALUES (%s,%s,'student','active')",
                                 [(s, x.org) for s in studs])
                 cur.executemany("INSERT INTO starv_students VALUES (%s,%s)", [(i + 1, s) for i, s in enumerate(studs)])
-                with cur.copy("COPY classes (id, organization_id, teacher_membership_id, status) FROM STDIN") as cp:
-                    for k in classes: cp.write_row((k, x.org, x.PM, "archived"))
+                # 4c: limite de la clase >= W (W inscritos); si no, F1 se bloquearia por cupo excedido
+                with cur.copy("COPY classes (id, organization_id, teacher_membership_id, status, seat_base) FROM STDIN") as cp:
+                    for k in classes: cp.write_row((k, x.org, x.PM, "archived", W))
                 with cur.copy("COPY assignments (id, class_id, status) FROM STDIN") as cp:
                     for k in classes: cp.write_row((asg[k], k, "published"))
                 with cur.copy("COPY class_enrollments (id, class_id, student_membership_id, status) FROM STDIN") as cp:
@@ -337,7 +338,9 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
         s.close()
         rec["durations_s"] = durs
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
-        _summ(rec, durs, results, t_max, config.HARD_LIMIT_STARVATION)
+        # v0.3.8 4d (X6, DISENO_v038 §14 C9-7 c3): mientras la clase objetivo sigue archivada (antes de que C3 la active), la
+        # sonda F1 recibe ASSIGNMENT_UNAVAILABLE; es el contrato, no un fallo
+        _summ(rec, durs, results, t_max, config.HARD_LIMIT_STARVATION, probe_ok=("OK", "ASSIGNMENT_UNAVAILABLE"))
         for r in set(results):
             if r not in ("OK", "SIN_COMPLETAR"):
                 rec["failures"].append(f"result_mismatch:C3 devolvio {r} bajo carga (se esperaba OK)")
