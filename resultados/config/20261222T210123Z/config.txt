@@ -1,0 +1,6 @@
+3.7.0
+must set the --experimental flag to run this command
+Try rerunning the command with --debug to troubleshoot the error.
+must set the --experimental flag to run this command
+Try rerunning the command with --debug to troubleshoot the error.
+SHOW track_commit_timestamp => off
