@@ -1,0 +1,56 @@
+{
+ "t_inicio": 1797968388.785372,
+ "ref": "jtcozokrgvevddbfxttm",
+ "intentos_host": [
+  {
+   "host": "aws-0-us-east-1.pooler.supabase.com",
+   "ok": false,
+   "error": "OperationalError: connection failed: connection to server at \"44.216.29.125\", port 5432 failed: FATAL:  (ENOTFOUND) tenant/user pocg_ci.jtcozokrgvevddbfxttm not found"
+  },
+  {
+   "host": "aws-1-us-east-1.pooler.supabase.com",
+   "ok": false,
+   "error": "OperationalError: connection failed: connection to server at \"3.227.209.82\", port 5432 failed: FATAL:  (ENOTFOUND) tenant/user pocg_ci.jtcozokrgvevddbfxttm not found"
+  },
+  {
+   "host": "aws-2-us-east-1.pooler.supabase.com",
+   "ok": true,
+   "version": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+   "current_user": "pocg_ci",
+   "session_user": "pocg_ci"
+  }
+ ],
+ "checks": {
+  "roles": {
+   "ok": false,
+   "error": "RuntimeError: rol incorrecto: {'pocg_app': {'current_user': 'pocg_ci', 'session_user': 'pocg_ci', 'ok': False}, 'pocg_fixture': {'current_user': 'pocg_ci', 'session_user': 'pocg_ci', 'ok': False}, 'pocg_inject': {'current_user': 'pocg_ci', 'session_user': 'pocg_ci', 'ok': False}, 'pocg_observer': {'current_user': 'pocg_ci', 'session_user': 'pocg_ci', 'ok': False}, 'pocg_owner': {'current_user': 'pocg_ci', 'sess"
+  },
+  "aviso_exclusion_y_guardia": {
+   "ok": false,
+   "error": "UndefinedFunction: function pocg_has_key(bigint, boolean) does not exist\nLINE 1: select pocg_has_key($1, true)\n               ^\nHINT:  No function matches the given name and argument types. You might need to add explicit type casts."
+  },
+  "observador_ve_bloqueo_y_termina": {
+   "ok": false,
+   "error": "RuntimeError: visto=None terminado=False err={}"
+  },
+  "latencia_ida_vuelta": {
+   "ok": true,
+   "ms_p50": 7.8,
+   "ms_p95": 8.2,
+   "ms_max": 15.38
+  },
+  "conexiones_simultaneas": {
+   "ok": false,
+   "error": "OperationalError: connection failed: connection to server at \"34.237.23.202\", port 5432 failed: FATAL:  (EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15"
+  },
+  "pgbench_disponible": {
+   "ok": true,
+   "ruta": "/usr/bin/pgbench",
+   "version": "pgbench (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)"
+  }
+ },
+ "errores": [],
+ "host": "aws-2-us-east-1.pooler.supabase.com",
+ "t_fin": 1797968442.8906493,
+ "todo_ok": false
+}
