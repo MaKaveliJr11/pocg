@@ -26,7 +26,7 @@ jobs:
           if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then echo "FALTA el secreto SUPABASE_ACCESS_TOKEN" | tee -a $out; else
             supabase --version | tee -a $out
             supabase --experimental postgres-config get --project-ref jtcozokrgvevddbfxttm 2>&1 | tee -a $out || true
-            supabase --experimental postgres-config update --project-ref jtcozokrgvevddbfxttm --config track_commit_timestamp=true 2>&1 | tee -a $out || true
+            supabase --experimental postgres-config update --project-ref jtcozokrgvevddbfxttm --config track_commit_timestamp=true --yes 2>&1 | tee -a $out || true
             for i in $(seq 1 30); do
               v=$(psql "host=aws-2-us-east-1.pooler.supabase.com port=5432 dbname=postgres user=pocg_ci.jtcozokrgvevddbfxttm sslmode=require connect_timeout=10" -Atc "show track_commit_timestamp" 2>&1) && break
               sleep 10
