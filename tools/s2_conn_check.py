@@ -5,7 +5,7 @@ import psycopg
 
 REF = os.environ["POCG_PROJECT_REF"]
 PW = os.environ["POCG_DB_PASSWORD"]
-HOSTS = [h for h in os.environ.get("POCG_POOLER_HOSTS", "aws-0-us-east-1.pooler.supabase.com,aws-1-us-east-1.pooler.supabase.com").split(",") if h]
+HOSTS = [h for h in os.environ.get("POCG_POOLER_HOSTS", "aws-0-us-east-1.pooler.supabase.com,aws-1-us-east-1.pooler.supabase.com,aws-2-us-east-1.pooler.supabase.com,aws-3-us-east-1.pooler.supabase.com").split(",") if h]
 OUT = sys.argv[1] if len(sys.argv) > 1 else "s2_conn_check.json"
 res = {"t_inicio": time.time(), "ref": REF, "intentos_host": [], "checks": {}, "errores": []}
 
