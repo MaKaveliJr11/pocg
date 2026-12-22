@@ -1,0 +1,21 @@
+{
+ "t_inicio": 1797968288.378496,
+ "ref": "jtcozokrgvevddbfxttm",
+ "intentos_host": [
+  {
+   "host": "aws-0-us-east-1.pooler.supabase.com",
+   "ok": false,
+   "error": "OperationalError: connection failed: connection to server at \"44.208.221.186\", port 5432 failed: FATAL:  (ENOTFOUND) tenant/user pocg_ci.jtcozokrgvevddbfxttm not found"
+  },
+  {
+   "host": "aws-1-us-east-1.pooler.supabase.com",
+   "ok": false,
+   "error": "OperationalError: connection failed: connection to server at \"18.214.78.123\", port 5432 failed: FATAL:  (ENOTFOUND) tenant/user pocg_ci.jtcozokrgvevddbfxttm not found"
+  }
+ ],
+ "checks": {},
+ "errores": [],
+ "host": null,
+ "t_fin": 1797968304.3377283,
+ "todo_ok": false
+}
