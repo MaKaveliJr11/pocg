@@ -1,0 +1,29 @@
+name: S2 bateria contra Supabase
+on:
+  workflow_dispatch:
+  push:
+    branches: [v038-impl]
+    paths: ["ci/s2_plan.env"]
+permissions:
+  contents: write
+concurrency: { group: s2, cancel-in-progress: false }
+jobs:
+  bateria:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - run: pip install -q -r requirements.txt
+      - name: Bateria
+        env:
+          POCG_TARGET: supabase
+          PGPASSWORD: ${{ secrets.POCG_DB_PASSWORD }}
+        run: |
+          test -n "$PGPASSWORD" || { echo "FALTA el secreto POCG_DB_PASSWORD"; exit 1; }
+          export PGBIN=$(dirname "$(readlink -f "$(command -v pgbench)")")
+          echo "PGBIN=$PGBIN"; nproc
+          bash ci/s2_bateria.sh

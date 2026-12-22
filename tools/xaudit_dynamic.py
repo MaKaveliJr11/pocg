@@ -18,7 +18,7 @@ import ast, inspect, json, os, random, re, subprocess, sys, time, traceback, dat
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import psycopg
-from pocg import config, db, harness, install, ops as OPS, coverage as COV, fixtures as F, verify, mix
+from pocg import config, db, harness, install, ops as OPS, coverage as COV, fixtures as F, verify, mix, pgconn
 from pocg.ops import Op, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, RevokeInvitation, RevokeCode, OrgUpdate, AddSeats, CancelSeats, CancelPending, B5
 
 OPS.set_mech("advisory")
@@ -71,7 +71,7 @@ def _install_audit(fx, stats, disc, executed=None):
         if not self.done:
             self._advance()
         if self.error is None:
-            held = COV._held(fx, c.info.backend_pid)
+            held = COV._held(fx, pgconn.backend_pid(c))
             key, res = self._x_key, self._x_res
             if "conversation_of" in res:
                 res["conversation_of"] = COV._ids(c, "SELECT id FROM conversations WHERE assignment_id=%s AND student_membership_id=%s",
@@ -623,7 +623,7 @@ def d2_pgbench_replay(run_, out, scripts_dir):
                 for k, v in vars_.items(): q = q.replace(f":{k}", v)
                 gset = q.endswith("\\gset"); q = q.replace("\\gset", "").rstrip()
                 if q.upper().startswith("COMMIT"):
-                    held = COV._held(fx, c.info.backend_pid)
+                    held = COV._held(fx, pgconn.backend_pid(c))
                 r = c.execute(q)
                 if gset:
                     row = r.fetchone(); cols = [d.name for d in r.description]

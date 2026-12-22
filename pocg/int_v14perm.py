@@ -9,6 +9,7 @@ Esquema propio; guardia DESACTIVADA en todas las conexiones (el candado no depen
 Veredictos: PASS | FAIL | ARNES_INVALIDO. Uso: python -m pocg.int_v14perm [--out DIR]"""
 import argparse, datetime, hashlib, json, os, threading, time, uuid
 import psycopg
+from . import pgconn
 from . import config, install
 from .int_v13perm import run_as
 
@@ -149,7 +150,7 @@ def conc_case(schema, w, cid):
     out = {"part": "conc", "case": cid, "membership": m}
     errs = {}
     try:
-        apid, bpid = a.info.backend_pid, b.info.backend_pid
+        apid, bpid = pgconn.backend_pid(a), pgconn.backend_pid(b)
         a.execute("BEGIN"); b.execute("BEGIN")
         if cid == "C1":
             a.execute(UPD_M, ("pending", m))
@@ -230,7 +231,7 @@ def run_mutant(name, reps):
     install.install_schema(schema)
     try:
         sql, must_fail = MUTANTS[name]
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute("SET ROLE pocg_owner"); a.execute(f"SET search_path = {schema}")
             a.execute(sql if sql else _no_for_share(schema))
         res = suite(schema, reps)

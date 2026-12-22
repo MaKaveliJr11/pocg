@@ -72,6 +72,7 @@ class CellMonitor:
                     monitor_errors=self.errors)
 
 PGBENCH = os.path.join(config.PGBIN, "pgbench")
+POOL_MODE = lambda W: ("transaction" if (config.TARGET == "supabase" and W in config.SUPA_TXN_STARV_WS) else ("session" if config.TARGET == "supabase" else "direct"))
 
 
 def _f1_script(org, S=None, K=None, T=None, E=None, dynamic=False, W=0):
@@ -129,16 +130,38 @@ def _poll_script(org, S=None, K=None, dynamic=False, W=0):
     return head + "BEGIN;\n" + body + "COMMIT;\n\\sleep 2 s\n"
 
 
+def _supa_script(script, schema):
+    """S2 (Supabase): el pooler ignora PGOPTIONS y, en modo transaccion, cada transaccion puede ir a otro backend. Cada
+    iteracion fija su rol y parametros con SET LOCAL dentro de su propia transaccion; las lecturas previas del script
+    dinamico (\\gset de cur_target/starv_students) pasan a hacerse dentro de esa misma transaccion (read committed: mismo
+    resultado). La guardia se fija explicitamente a off (en local la carga tampoco la activaba)."""
+    head, sep, rest = script.partition("BEGIN;\n")
+    if not sep:
+        raise RuntimeError("ARNES INVALIDO: script pgbench sin BEGIN")
+    pre = (f"SET LOCAL ROLE pocg_app;\nSET LOCAL search_path TO {schema};\nSET LOCAL lock_timeout = 60000;\n"
+           "SET LOCAL pocg.guard = 'off';\nSET LOCAL application_name = 'pocg_load';\n")
+    meta = "".join(l + "\n" for l in head.splitlines() if l.startswith("\\set"))
+    sql_head = "".join(l + "\n" for l in head.splitlines() if l and not l.startswith("\\set"))
+    return meta + "BEGIN;\n" + pre + sql_head + rest
+
+
 class Load:
-    def __init__(self, schema, scripts, outdir, tag):
+    def __init__(self, schema, scripts, outdir, tag, W=None):
         self.procs, self.files = [], []
-        env = dict(os.environ, PGOPTIONS=f"-c search_path={schema} -c lock_timeout=60000", PGAPPNAME="pocg_load")
-        base = [PGBENCH, "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_app", "pocg"]   # v0.3.8 etapa 2: la carga son operaciones
+        if config.TARGET == "supabase":
+            self.port = config.SUPA_TXN_PORT if W in config.SUPA_TXN_STARV_WS else config.SUPA_SESSION_PORT
+            env = dict(os.environ, PGSSLMODE=config.SUPA_SSLMODE, PGAPPNAME="pocg_load")
+            base = [PGBENCH, "-n", "-h", config.SUPA_HOST, "-p", str(self.port), "-U", config.SUPA_USER, config.SUPA_DB]
+            scripts = [(n, _supa_script(sc, schema), cl, j) for n, sc, cl, j in scripts]
+        else:
+            self.port = 54329
+            env = dict(os.environ, PGOPTIONS=f"-c search_path={schema} -c lock_timeout=60000", PGAPPNAME="pocg_load")
+            base = [PGBENCH, "-n", "-h", "127.0.0.1", "-p", "54329", "-U", "pocg_app", "pocg"]   # v0.3.8 etapa 2: la carga son operaciones
         for i, (name, script, clients, jobs) in enumerate(scripts):
             path = os.path.join(outdir, f"{tag}_{name}.sql")
             open(path, "w").write(script)
             self.files.append(path)
-            cmd = base[:-1] + ["-c", str(clients), "-j", str(jobs), "-T", "7200", "-f", path, "pocg"]
+            cmd = base[:-1] + ["-c", str(clients), "-j", str(jobs), "-T", "7200", "-f", path, base[-1]]
             self.procs.append(subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
 
     def stop(self):
@@ -233,6 +256,7 @@ def _summ(rec, durs, results, t_max, hard, probe_ok=("OK",)):
 
 def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-E8a", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    rec["pool_mode"] = POOL_MODE(W)   # S2: direct (local) | session | transaction (Supabase)
     load = None; mon = None
     admin = db.connect(run_.schema, "starv-admin", 60000, role="fixture")
     off = run_.log.offset()
@@ -242,7 +266,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
             E = F.add_enrollment(admin, x, x.S1, x.K1, "active")
         script_f1 = _f1_script(x.org, x.S1, x.K1, x.T1, E)
         script_poll = _poll_script(x.org, x.S1, x.K1)
-        load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"e8a_W{W}")
+        load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"e8a_W{W}", W=W)
         _wait(lambda: load.alive() and admin.execute("SELECT count(*) FROM help_turns").fetchone()[0] > 20, 60, "carga F1 activa")
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
         s = db.Session(run_.schema, "T1", 60000, guard=False)   # sin guardia: no altera la medicion de tiempos
@@ -284,6 +308,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
 
 def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
     rec = dict(kind="starvation", scenario="STARV-C3", order=f"W={W}", W=W, attempts_planned=attempts, status=PASS, failures=[], inconclusive=[], sqlstates=[])
+    rec["pool_mode"] = POOL_MODE(W)   # S2: direct (local) | session | transaction (Supabase)
     load = None; mon = None
     admin = db.connect(run_.schema, "starv-admin", 60000, role="fixture")
     off = run_.log.offset()
@@ -312,7 +337,7 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
             admin.execute("INSERT INTO cur_target VALUES (%s)", (classes[0],))
         script_f1 = _f1_script(x.org, dynamic=True, W=W)
         script_poll = _poll_script(x.org, dynamic=True, W=W)
-        load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}")
+        load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}", W=W)
         rec["load_started"] = True
         s = db.Session(run_.schema, "T1", 60000, guard=False)   # sin guardia: no altera la medicion de tiempos
         def probe_params(c):

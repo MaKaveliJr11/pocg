@@ -1,6 +1,26 @@
 import os
 from dataclasses import dataclass
 
+# S2 (2026-12-22): POCG_TARGET=supabase -> todas las conexiones van al pooler compartido de Supabase (Supavisor, modo sesion)
+# con UN usuario de conexion (pocg_ci) que cambia de rol con SET ROLE (ver pocg/pgconn.py y
+# evidence/v038_supabase_s2/paso0_conexion/LEEME.md). La contrasena llega por PGPASSWORD (secreto de GitHub), nunca aqui.
+TARGET = os.environ.get("POCG_TARGET", "local")
+SUPA_REF = os.environ.get("POCG_SUPA_REF", "jtcozokrgvevddbfxttm")
+SUPA_HOST = os.environ.get("POCG_SUPA_HOST", "aws-2-us-east-1.pooler.supabase.com")
+SUPA_LOGIN = "pocg_ci"
+SUPA_SESSION_PORT = int(os.environ.get("POCG_SUPA_SESSION_PORT", "5432"))
+SUPA_TXN_PORT = int(os.environ.get("POCG_SUPA_TXN_PORT", "6543"))
+# Solo para EMULAR el modo supabase contra el PostgreSQL local (pruebas del arnes): usuario sin ".ref", sin TLS, otra base.
+SUPA_USER = os.environ.get("POCG_SUPA_USER", f"{SUPA_LOGIN}.{SUPA_REF}")
+SUPA_DB = os.environ.get("POCG_SUPA_DB", "postgres")
+SUPA_SSLMODE = os.environ.get("POCG_SUPA_SSLMODE", "require")
+def supa_dsn(port=None):
+    return (f"host={SUPA_HOST} port={port or SUPA_SESSION_PORT} dbname={SUPA_DB} user={SUPA_USER} "
+            f"sslmode={SUPA_SSLMODE} connect_timeout=20")
+# Celdas de inanicion cuya carga pgbench va por el pooler en modo TRANSACCION (no caben en las conexiones directas
+# del plan gratuito: max_connections = 60). Decision documentada (opcion A, Ignacio 2026-12-22).
+SUPA_TXN_STARV_WS = tuple(int(x) for x in os.environ.get("POCG_SUPA_TXN_WS", "128").split(",") if x)
+
 ADMIN_DSN = os.environ.get("POCG_ADMIN_DSN", "host=127.0.0.1 port=54329 dbname=pocg user=postgres")
 # v0.3.8 (DR6-1, DR6-3b; etapa 2): un DSN por rol. El rol antiguo pocg_test esta retirado (docs/DISENO_v038.md §12.3.1).
 _BASE_DSN = "host=127.0.0.1 port=54329 dbname=pocg"
@@ -10,6 +30,9 @@ ROLE_DSN = {
     "inject": os.environ.get("POCG_INJECT_DSN", f"{_BASE_DSN} user=pocg_inject"),    # SOLO pocg.install.inject_corruption
     "observer": os.environ.get("POCG_OBSERVER_DSN", f"{_BASE_DSN} user=pocg_observer"),  # lectura + pg_monitor + senales
 }
+if TARGET == "supabase":
+    ADMIN_DSN = supa_dsn()
+    ROLE_DSN = {k: supa_dsn() for k in ROLE_DSN}
 ROLE_NAME = {"app": "pocg_app", "fixture": "pocg_fixture", "inject": "pocg_inject", "observer": "pocg_observer",
              "owner": "pocg_owner"}
 PG_LOG = os.environ.get("POCG_PG_LOG", "/var/lib/pocg/postgres.log")

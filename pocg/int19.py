@@ -8,6 +8,7 @@ Adicionalmente: V6 se valida en un esquema auxiliar sin la UNIQUE (porque con el
 y V5 (check_v5) se valida con estados falsificados."""
 import random, traceback
 import psycopg
+from . import pgconn
 from . import config, db, fixtures as F, install, verify
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
 from .ops import E8a
@@ -126,7 +127,7 @@ def run(rig, run_, seed, n_valid, writer):
     rec = dict(kind="int19", scenario="INT-19-V6-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     aux = run_.schema + "_v6"
     try:
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
         with db.connect(aux, "v6-aux", role="owner") as c:   # esquema desechable de control del detector
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
@@ -140,7 +141,7 @@ def run(rig, run_, seed, n_valid, writer):
         rec["inconclusive"].append(f"{type(e).__name__}: {e}")
     finally:
         try:
-            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
                 a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
@@ -149,7 +150,7 @@ def run(rig, run_, seed, n_valid, writer):
     rec = dict(kind="int19", scenario="INT-19-V7-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     aux = run_.schema + "_v7"
     try:
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
         with db.connect(aux, "v7-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
@@ -165,7 +166,7 @@ def run(rig, run_, seed, n_valid, writer):
         rec["inconclusive"].append(f"{type(e).__name__}: {e}")
     finally:
         try:
-            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
                 a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
@@ -176,7 +177,7 @@ def run(rig, run_, seed, n_valid, writer):
     rec = dict(kind="int19", scenario="INT-19-V8V9-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     aux = run_.schema + "_v8"
     try:
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
         with db.connect(aux, "v8-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
@@ -200,7 +201,7 @@ def run(rig, run_, seed, n_valid, writer):
         rec["inconclusive"].append(f"{type(e).__name__}: {e}")
     finally:
         try:
-            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
                 a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)
@@ -210,7 +211,7 @@ def run(rig, run_, seed, n_valid, writer):
     rec = dict(kind="int19", scenario="INT-19-V10-sanity", order="-", iteration=0, status=PASS, failures=[], inconclusive=[], sqlstates=[])
     aux = run_.schema + "_v10"
     try:
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute(f"CREATE SCHEMA {aux} AUTHORIZATION pocg_owner")
         with db.connect(aux, "v10-aux", role="owner") as c:
             c.execute(open(os.path.join(ROOT, "sql", "schema.sql")).read())
@@ -231,7 +232,7 @@ def run(rig, run_, seed, n_valid, writer):
         rec["inconclusive"].append(f"{type(e).__name__}: {e}")
     finally:
         try:
-            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+            with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
                 a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
         except Exception: pass
     rec["status"] = INCONCLUSIVE if rec["inconclusive"] else (FAIL if rec["failures"] else PASS)

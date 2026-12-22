@@ -15,6 +15,7 @@
 Solo aplica al mecanismo `advisory`; con `rows`/`gate` los bloqueos de fila no son visibles en pg_locks (se cubren con mutaciones)."""
 import array, hashlib, os, random, re, threading, time, traceback, uuid
 import psycopg
+from . import pgconn
 from . import config, db, det, fixtures as F, verify, ops as OPS
 from .harness import PASS, FAIL, INCONCLUSIVE, ROOT
 from .ops import E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, Op, TABLE_NS, SLOT_NS, RevokeInvitation, OrgUpdate, RevokeCode, AddSeats, CancelSeats, CancelPending, B5
@@ -582,7 +583,7 @@ def col_schema_setup(run_):
     """Crea <esquema>_col: mismo esquema y guardia; pocg_h56 truncada a COL_BITS bits. Devuelve su nombre."""
     aux = run_.schema + "_col"
     from . import install
-    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+    with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
         a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
     install.install_schema(aux, with_guard=True)   # v0.3.8: roles, X1 y T-V13
     with db.connect(aux, "col-setup", role="owner") as c:
@@ -592,7 +593,7 @@ def col_schema_setup(run_):
 
 
 def col_schema_drop(aux):
-    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+    with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
         a.execute(f"DROP SCHEMA IF EXISTS {aux} CASCADE")
 
 

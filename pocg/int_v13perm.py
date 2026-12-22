@@ -4,6 +4,7 @@ Esquema propio; cada caso registra el resultado real (SQLSTATE y nombre de restr
 Uso: python -m pocg.int_v13perm [--out DIR] [--keep]"""
 import argparse, datetime, hashlib, json, os, sys, threading, time, uuid
 import psycopg
+from . import pgconn
 from . import config, install
 
 U = lambda: str(uuid.uuid4())
@@ -90,7 +91,7 @@ def main(argv=None):
     mut = MUTANTS.get(a.mutant)
     install.install_schema(schema, **(mut["install"] if mut else {}))
     if mut:
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as ad:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as ad:
             ad.execute(f"SET search_path = {schema}")
             for q in mut["schema_sql"] + mut["cluster_sql"]:
                 ad.execute(q)
@@ -98,7 +99,7 @@ def main(argv=None):
         return _suite(a, schema)
     finally:
         if mut and mut["revert_sql"]:
-            with psycopg.connect(config.ADMIN_DSN, autocommit=True) as ad:
+            with pgconn.connect(config.ADMIN_DSN, autocommit=True) as ad:
                 for q in mut["revert_sql"]:
                     ad.execute(q)
 
@@ -228,7 +229,7 @@ def _suite(a, schema):
     case("fixture-noreplica", "pocg_fixture: SET session_replication_role = replica (DR6-3b)",
          run_as("fixture", S, [("SET session_replication_role = replica", None)]), "42501")
 
-    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as ad:
+    with pgconn.connect(config.ADMIN_DSN, autocommit=True) as ad:
         ad.execute(f"SET search_path = {S}")
         rows = ad.execute("""
             SELECT m, r, pg_has_role(m, r, 'MEMBER'), pg_has_role(m, r, 'USAGE'), pg_has_role(m, r, 'SET')

@@ -2,6 +2,7 @@
 import threading, time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 import psycopg
+from . import pgconn
 from . import config
 
 
@@ -16,11 +17,13 @@ def connect(schema, app="pocg", lock_timeout_ms=None, dsn=None, guard=False, rol
     if role == "owner":
         opts += " -c role=pocg_owner"
         dsn = dsn or config.ADMIN_DSN
+    elif config.TARGET == "supabase":          # S2: un solo usuario de conexion; el rol se toma con SET ROLE
+        opts += f" -c role={config.ROLE_NAME[role]}"
     if guard:
         opts += " -c pocg.guard=on"
     if lock_timeout_ms is not None:
         opts += f" -c lock_timeout={int(lock_timeout_ms)}"
-    c = psycopg.connect(dsn or config.ROLE_DSN[role], autocommit=True, options=opts, application_name=app)
+    c = pgconn.connect(dsn or config.ROLE_DSN[role], autocommit=True, options=opts, application_name=app)
     cu = c.execute("SELECT current_user").fetchone()[0]
     if cu != config.ROLE_NAME[role]:          # dsn-current-user (§12.3.1): una conexion nunca usa otro rol
         c.close()
@@ -36,7 +39,7 @@ class Session:
         self.name = name
         self.guard = (ops.MECH == "advisory") if guard is None else guard
         self.conn = connect(schema, f"{name}:idle", lock_timeout_ms, guard=self.guard, role="app")
-        self.pid = self.conn.info.backend_pid
+        self.pid = pgconn.backend_pid(self.conn)
         self.ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
 
     def submit(self, fn, *a, **kw):
@@ -63,7 +66,7 @@ class Observer:
 
     def __init__(self, schema):
         self.conn = connect(schema, "observer:idle", 5000, role="observer")
-        self.pid = self.conn.info.backend_pid
+        self.pid = pgconn.backend_pid(self.conn)
 
     def snapshot(self, pids):
         rows = self.conn.execute(
@@ -119,7 +122,7 @@ class Observer:
 
 
 def terminate_backends(pids):
-    with psycopg.connect(config.ADMIN_DSN, autocommit=True) as c:
+    with pgconn.connect(config.ADMIN_DSN, autocommit=True) as c:
         for p in pids:
             c.execute("SELECT pg_terminate_backend(%s)", (p,))
 

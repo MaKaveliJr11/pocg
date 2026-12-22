@@ -2,6 +2,7 @@
 agregados y clasificacion PASS / FAIL / INCONCLUSIVE."""
 import hashlib, json, os, re, threading, time, datetime, subprocess, platform, getpass
 import psycopg
+from . import pgconn
 from . import config, db
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,6 +56,37 @@ class LogTail:
         return sum(1 for l in self.read_since(off) if "due to lock timeout" in l)
 
 
+class StatDeadlocks:
+    """S2 (Supabase): no hay acceso al log del servidor. Sustituto: contador pg_stat_database.deadlocks de la base
+    (lo incrementa PostgreSQL por cada interbloqueo detectado, en cualquier sesion). Mismo interfaz que LogTail:
+    offset() = valor del contador; count_deadlocks(off) = incremento desde off. Los lock_timeout no tienen contador:
+    count_lock_timeouts devuelve None (no disponible; los 55P03 siguen contandose por SQLSTATE en el cliente)."""
+    ok = True
+    source = "pg_stat_database.deadlocks"
+
+    def _read(self):
+        time.sleep(1.2)          # las estadisticas se vuelcan a memoria compartida como mucho cada ~1 s
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as c:
+            c.execute("SELECT pg_stat_clear_snapshot()")
+            return int(c.execute("SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()").fetchone()[0])
+
+    def offset(self):
+        return self._read()
+
+    def count_deadlocks(self, off):
+        return self._read() - off
+
+    def count_lock_timeouts(self, off):
+        return None
+
+    def extract(self, off):
+        n = self.count_deadlocks(off)
+        return [f"[pg_stat_database] deadlocks += {n} (sin acceso al log del servidor en Supabase)"]
+
+    def read_since(self, off):
+        return self.extract(off)
+
+
 def sha256_file(p):
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -89,9 +121,12 @@ SHOW_PARAMS = ["server_version", "default_transaction_isolation", "log_lock_wait
 
 
 def environment(seeds, profile_name):
-    with psycopg.connect(config.ROLE_DSN["observer"]) as c:
+    with pgconn.connect(config.ROLE_DSN["observer"]) as c:
         ver = c.execute("SELECT version()").fetchone()[0]
-        shows = {p: c.execute(f"SHOW {p}").fetchone()[0] for p in SHOW_PARAMS}
+        shows = {}
+        for p in SHOW_PARAMS:
+            try: shows[p] = c.execute(f"SHOW {p}").fetchone()[0]
+            except Exception as e: shows[p] = f"<no legible: {type(e).__name__}>"; c.rollback()
     return {
         "select_version": ver, "show": shows,
         "os": platform.platform(), "python": platform.python_version(),
@@ -100,7 +135,10 @@ def environment(seeds, profile_name):
         "harness": harness_version(), "seeds": seeds, "profile": profile_name,
         "datetime_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "executed_by": f"{getpass.getuser()} (sesion automatizada de Claude en contenedor de nube; revisar y firmar por la persona responsable)",
-        "target": "PostgreSQL LOCAL (no es Supabase; no valida la fase 2)",
+        "target": ("SUPABASE pocg-pruebas via pooler Supavisor (S2; ver evidence/v038_supabase_s2)" if config.TARGET == "supabase"
+                   else "PostgreSQL LOCAL (no es Supabase; no valida la fase 2)"),
+        "supabase": ({"host": config.SUPA_HOST, "ref": config.SUPA_REF, "login": config.SUPA_LOGIN,
+                      "txn_pooler_starv_ws": list(config.SUPA_TXN_STARV_WS)} if config.TARGET == "supabase" else None),
         "cpus": os.cpu_count(),
     }
 
@@ -112,7 +150,7 @@ class Run:
         self.out_dir, self.seed, self.profile = out_dir, seed, profile
         os.makedirs(out_dir, exist_ok=True)
         self.schema = "pocg_" + hashlib.sha1(f"{out_dir}{time.time()}{os.getpid()}".encode()).hexdigest()[:10]
-        self.log = LogTail()
+        self.log = StatDeadlocks() if config.TARGET == "supabase" else LogTail()
         self.writers = {}
 
     def writer(self, stage):
@@ -135,7 +173,7 @@ class Run:
             w.close()
         if keep:
             return
-        with psycopg.connect(config.ADMIN_DSN, autocommit=True) as a:
+        with pgconn.connect(config.ADMIN_DSN, autocommit=True) as a:
             a.execute(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE")
 
 
