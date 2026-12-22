@@ -1,0 +1,77 @@
+{
+ "t_inicio": 1797968531.032845,
+ "ref": "jtcozokrgvevddbfxttm",
+ "intentos_host": [
+  {
+   "host": "aws-2-us-east-1.pooler.supabase.com",
+   "ok": true,
+   "version": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+   "current_user": "pocg_ci",
+   "session_user": "pocg_ci"
+  }
+ ],
+ "checks": {
+  "roles": {
+   "ok": true,
+   "detalle": {
+    "pocg_app": {
+     "current_user": "pocg_app",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_fixture": {
+     "current_user": "pocg_fixture",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_inject": {
+     "current_user": "pocg_inject",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_observer": {
+     "current_user": "pocg_observer",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_owner": {
+     "current_user": "pocg_owner",
+     "session_user": "pocg_ci",
+     "ok": true
+    }
+   }
+  },
+  "aviso_exclusion_y_guardia": {
+   "ok": true,
+   "pocg_has_key_ve_su_bloqueo": true,
+   "b_mientras_a_tiene": false,
+   "b_tras_commit": true,
+   "pids_distintos": true
+  },
+  "observador_ve_bloqueo_y_termina": {
+   "ok": false,
+   "error": "RuntimeError: visto=None terminado=False err={}"
+  },
+  "latencia_ida_vuelta": {
+   "ok": true,
+   "ms_p50": 2.27,
+   "ms_p95": 2.64,
+   "ms_max": 4.38
+  },
+  "conexiones_simultaneas": {
+   "ok": true,
+   "maximo_abiertas": 15,
+   "limite_probado": 80,
+   "error_al_pasar": "OperationalError: connection failed: connection to server at \"34.192.245.168\", port 5432 failed: FATAL:  (EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15"
+  },
+  "pgbench_disponible": {
+   "ok": true,
+   "ruta": "/usr/bin/pgbench",
+   "version": "pgbench (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)"
+  }
+ },
+ "errores": [],
+ "host": "aws-2-us-east-1.pooler.supabase.com",
+ "t_fin": 1797968565.2550368,
+ "todo_ok": false
+}
