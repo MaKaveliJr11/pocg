@@ -1,0 +1,24 @@
+3.7.0
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project jtcozokrgvevddbfxttm
+- Custom Postgres Config -
+
+  
+   Parameter | Value 
+  -----------|-------
+
+- End of Custom Postgres Config -
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project pocg-pruebas (jtcozokrgvevddbfxttm) · production
+Confirmed by --yes: Update the Postgres config overrides on project pocg-pruebas (jtcozokrgvevddbfxttm) · production
+│
+◇  Updating Postgres config...
+- Custom Postgres Config -
+
+  
+   Parameter              | Value 
+  ------------------------|-------
+   track_commit_timestamp | true  
+
+- End of Custom Postgres Config -
+SHOW track_commit_timestamp => on
