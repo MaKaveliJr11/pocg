@@ -5,7 +5,7 @@ import psycopg
 
 REF = os.environ["POCG_PROJECT_REF"]
 PW = os.environ["POCG_DB_PASSWORD"]
-HOSTS = [h for h in os.environ.get("POCG_POOLER_HOSTS", "aws-0-us-east-1.pooler.supabase.com,aws-1-us-east-1.pooler.supabase.com,aws-2-us-east-1.pooler.supabase.com,aws-3-us-east-1.pooler.supabase.com").split(",") if h]
+HOSTS = [h for h in os.environ.get("POCG_POOLER_HOSTS", "aws-2-us-east-1.pooler.supabase.com").split(",") if h]
 OUT = sys.argv[1] if len(sys.argv) > 1 else "s2_conn_check.json"
 res = {"t_inicio": time.time(), "ref": REF, "intentos_host": [], "checks": {}, "errores": []}
 
@@ -13,8 +13,12 @@ def dsn(host):
     return f"host={host} port=5432 dbname=postgres user=pocg_ci.{REF} sslmode=require connect_timeout=15"
 
 def conn(host, role=None, schema="pocg_s1", app="s2-check"):
-    opts = f"-c search_path={schema}" + (f" -c role={role}" if role else "")
-    return psycopg.connect(dsn(host), password=PW, autocommit=True, options=opts, application_name=app)
+    # Supavisor (modo sesion) ignora las opciones de arranque (-c ...): rol y search_path se fijan con SET tras conectar.
+    c = psycopg.connect(dsn(host), password=PW, autocommit=True, application_name=app)
+    if role:
+        c.execute(f"SET ROLE {role}")
+    c.execute(f"SET search_path = {schema}")
+    return c
 
 host = None
 for h in HOSTS:
@@ -115,8 +119,6 @@ if host:
                 except Exception as e:
                     fallo = f"{type(e).__name__}: {str(e)[:300]}"; break
             n = len(cs)
-            with conn(host, "pocg_observer") if n < 80 else cs[0] as o:
-                pass
         finally:
             for c in cs:
                 try: c.close()
