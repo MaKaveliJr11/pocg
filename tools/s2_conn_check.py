@@ -62,7 +62,7 @@ if host:
             b_try1 = b.execute("select pg_try_advisory_xact_lock(%s)", (k,)).fetchone()[0]
             a.execute("commit")
             b.execute("begin"); b_try2 = b.execute("select pg_try_advisory_xact_lock(%s)", (k,)).fetchone()[0]; b.execute("commit")
-            pa, pb = a.info.backend_pid, b.info.backend_pid
+            pa = a.execute("select pg_backend_pid()").fetchone()[0]; pb = b.execute("select pg_backend_pid()").fetchone()[0]
         finally:
             a.close(); b.close()
         if not (vis and b_try1 is False and b_try2 is True):
@@ -75,7 +75,8 @@ if host:
         a = conn(host, "pocg_app", app="s2-holder"); b = conn(host, "pocg_app", app="s2-waiter"); o = conn(host, "pocg_observer")
         try:
             a.execute("begin"); a.execute("select pg_advisory_xact_lock(%s)", (k,))
-            pa, pb = a.info.backend_pid, b.info.backend_pid
+            pa = a.execute("select pg_backend_pid()").fetchone()[0]; pb = b.execute("select pg_backend_pid()").fetchone()[0]
+            res["pid_cliente_vs_servidor"] = {"cliente_a": a.info.backend_pid, "servidor_a": pa, "cliente_b": b.info.backend_pid, "servidor_b": pb}
             err = {}
             def wait():
                 try:
