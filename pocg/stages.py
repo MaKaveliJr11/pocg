@@ -1,7 +1,7 @@
 """Etapas de la bateria. Cada etapa escribe sus lineas JSON y devuelve un resumen (dict) que alimenta el veredicto."""
 import os, sys, time, threading, json
 from concurrent.futures import ThreadPoolExecutor
-from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost, coverage, temporal, verify
+from . import config, db, det, scenarios, deadlock, behaviors, int19, mix, starvation, cost, coverage, temporal, verify, harness
 from .harness import Agg, PASS, FAIL, INCONCLUSIVE, INVALID_HARNESS, Run, ROOT
 
 
@@ -201,27 +201,107 @@ def stage_cost(run_, prof, seed):
                 note="solo registro; sin umbral [PENDIENTE]")
 
 
+class StageIncomplete(Exception):
+    """S2: la etapa se detiene ENTRE bloques porque se acaba el tiempo del trabajo (POCG_DEADLINE). No es un resultado:
+    no se escribe resumen; el siguiente trabajo la reanuda desde el ultimo bloque terminado (ver _ScenResume)."""
+
+
+def _deadline_passed():
+    d = os.environ.get("POCG_DEADLINE")
+    return bool(d) and time.time() >= float(d)
+
+
+class _ScenResume:
+    """S2: reanudacion por bloques de las etapas de escenarios (sin reducir repeticiones). Un bloque es (det|race, escenario) o
+    (mut, mutacion). Tras cada bloque se escribe un marcador `_unit_done` en el mismo jsonl. Al reanudar: se valida que los
+    marcadores sean del MISMO arbol del arnes y la misma semilla (si no, se aparta el fichero y se empieza de cero); se corta
+    el fichero tras el ultimo marcador (los registros de un bloque a medias se descartan y el bloque se repite entero) y los
+    registros de los bloques terminados se vuelven a sumar al agregador."""
+
+    def __init__(self, run_, wname, stage, seed, harness_sha):
+        self.path = os.path.join(run_.out_dir, f"{wname}.jsonl")
+        self.stage, self.seed, self.sha = stage, seed, harness_sha
+        self.done, self.records, self.muts, self.first = [], {}, {}, None
+        self.elapsed = 0.0
+        if not os.path.exists(self.path):
+            return
+        lines = open(self.path, encoding="utf-8").read().split("\n")
+        keep, pending, ok = 0, [], True
+        pos = 0
+        for i, l in enumerate(lines):
+            try:
+                r = json.loads(l) if l.strip() else None
+            except Exception:
+                break                                   # linea cortada: lo que sigue se descarta
+            if r is None:
+                continue
+            if r.get("kind") == "_unit_done":
+                if r.get("harness") != self.sha or r.get("seed") != self.seed or r.get("stage") != self.stage:
+                    ok = False; break
+                self.done.append(r["unit"]); self.records[r["unit"]] = pending; pending = []
+                if r.get("mut_result") is not None: self.muts[r["unit"].split(":", 1)[1]] = r["mut_result"]
+                self.first = self.first or r; self.elapsed += r.get("unit_elapsed_s", 0.0)
+                keep = i + 1
+            else:
+                pending.append(r)
+        if not ok:
+            os.replace(self.path, self.path + f".descartado_{int(time.time())}")
+            self.done, self.records, self.muts, self.first, self.elapsed = [], {}, {}, None, 0.0
+            _p(f"{stage}: marcadores de otro arbol/semilla; se empieza de cero (fichero apartado)")
+            return
+        open(self.path, "w", encoding="utf-8").write("".join(l + "\n" for l in lines[:keep]))
+        if self.done:
+            _p(f"{stage}: REANUDACION con {len(self.done)} bloques terminados; se descartan {len(pending)} registros de un bloque a medias")
+
+    def replay(self, agg):
+        for u in self.done:
+            if u.startswith(("det:", "race:")):
+                for r in self.records[u]:
+                    agg.add((r["scenario"], r["order"]), r)
+
+
 def _scen_stage(run_, prof, seed, stage, wname, extra, by_id, muts_def, workers=2):
     """Escenarios con ordenes A/B forzados (det_reps por orden), carrera libre (race_reps por escenario) y mutaciones que deben
-    ser detectadas (mut_reps por orden). v0.3.6 K-1/K-2 (kscen) y v0.3.7 reinscripcion (rscen) usan este mismo metodo."""
+    ser detectadas (mut_reps por orden). v0.3.6 K-1/K-2 (kscen) y v0.3.7 reinscripcion (rscen) usan este mismo metodo.
+    S2: reanudable por bloques (_ScenResume) y con parada limpia entre bloques al llegar a POCG_DEADLINE."""
     from . import ops as OPS
-    w = run_.writer(wname); agg = Agg(); off = run_.log.offset(); t0 = time.monotonic()
+    sha = harness.harness_version()["source_tree_sha256"]
+    rs = _ScenResume(run_, wname, stage, seed, sha)
+    w = run_.writer(wname); agg = Agg(); t0 = time.monotonic()
+    off = rs.first["log_off"] if rs.first else run_.log.offset()
+    rs.replay(agg)
+    def unit_done(unit, tu, mut_result=None):
+        w.write(dict(kind="_unit_done", stage=stage, unit=unit, harness=sha, seed=seed, log_off=off,
+                     unit_elapsed_s=time.monotonic() - tu, mut_result=mut_result, t=time.time()))
+    def gate(unit):
+        if unit in rs.done:
+            return False
+        if _deadline_passed():
+            raise StageIncomplete(f"{stage}: tiempo agotado antes del bloque {unit}")
+        return True
     rig = db.Rig(run_.schema)
     try:
         for scn in extra:
             if scn.race_only:
                 continue
+            if not gate(f"det:{scn.id}"):
+                continue
+            tu = time.monotonic()
             for order in "AB":
                 for it in range(prof.det_reps):
                     rec = det.run_det_iteration(rig, scn, order, it, t_max=config.T_MAX_HARNESS); rec["seed"] = seed; rec["kind"] = f"{stage}-det"
                     w.write(rec); agg.add((scn.id, order), rec)
             run_.truncate()
+            unit_done(f"det:{scn.id}", tu)
             _p(f"{stage} {scn.id} det: " + json.dumps({o: agg.summary().get(f"{scn.id}/{o}") for o in "AB"}))
     finally:
         rig.close()
     rigs = [db.Rig(run_.schema) for _ in range(workers)]; lk = threading.Lock()
     try:
         for scn in extra:
+            if not gate(f"race:{scn.id}"):
+                continue
+            tu = time.monotonic()
             def work(wi):
                 for it in range(wi, prof.race_reps, workers):
                     rec = det.run_race_iteration(rigs[wi], scn, it, seed); rec["kind"] = f"{stage}-race"
@@ -230,12 +310,16 @@ def _scen_stage(run_, prof, seed, stage, wname, extra, by_id, muts_def, workers=
             with ThreadPoolExecutor(workers) as ex:
                 list(ex.map(work, range(workers)))
             run_.truncate()
+            unit_done(f"race:{scn.id}", tu)
             _p(f"{stage} {scn.id} race: {agg.summary().get(scn.id + '/race')}")
     finally:
         for r in rigs: r.close()
-    rig = db.Rig(run_.schema); muts = {}
+    rig = db.Rig(run_.schema); muts = dict(rs.muts)
     try:
         for mname, m in muts_def.items():
+            if not gate(f"mut:{mname}"):
+                continue
+            tu = time.monotonic()
             res = {}
             OPS.LEGACY_BYID_FROM_READ = bool(m.get("legacy_byid"))
             OPS.LEGACY_ENROLL_AS_ENROLLED = bool(m.get("legacy_enroll"))
@@ -257,14 +341,16 @@ def _scen_stage(run_, prof, seed, stage, wname, extra, by_id, muts_def, workers=
                 OPS.LEGACY_ENROLL_AS_ENROLLED = False
             req = {sid: any(res[f"{sid}/{o}"]["detected"] > 0 for o in "AB") for sid in m["required"]}
             muts[mname] = dict(required=req, cells=res, all_required_detected=all(req.values()))
+            run_.truncate()
+            unit_done(f"mut:{mname}", tu, mut_result=muts[mname])
             _p(f"{stage} mutacion {mname}: " + " ".join(f"{k}={v['detected']}/{v['n']}" for k, v in res.items()))
         run_.truncate()
     finally:
         rig.close()
     return dict(stage=stage, reps_per_order=prof.det_reps, race_reps=prof.race_reps, mut_reps=prof.mut_reps,
                 race_only=[s.id for s in extra if s.race_only],
-                cells=agg.summary(), totals=_count_status(agg.cells), mutations=muts,
-                elapsed_s=time.monotonic() - t0, log_window=(off, run_.log.offset()),
+                cells=agg.summary(), totals=_count_status(agg.cells), mutations={k: muts[k] for k in muts_def if k in muts},
+                elapsed_s=rs.elapsed + (time.monotonic() - t0), resumed_units=len(rs.done), log_window=(off, run_.log.offset()),
                 server_log_deadlocks=run_.log.count_deadlocks(off), server_log_lock_timeouts=run_.log.count_lock_timeouts(off))
 
 

@@ -50,9 +50,12 @@ def cmd_run(a):
         json.dump(env, open(os.path.join(out, "environment.json"), "w"), indent=1, ensure_ascii=False)
         print(f"== PoC-G perfil={prof.name} pasada={pn} seed={seed} lock_mech={a.lock_mech} -> {out}\n   {env['select_version']}", flush=True)
         run_.setup_schema()
-        t0 = time.monotonic()
+        t0 = time.monotonic(); stopped = None
         try:
             for name, fn in stages.STAGES:
+                if not stopped and os.environ.get("POCG_DEADLINE") and name not in summaries and (not a.stages or name in a.stages) \
+                        and time.time() >= float(os.environ["POCG_DEADLINE"]):
+                    print(f"-- etapa {name}: tiempo agotado; no se empieza (se reanudara)", flush=True); stopped = name; break
                 if a.stages and name not in a.stages: continue
                 if name in summaries and not a.force:
                     print(f"-- etapa {name}: ya ejecutada (se reutiliza)", flush=True); continue
@@ -60,6 +63,10 @@ def cmd_run(a):
                 v13_ini = _v13_audit(run_.schema)          # v0.3.8 DR7-1: V13-INI, la etapa debe empezar limpia
                 try:
                     s = fn(run_, prof, seed)
+                except stages.StageIncomplete as e:      # S2: tiempo agotado entre bloques; se reanuda en el siguiente trabajo
+                    print(f"   etapa {name} INCOMPLETA (se reanudara): {e}", flush=True)
+                    stopped = name
+                    break
                 except Exception:
                     s = dict(stage=name, harness_error=traceback.format_exc()[-2000:]); print(s["harness_error"], flush=True)
                 v13_end = _v13_audit(run_.schema)          # V13-AUDIT al final (las etapas que inyectan, limpian antes)
