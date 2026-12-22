@@ -101,6 +101,10 @@ def _inject_supabase(schema, statements, log=None):
         if c.execute("SELECT current_user").fetchone()[0] != "pocg_owner":
             raise RuntimeError("ARNES INVALIDO: inyeccion Supabase sin pocg_owner")
         with c.transaction():
+            # El pooler reutiliza backends: pg_stat_xact_* puede traer contadores aun no volcados de otro cliente del mismo
+            # backend (visto en el smoke s2 v1). Se toma una linea base al empezar y se compara el incremento.
+            base = {r[0]: r[1] + r[2] for r in c.execute(
+                "SELECT relname, n_tup_ins, n_tup_upd FROM pg_stat_xact_user_tables WHERE schemaname = %s", (schema,))}
             for t in tables:
                 c.execute(f'ALTER TABLE "{t}" DISABLE TRIGGER USER')
             expected = {}
@@ -110,9 +114,9 @@ def _inject_supabase(schema, statements, log=None):
                     raise RuntimeError(f"ARNES INVALIDO: inyeccion en {table} escribio {cur.rowcount} filas, se esperaban {n}")
                 expected[table] = expected.get(table, 0) + n
                 rec["rows"].append({"table": table, "sql": sql, "params": [str(p) for p in params]})
-            seen = {r[0]: r[1] + r[2] for r in c.execute(
-                "SELECT relname, n_tup_ins, n_tup_upd FROM pg_stat_xact_user_tables WHERE schemaname = %s", (schema,))
-                if r[1] + r[2] > 0}
+            seen = {r[0]: r[1] + r[2] - base.get(r[0], 0) for r in c.execute(
+                "SELECT relname, n_tup_ins, n_tup_upd FROM pg_stat_xact_user_tables WHERE schemaname = %s", (schema,))}
+            seen = {k: v for k, v in seen.items() if v > 0}
             for t in tables:
                 c.execute(f'ALTER TABLE "{t}" ENABLE TRIGGER USER')
             if seen != expected:

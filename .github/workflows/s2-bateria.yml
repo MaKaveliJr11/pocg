@@ -24,6 +24,6 @@ jobs:
           PGPASSWORD: ${{ secrets.POCG_DB_PASSWORD }}
         run: |
           test -n "$PGPASSWORD" || { echo "FALTA el secreto POCG_DB_PASSWORD"; exit 1; }
-          export PGBIN=$(dirname "$(readlink -f "$(command -v pgbench)")")
+          export PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1); test -x "$PGBIN/pgbench" || { echo "sin pgbench en $PGBIN"; exit 1; }
           echo "PGBIN=$PGBIN"; nproc
           bash ci/s2_bateria.sh
