@@ -126,6 +126,22 @@ if host:
                 except Exception: pass
         return {"maximo_abiertas": n, "limite_probado": 150, "error_al_pasar": fallo}
 
+    @check("reutilizacion_de_backend")
+    def _():
+        # Deja un rol y parametros de sesion "sucios", cierra, y mira si conexiones nuevas los heredan.
+        d = psycopg.connect(dsn(host), password=PW, autocommit=True)
+        dpid = d.execute("select pg_backend_pid()").fetchone()[0]
+        d.execute("SET ROLE pocg_app"); d.execute("select set_config('pocg.guard','on',false)"); d.execute("SET lock_timeout = 1234")
+        d.close()
+        obs = []
+        for i in range(20):
+            with psycopg.connect(dsn(host), password=PW, autocommit=True) as c:
+                r = c.execute("select pg_backend_pid(), current_user, coalesce(current_setting('pocg.guard', true),''), current_setting('lock_timeout')").fetchone()
+                obs.append({"pid": r[0], "current_user": r[1], "guard": r[2], "lock_timeout": r[3]})
+        same = [o for o in obs if o["pid"] == dpid]
+        leaked = [o for o in obs if o["current_user"] != "pocg_ci" or o["guard"] == "on" or o["lock_timeout"] == "1234ms"]
+        return {"pid_sucio": dpid, "reusos_del_mismo_backend": len(same), "herencias_detectadas": len(leaked), "muestra": obs[:5], "fugas": leaked[:5]}
+
     @check("pgbench_disponible")
     def _():
         import shutil, subprocess
