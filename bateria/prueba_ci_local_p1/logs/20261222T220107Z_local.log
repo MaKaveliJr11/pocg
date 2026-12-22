@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/claude/pocg/pocg/__main__.py", line 2, in <module>
+    from . import config, harness, stages, verdict, ops
+  File "/home/claude/pocg/pocg/harness.py", line 4, in <module>
+    import psycopg
+ModuleNotFoundError: No module named 'psycopg'
+rc=1 etapas 0->0 de 2, bloques 0->0
