@@ -1,0 +1,37 @@
+name: S2 paso 0 - conexion a Supabase
+on:
+  workflow_dispatch:
+  push:
+    branches: [v038-impl]
+    paths: [".github/workflows/s2-conexion.yml", "tools/s2_conn_check.py", "ci/disparo_conexion.txt"]
+permissions:
+  contents: write
+concurrency: { group: s2, cancel-in-progress: false }
+jobs:
+  conexion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - run: pip install -q -r requirements.txt
+      - name: Comprobacion
+        env:
+          POCG_PROJECT_REF: jtcozokrgvevddbfxttm
+          POCG_DB_PASSWORD: ${{ secrets.POCG_DB_PASSWORD }}
+        run: |
+          test -n "$POCG_DB_PASSWORD" || { echo "FALTA el secreto POCG_DB_PASSWORD"; echo '{"todo_ok":false,"error":"falta secreto"}' > s2_conn_check.json; exit 0; }
+          python tools/s2_conn_check.py s2_conn_check.json || true
+      - name: Publicar resultado en la rama s2-resultados
+        run: |
+          D=resultados/conexion/$(date -u +%Y%m%dT%H%M%SZ)_${GITHUB_SHA::7}
+          git config user.name "pocg-ci"; git config user.email "pocg-ci@users.noreply.github.com"
+          cp s2_conn_check.json /tmp/r.json
+          git fetch origin s2-resultados 2>/dev/null && git checkout -B s2-resultados origin/s2-resultados || git checkout --orphan s2-resultados
+          git rm -rq --cached . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name resultados -exec rm -rf {} +
+          mkdir -p "$D" && cp /tmp/r.json "$D/s2_conn_check.json"
+          echo "run_id=$GITHUB_RUN_ID sha=$GITHUB_SHA runner=$RUNNER_NAME" > "$D/run.txt"
+          git add resultados && git commit -qm "conexion $D" && git push origin s2-resultados
