@@ -114,7 +114,7 @@ if host:
     def _():
         cs = []; fallo = ""
         try:
-            for i in range(80):
+            for i in range(150):
                 try:
                     c = conn(host, "pocg_app", app=f"s2-n{i}"); c.execute("select 1"); cs.append(c)
                 except Exception as e:
@@ -124,7 +124,7 @@ if host:
             for c in cs:
                 try: c.close()
                 except Exception: pass
-        return {"maximo_abiertas": n, "limite_probado": 80, "error_al_pasar": fallo}
+        return {"maximo_abiertas": n, "limite_probado": 150, "error_al_pasar": fallo}
 
     @check("pgbench_disponible")
     def _():
