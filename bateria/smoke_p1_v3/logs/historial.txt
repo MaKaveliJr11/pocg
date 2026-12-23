@@ -1,0 +1,1 @@
+plan: PROFILE=smoke PASS=1 STAGES='behaviors coverage deadlock mutations deterministic kscen rscen pscen vscen integrity temporal int19 a1reg race mix starvation cost' rc=124 sha=78ae9d97592c317b2d44706f089c91d57d07da54 run=51180060110
