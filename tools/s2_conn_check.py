@@ -149,6 +149,12 @@ if host:
         v = subprocess.run([p, "--version"], capture_output=True, text=True).stdout.strip() if p else ""
         return {"ruta": p or "", "version": v}
 
+try:
+    import urllib.request
+    j = json.loads(urllib.request.urlopen("https://ipinfo.io/json", timeout=10).read().decode())
+    res["runner_ubicacion"] = {k: j.get(k) for k in ("city", "region", "country", "org")}
+except Exception as e:
+    res["runner_ubicacion"] = {"error": str(e)[:100]}
 res["t_fin"] = time.time()
 res["todo_ok"] = bool(host) and all(v["ok"] for v in res["checks"].values())
 json.dump(res, open(OUT, "w"), indent=1, ensure_ascii=False)
