@@ -45,8 +45,13 @@ def foreign_stages(S, current):
             continue
         if h.get("git_dirty"):
             out[k] = "evidencia de un arbol de trabajo sucio"
-        elif h.get("git_commit") != current.get("git_commit") or h.get("source_tree_sha256") != current.get("source_tree_sha256"):
-            out[k] = f"evidencia del commit {str(h.get('git_commit'))[:10]}, no del commit probado {str(current.get('git_commit'))[:10]}"
+        elif h.get("source_tree_sha256") != current.get("source_tree_sha256"):
+            out[k] = f"evidencia de otro arbol del arnes (commit {str(h.get('git_commit'))[:10]}), no del probado {str(current.get('git_commit'))[:10]}"
+        elif v.get("reused_from") and h.get("git_commit") != current.get("git_commit"):
+            out[k] = f"etapa conservada del commit {str(h.get('git_commit'))[:10]}, no del commit probado {str(current.get('git_commit'))[:10]}"
+        # S2 (2026-12-23): una etapa ejecutada en esta misma carpeta por un trabajo anterior (bateria por trozos) con el MISMO
+        # arbol del arnes (pocg/, sql/, scripts/) es evidencia del codigo probado aunque el commit difiera (p. ej. un cambio solo
+        # en ci/ o docs/ entre trozos). El commit de cada etapa queda registrado en su resumen y en la tabla de procedencia.
     return out
 
 
