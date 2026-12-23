@@ -219,6 +219,29 @@ def _drain(admin):
     _wait(lambda: admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0] == 0, 30, "drenar carga")
 
 
+def _free_pooled(rec=None, max_backends=14, timeout=120):
+    """S2 (Supabase): tras una celda en modo sesion, el pooler deja abiertos e inactivos los backends de los clientes que se
+    desconectaron (application_name = 'Supavisor', sin cliente). En modo transaccion, esos backends mas los del nuevo pool
+    superan el limite de la base (53) y PostgreSQL rechaza conexiones (visto en starv_check_pool44, E8a W=128). Antes de cada
+    celda se terminan SOLO esos backends inactivos sin cliente y se espera a que el total del usuario de conexion baje."""
+    if config.TARGET != "supabase":
+        return
+    t0 = time.monotonic(); killed = 0
+    with db.connect("public", "starv-free", 5000, role="observer") as o:
+        while True:
+            killed += sum(1 for r in o.execute(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = %s AND state = 'idle' "
+                "AND application_name = 'Supavisor'", (config.SUPA_LOGIN,)).fetchall() if r[0])
+            n = o.execute("SELECT count(*) FROM pg_stat_activity WHERE usename = %s", (config.SUPA_LOGIN,)).fetchone()[0]
+            if n <= max_backends:
+                break
+            if time.monotonic() - t0 > timeout:
+                raise RuntimeError(f"timeout esperando: liberar conexiones del pooler (quedan {n})")
+            time.sleep(1)
+    if rec is not None:
+        rec["pooled_backends_freed"] = killed
+
+
 def _wait(fn, timeout, what):
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
@@ -266,6 +289,7 @@ def run_e8a(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
             E = F.add_enrollment(admin, x, x.S1, x.K1, "active")
         script_f1 = _f1_script(x.org, x.S1, x.K1, x.T1, E)
         script_poll = _poll_script(x.org, x.S1, x.K1)
+        _free_pooled(rec)
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"e8a_W{W}", W=W)
         _wait(lambda: load.alive() and admin.execute("SELECT count(*) FROM help_turns").fetchone()[0] > 20, 60, "carga F1 activa")
         rec["load_active_backends"] = admin.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name='pocg_load'").fetchone()[0]
@@ -337,6 +361,7 @@ def run_c3(run_, W, attempts, writer, outdir, t_max=config.T_MAX_STARVATION):
             admin.execute("INSERT INTO cur_target VALUES (%s)", (classes[0],))
         script_f1 = _f1_script(x.org, dynamic=True, W=W)
         script_poll = _poll_script(x.org, dynamic=True, W=W)
+        _free_pooled(rec)
         load = Load(run_.schema, [("f1", script_f1, W, 2), ("poll", script_poll, 4, 1)], outdir, f"c3_W{W}", W=W)
         rec["load_started"] = True
         s = db.Session(run_.schema, "T1", 60000, guard=False)   # sin guardia: no altera la medicion de tiempos
