@@ -12,7 +12,7 @@ source ci/s2_plan.env
 RESUMABLE="kscen rscen pscen vscen"
 # Latencia: si el runner cayo lejos de us-east-1, relanzar el trabajo para obtener otro (no cambia ninguna prueba).
 LAT_MAX_MS=${LAT_MAX_MS:-12}; RETRY=${RETRY:-0}; MAX_RETRY=${MAX_RETRY:-25}
-read LAT LOC < <(python3 ci/s2_latency.py)
+read LAT LOC < <(PYTHONPATH=. python3 ci/s2_latency.py || echo "999 error_midiendo")
 echo "latencia p50=${LAT} ms ubicacion=${LOC} (intento ${RETRY})"
 if [ "${AUTO_CHAIN:-0}" = "1" ] && python3 -c "import sys; sys.exit(0 if float('$LAT') > $LAT_MAX_MS else 1)" && [ "$RETRY" -lt "$MAX_RETRY" ]; then
   echo "runner lejano: se relanza (RETRY=$((RETRY+1)))"
