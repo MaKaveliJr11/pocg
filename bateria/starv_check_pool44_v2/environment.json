@@ -1,0 +1,46 @@
+{
+ "select_version": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+ "show": {
+  "server_version": "17.12",
+  "default_transaction_isolation": "read committed",
+  "log_lock_waits": "on",
+  "deadlock_timeout": "1s",
+  "track_commit_timestamp": "on",
+  "log_line_prefix": "%h %m [%p] %q%u@%d ",
+  "lock_timeout": "0",
+  "max_connections": "60",
+  "fsync": "on",
+  "synchronous_commit": "on",
+  "full_page_writes": "on",
+  "shared_buffers": "224MB",
+  "port": "5432"
+ },
+ "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+ "python": "3.12.16",
+ "psycopg": "3.2.3",
+ "libpq": 170000,
+ "schema_sha256": "5cd88bf07b7e733b3534f7a1c798c5c56388428195e2ea5d42f45ffc6436f2d5",
+ "harness": {
+  "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+  "git_commit": "65146e5ceaab86034ebf0e82b1b22a6b1feec63c",
+  "git_dirty": false
+ },
+ "seeds": {
+  "pass": 1,
+  "seed": 1001
+ },
+ "profile": "smoke",
+ "datetime_utc": "2026-12-23T21:37:24.851424+00:00",
+ "executed_by": "runner (sesion automatizada de Claude en contenedor de nube; revisar y firmar por la persona responsable)",
+ "target": "SUPABASE pocg-pruebas via pooler Supavisor (S2; ver evidence/v038_supabase_s2)",
+ "supabase": {
+  "host": "aws-2-us-east-1.pooler.supabase.com",
+  "ref": "jtcozokrgvevddbfxttm",
+  "login": "pocg_ci",
+  "txn_pooler_starv_ws": [
+   128
+  ]
+ },
+ "cpus": 4,
+ "lock_mech": "advisory"
+}
