@@ -1,0 +1,157 @@
+{
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 20,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.17778735199999574,
+     "p99": 0.223805942999995,
+     "max": 0.223805942999995
+    },
+    "max_s": 0.223805942999995,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 20
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.08135035900001242,
+     "p99": 0.11494700699999783,
+     "max": 0.11494700699999783
+    },
+    "max_s": 0.11494700699999783,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.47065645499999675,
+     "p99": 0.7397071239999917,
+     "max": 0.7397071239999917
+    },
+    "max_s": 0.7397071239999917,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 20
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.07360198700000353,
+     "p99": 0.10643360500000654,
+     "max": 0.10643360500000654
+    },
+    "max_s": 0.10643360500000654,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "INCONCLUSIVE",
+    "attempts": null,
+    "attempts_planned": 20,
+    "over_tmax": null,
+    "pct_under_tmax": null,
+    "wait_s": null,
+    "max_s": null,
+    "failures": [],
+    "inconclusive": [
+     "RuntimeError: timeout esperando: carga F1 activa"
+    ],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": null
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 20,
+    "attempts_planned": 20,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 20,
+     "p50": 0.08931724300001065,
+     "p99": 0.2759485960000063,
+     "max": 0.2759485960000063
+    },
+    "max_s": 0.2759485960000063,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 20
+    }
+   }
+  ],
+  "log_window": [
+   60,
+   60
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 111.903632286,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "3671504101adbcd903a8fe8ebaf71e2737b42892228f473cb0a843a0ff914500",
+   "git_commit": "d93a4153fc2388716b0153769fe12d96462eca26",
+   "git_dirty": false
+  },
+  "seed": 1001
+ }
+}
