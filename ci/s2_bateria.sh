@@ -10,6 +10,15 @@ set -uo pipefail
 source ci/s2_plan.env
 : "${PROFILE:?}"; TIME_LIMIT_MIN=${TIME_LIMIT_MIN:-330}; CHAIN=${CHAIN:-0}; MAX_CHAIN=${MAX_CHAIN:-30}
 RESUMABLE="kscen rscen pscen vscen"
+# Latencia: si el runner cayo lejos de us-east-1, relanzar el trabajo para obtener otro (no cambia ninguna prueba).
+LAT_MAX_MS=${LAT_MAX_MS:-12}; RETRY=${RETRY:-0}; MAX_RETRY=${MAX_RETRY:-25}
+read LAT LOC < <(python3 ci/s2_latency.py)
+echo "latencia p50=${LAT} ms ubicacion=${LOC} (intento ${RETRY})"
+if [ "${AUTO_CHAIN:-0}" = "1" ] && python3 -c "import sys; sys.exit(0 if float('$LAT') > $LAT_MAX_MS else 1)" && [ "$RETRY" -lt "$MAX_RETRY" ]; then
+  echo "runner lejano: se relanza (RETRY=$((RETRY+1)))"
+  gh workflow run s2-bateria.yml --ref "${GITHUB_REF_NAME:-v038-impl}" -f chain=$CHAIN -f retry=$((RETRY+1))
+  exit 0
+fi
 mkdir -p results/s2
 git fetch -q origin s2-resultados 2>/dev/null || true
 
@@ -88,7 +97,7 @@ for try in 1 2 3; do
   fi
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   cp /tmp/run.log "$W/$D/logs/${stamp}_${GITHUB_RUN_ID:-local}.log"
-  echo "$stamp CHAIN=$CHAIN PROFILE=$PROFILE PASS=$PASS rc=$rc etapas $n0->$n1/$tot bloques $u0->$u1 sha=${GITHUB_SHA:-?} run=${GITHUB_RUN_ID:-?}" >> "$W/$D/logs/historial.txt"
+  echo "$stamp CHAIN=$CHAIN RETRY=$RETRY lat=${LAT}ms loc=$LOC PROFILE=$PROFILE PASS=$PASS rc=$rc etapas $n0->$n1/$tot bloques $u0->$u1 sha=${GITHUB_SHA:-?} run=${GITHUB_RUN_ID:-?}" >> "$W/$D/logs/historial.txt"
   (cd $W && git add -A "$D" && git commit -qm "bateria $OUT CHAIN=$CHAIN rc=$rc etapas $n1/$tot" && git push -q origin HEAD:s2-resultados) && break
   sleep 15
 done
@@ -99,7 +108,7 @@ if [ "${AUTO_CHAIN:-0}" = "1" ]; then
   if [ "$n1" -lt "$tot" ]; then more=1
   elif [ -n "${PASSES:-}" ]; then for pn in $PASSES; do [ "$pn" -gt "$PASS" ] && more=1; done; fi
   if [ "$more" = 1 ] && [ "$CHAIN" -lt "$MAX_CHAIN" ] && { [ "$n1" -gt "$n0" ] || [ "$u1" -gt "$u0" ] || [ "$n1" -eq "$tot" ]; }; then
-    echo "encadenando: CHAIN=$((CHAIN+1))"; gh workflow run s2-bateria.yml --ref "${GITHUB_REF_NAME:-v038-impl}" -f chain=$((CHAIN+1))
+    echo "encadenando: CHAIN=$((CHAIN+1))"; gh workflow run s2-bateria.yml --ref "${GITHUB_REF_NAME:-v038-impl}" -f chain=$((CHAIN+1)) -f retry=0
   else
     echo "sin encadenar (more=$more CHAIN=$CHAIN progreso etapas $n0->$n1 bloques $u0->$u1)"
   fi

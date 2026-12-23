@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       chain: { description: "numero de trozo encadenado", required: false, default: "0" }
+      retry: { description: "intentos de conseguir un runner cercano", required: false, default: "0" }
   push:
     branches: [v038-impl]
     paths: ["ci/s2_plan.env"]
@@ -27,6 +28,7 @@ jobs:
           PGPASSWORD: ${{ secrets.POCG_DB_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
           CHAIN: ${{ inputs.chain || '0' }}
+          RETRY: ${{ inputs.retry || '0' }}
         run: |
           test -n "$PGPASSWORD" || { echo "FALTA el secreto POCG_DB_PASSWORD"; exit 1; }
           export PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1); test -x "$PGBIN/pgbench" || { echo "sin pgbench en $PGBIN"; exit 1; }
