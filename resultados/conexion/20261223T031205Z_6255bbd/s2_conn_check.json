@@ -1,0 +1,130 @@
+{
+ "t_inicio": 1797995485.1819706,
+ "ref": "jtcozokrgvevddbfxttm",
+ "intentos_host": [
+  {
+   "host": "aws-2-us-east-1.pooler.supabase.com",
+   "ok": true,
+   "version": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+   "current_user": "pocg_ci",
+   "session_user": "pocg_ci"
+  }
+ ],
+ "checks": {
+  "roles": {
+   "ok": true,
+   "detalle": {
+    "pocg_app": {
+     "current_user": "pocg_app",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_fixture": {
+     "current_user": "pocg_fixture",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_inject": {
+     "current_user": "pocg_inject",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_observer": {
+     "current_user": "pocg_observer",
+     "session_user": "pocg_ci",
+     "ok": true
+    },
+    "pocg_owner": {
+     "current_user": "pocg_owner",
+     "session_user": "pocg_ci",
+     "ok": true
+    }
+   }
+  },
+  "aviso_exclusion_y_guardia": {
+   "ok": true,
+   "pocg_has_key_ve_su_bloqueo": true,
+   "b_mientras_a_tiene": false,
+   "b_tras_commit": true,
+   "pids_distintos": true
+  },
+  "observador_ve_bloqueo_y_termina": {
+   "ok": true,
+   "segundos_hasta_ver_bloqueo": 0.0848,
+   "terminado": true,
+   "error_en_waiter": "OperationalError: consuming input failed: terminating connection due to administrator command\nSSL connection has been closed unexpectedly"
+  },
+  "latencia_ida_vuelta": {
+   "ok": true,
+   "ms_p50": 32.81,
+   "ms_p95": 33.24,
+   "ms_max": 65.55
+  },
+  "conexiones_simultaneas": {
+   "ok": true,
+   "maximo_abiertas": 48,
+   "limite_probado": 150,
+   "error_al_pasar": "OperationalError: connection failed: connection to server at \"34.192.245.168\", port 5432 failed: FATAL:  (EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 48"
+  },
+  "reutilizacion_de_backend": {
+   "ok": true,
+   "pid_sucio": 50450,
+   "reusos_del_mismo_backend": 20,
+   "herencias_detectadas": 0,
+   "muestra": [
+    {
+     "pid": 50450,
+     "current_user": "pocg_ci",
+     "guard": "",
+     "lock_timeout": "0"
+    },
+    {
+     "pid": 50450,
+     "current_user": "pocg_ci",
+     "guard": "",
+     "lock_timeout": "0"
+    },
+    {
+     "pid": 50450,
+     "current_user": "pocg_ci",
+     "guard": "",
+     "lock_timeout": "0"
+    },
+    {
+     "pid": 50450,
+     "current_user": "pocg_ci",
+     "guard": "",
+     "lock_timeout": "0"
+    },
+    {
+     "pid": 50450,
+     "current_user": "pocg_ci",
+     "guard": "",
+     "lock_timeout": "0"
+    }
+   ],
+   "fugas": []
+  },
+  "pgbench_disponible": {
+   "ok": true,
+   "ruta": "/usr/bin/pgbench",
+   "version": "pgbench (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)"
+  }
+ },
+ "errores": [],
+ "host": "aws-2-us-east-1.pooler.supabase.com",
+ "pid_cliente_vs_servidor": {
+  "cliente_a": 163495616,
+  "servidor_a": 50404,
+  "cliente_b": 252469364,
+  "servidor_b": 50402
+ },
+ "runner_ubicacion": {
+  "city": "Des Moines",
+  "region": "Iowa",
+  "country": "US",
+  "org": "AS8075 Microsoft Corporation"
+ },
+ "t_fin": 1797995525.7927365,
+ "todo_ok": true
+}
