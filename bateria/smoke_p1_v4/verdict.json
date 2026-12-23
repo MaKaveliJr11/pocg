@@ -17,8 +17,12 @@
    "detail": "observado 220/220"
   },
   "C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales": {
-   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
-   "detail": "40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: deterministas incompletas o no ejecutadas; carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; inanicion no ejecutada"
+   "status": "INCONCLUSO",
+   "inconclusive": [
+    "STARV-E8a W=128 inconclusa",
+    "STARV-C3 W=128 inconclusa"
+   ],
+   "detail": "40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: deterministas incompletas o no ejecutadas; carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; STARV-E8a W=8: 20/20 intentos ejecutados; STARV-C3 W=8: 20/20 intentos ejecutados; STARV-E8a W=32: 20/20 intentos ejecutados; STARV-C3 W=32: 20/20 intentos ejecutados; STARV-E8a W=128: None/20 intentos ejecutados; STARV-C3 W=128: None/20 intentos ejecutados"
   },
   "C9-4 0 errores 55P03 en deterministas": {
    "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
@@ -29,16 +33,20 @@
    "detail": "discrepancias=0"
   },
   "C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "{\"INT-19-corruption-a\": \"PASS\", \"INT-19-corruption-b\": \"PASS\", \"INT-19-corruption-c\": \"PASS\", \"INT-19-corruption-d\": \"PASS\", \"INT-19-corruption-e\": \"PASS\"}"
   },
   "C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "INCONCLUSO",
+   "inconclusive": [
+    "STARV-E8a W=128",
+    "STARV-C3 W=128"
+   ],
+   "detail": "STARV-E8a W=8: 20/20 intentos, bajo T_max=100.00%, max=0.22s; STARV-C3 W=8: 20/20 intentos, bajo T_max=100.00%, max=0.21s; STARV-E8a W=32: 20/20 intentos, bajo T_max=100.00%, max=0.60s; STARV-C3 W=32: 20/20 intentos, bajo T_max=100.00%, max=0.15s"
   },
   "Mezcla de operaciones (C.10): 2 ejecuciones": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "run0: operaciones de aplicacion=3028 (omitidas SKIP=53) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0} J-expire: 3 ejecuciones del job, 0 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=0; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0}; run1: operaciones de aplicacion=3492 (omitidas SKIP=52) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0} J-expire: 3 ejecuciones del job, 0 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=0; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0}"
   },
   "V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura)": {
    "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
@@ -77,21 +85,21 @@
    "detail": "339 casos x 10; todos PASS"
   },
   "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "T-P2-1 turno vence durante la espera: 10/10; T-P2-2 turno vigente al comprobar: 10/10; T-P2-3 frontera expires_at = t: 10/10; T-C6-1 codigo vence durante la espera: 10/10; T-F1-1 la espera de F1 no consume vigencia: 10/10; T-INV-1 invitacion vence durante la espera: 10/10"
   },
   "V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
+   "detail": "{\"A1-R1 int19 -> mix\": \"PASS\", \"A1-R2 corrupciones dejadas -> stage_mix trunca\": \"PASS\", \"A1-R3 control negativo sin truncar -> INVALID_HARNESS\": \"PASS\", \"A1-R4 CLI int19 mix con race reutilizada (mismo commit)\": \"PASS\"}"
   },
   "V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1)": {
    "status": "SIN FALLOS EN LA MUESTRA (no es aprobacion)",
-   "detail": "10 etapas auditadas; con V13 rota: ninguna"
+   "detail": "17 etapas auditadas; con V13 rota: ninguna"
   }
  },
  "overall": "INCONCLUSA (hay criterios inconclusos o no ejecutados)",
  "foreign_stages": {},
  "tested_commit": "6de1b3e45c5c70036c49da667454e659b1fd1c01",
  "lock_mech": "advisory",
- "wall_clock_s": 17752.957237349998
+ "wall_clock_s": 678.238962812
 }
