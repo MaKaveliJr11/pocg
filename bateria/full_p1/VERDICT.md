@@ -17,7 +17,7 @@ _Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
 | rscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
 | pscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
 
-Commit probado: `c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd`
+Commit probado: `ee41f2ee32b807303ef95817154a485ae1b8bce9`
 
 ## Validez del arnes
 

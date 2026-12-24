@@ -91,7 +91,7 @@
  },
  "overall": "INCONCLUSA (hay criterios inconclusos o no ejecutados)",
  "foreign_stages": {},
- "tested_commit": "c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd",
+ "tested_commit": "ee41f2ee32b807303ef95817154a485ae1b8bce9",
  "lock_mech": "advisory",
- "wall_clock_s": 17918.828825113
+ "wall_clock_s": 17440.68730433
 }

@@ -1,0 +1,67 @@
+== PoC-G perfil=full pasada=1 seed=1001 lock_mech=advisory -> results/s2/full_p1
+   PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+-- etapa behaviors: ya ejecutada (se reutiliza)
+-- etapa coverage: ya ejecutada (se reutiliza)
+-- etapa deadlock: ya ejecutada (se reutiliza)
+-- etapa mutations: ya ejecutada (se reutiliza)
+-- etapa deterministic: ya ejecutada (se reutiliza)
+-- etapa kscen: ya ejecutada (se reutiliza)
+-- etapa rscen: ya ejecutada (se reutiliza)
+-- etapa pscen: ya ejecutada (se reutiliza)
+-- etapa vscen
+[12:42:28] vscen: REANUDACION con 32 bloques terminados; se descartan 0 registros de un bloque a medias
+[13:01:27] vscen T-MODE-4 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | CODE_INVALID': 9798, 'OK | OK': 202}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[13:19:41] vscen T-ORG-C6 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | CODE_INVALID': 9790, 'OK | OK': 210}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[13:39:27] vscen R-C6-AUTO-C8 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ALREADY_ENROLLED': 9975, 'OK | ALREADY_PENDING': 25}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[14:01:21] vscen R-C6-C8 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 10000}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[14:22:40] vscen R-C6-M1 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'CREATED | OK': 9938, 'ALREADY_MEMBER | OK': 62}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[14:48:05] vscen T-ACT-C6 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 9491, 'OK | CODE_INVALID': 509}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[15:18:22] vscen P-B7-C6 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 9484, 'OK | CODE_INVALID': 516}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[15:40:45] vscen T-ACT-B3 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 3060, 'OK | INVITATION_INVALID': 6940}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[16:03:40] vscen T-CAP-1 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ENTITLEMENT_LIMIT': 9917, 'ENTITLEMENT_LIMIT | OK': 83}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[16:24:53] vscen T-CAP-2 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ENTITLEMENT_LIMIT': 9980, 'ENTITLEMENT_LIMIT | OK': 20}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[16:46:52] vscen T-CAP-3 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ENTITLEMENT_LIMIT | OK': 12, 'OK | ENTITLEMENT_LIMIT': 9988}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[17:10:52] vscen T-CAP-4 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ENTITLEMENT_LIMIT': 9931, 'ENTITLEMENT_LIMIT | OK': 69}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[17:33:07] vscen T-PACK-1 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 9989, 'OK | ENTITLEMENT_LIMIT': 11}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+   etapa vscen INCOMPLETA (se reanudara): vscen: tiempo agotado antes del bloque race:T-PACK-2
+# Veredicto PoC-G (perfil `full`, mecanismo `advisory`)
+
+**Global:** INCONCLUSA (hay criterios inconclusos o no ejecutados)
+
+_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
+
+Commit probado: `ee41f2ee32b807303ef95817154a485ae1b8bce9`
+
+## Validez del arnes
+
+- C1_comportamientos: **OK**
+- deadlock_deliberado_40P01: **OK**
+- mutacion_E8a_sin_R3: **OK**
+- mutacion_E8a_sin_R4: **OK**
+
+## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)
+
+| Criterio | Estado | Detalle |
+|---|---|---|
+| C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | iteraciones con violacion=0 |
+| C9-2 bloqueo esperado observado en el 100% de deterministas | **APROBADO (local)** | observado 4400/4400 |
+| C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; inanicion no ejecutada |
+| C9-4 0 errores 55P03 en deterministas | **APROBADO (local)** | 55P03=0 |
+| C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas) | **APROBADO (local)** | discrepancias=0 |
+| C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos | **NO EJECUTADO** |  |
+| C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s | **NO EJECUTADO** |  |
+| Mezcla de operaciones (C.10): 2 ejecuciones | **NO EJECUTADO** |  |
+| V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura) | **APROBADO (local)** | auditoria completa 87/87; omisiones detectadas 324/324; guardia 240/240 esperadas |
+| V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion) | **APROBADO (local)** | 9/9; un bloqueo tomado dentro de una subtransaccion que se deshace (SAVEPOINT/EXCEPTION) SE LIBERA: las funciones reales deben tomar los bloqueos fuera de bloques EXCEPTION |
+| V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **APROBADO (local)** | escenarios {'CON-39-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}, 'CON-37a-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}}; COL-4 {'reps': 1000, 'deadlocks': 0} |
+| V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **APROBADO (local)** | celdas={'K1-NF/A': (200, 200), 'K1-NF/B': (200, 200), 'K1-NF/race': (10000, 10000)}; mutaciones detectadas={'MUT-K1_byid_por_lectura': True} |
+| V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **APROBADO (local)** | celdas={'K2-1/A': (200, 200), 'K2-1/B': (200, 200), 'K2-1b/A': (200, 200), 'K2-1b/B': (200, 200), 'K2-2/A': (200, 200), 'K2-2/B': (200, 200), 'K2-1/race': (10000, 10000), 'K2-1b/race': (10000, 10000), 'K2-2/race': (10000, 10000)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True} |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **APROBADO (local)** | celdas={'R-UN-C7/A': (200, 200), 'R-UN-C7/B': (200, 200), 'R-UN-C6/A': (200, 200), 'R-UN-C6/B': (200, 200), 'R-UN-B3/A': (200, 200), 'R-UN-B3/B': (200, 200), 'R-UN-B7/A': (200, 200), 'R-UN-B7/B': (200, 200), 'R-RE-C7C7/A': (200, 200), 'R-RE-C7C7/B': (200, 200), 'R-RE-C6B3/A': (200, 200), 'R-RE-C6B3/B': (200, 200), 'R-E8a-C7/A': (200, 200), 'R-E8a-C7/B': (200, 200), 'R-E8a-C6/A': (200, 200), 'R-E8a-C6/B': (200, 200), 'R-E8a-B3/A': (200, 200), 'R-E8a-B3/B': (200, 200), 'R-E8a-M1/A': (200, 200), 'R-E8a-M1/B': (200, 200), 'R-X-ORG/A': (200, 200), 'R-X-ORG/B': (200, 200), 'R-UN-C7/race': (10000, 10000), 'R-UN-C6/race': (10000, 10000), 'R-UN-B3/race': (10000, 10000), 'R-UN-B7/race': (10000, 10000), 'R-RE-C7C7/race': (10000, 10000), 'R-RE-C6B3/race': (10000, 10000), 'R-CR-C7C7/race': (10000, 10000), 'R-E8a-C7/race': (10000, 10000), 'R-E8a-C6/race': (10000, 10000), 'R-E8a-B3/race': (10000, 10000), 'R-E8a-M1/race': (10000, 10000), 'R-X-ORG/race': (10000, 10000)}; mutaciones detectadas={'MUT-R1_conflicto_como_inscrito': True, 'MUT-R2_sin_R7': True} |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **APROBADO (local)** | celdas={'P-B7-M1s/A': (200, 200), 'P-B7-M1s/B': (200, 200), 'P-B7-M1a/A': (200, 200), 'P-B7-M1a/B': (200, 200), 'R-C8-B7/A': (200, 200), 'R-C8-B7/B': (200, 200), 'P-B7-M1s/race': (10000, 10000), 'P-B7-M1a/race': (10000, 10000), 'R-C8-B7/race': (10000, 10000)}; mutaciones detectadas={'MUT-P1_M1_sin_R2': True, 'MUT-C8-R2': True, 'MUT-V13-C8P': True} |
+| V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
+| V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **NO EJECUTADO** |  |
+| V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1) | **NO EJECUTADO** |  |
+| V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **NO EJECUTADO** |  |
+| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 8 etapas auditadas; con V13 rota: ninguna |
+
+rc=0 etapas 8->8 de 17, bloques 77->90
