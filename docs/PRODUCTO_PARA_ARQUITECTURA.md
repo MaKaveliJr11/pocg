@@ -13,6 +13,13 @@ con sus propias reglas de bloqueo y sus pruebas.
   también los archivos; entregar mientras se archiva la tarea o se retira al alumno es un caso de concurrencia nuevo.
 - Los avisos que bloquean el chat (límite de consultas, clase sobre el cupo, tarea sin IA) **no** bloquean la entrega.
 
+## [APROBADO] Material del profesor en las tareas
+- El profesor adjunta archivos a la tarea (hoja de ejercicios, presentación, lectura); los alumnos de la clase los ven y descargan.
+- [RECOMENDACIÓN] PDF, Word, PowerPoint o imagen; hasta 20 MB cada uno; máximo 5 por tarea.
+- El tutor de IA **no** lee estos archivos (igual que las entregas): lo que deba tomar en cuenta va en las instrucciones escritas.
+- [RIESGO A VALIDAR] las instrucciones tienen versiones inmutables: los adjuntos deben formar parte de esa versión
+  (cambiar un archivo tras publicar crea una versión nueva). Un alumno retirado pierde el acceso al material.
+
 ## [APROBADO] Sistema de calificaciones dentro de la plataforma
 - Calificación por tarea, comentario opcional, «Guardar y siguiente» para calificar en serie.
 - Promedios por materia y general. [RECOMENDACIÓN] escala 0 a 10 y promedio simple en el MVP; ponderaciones después.
