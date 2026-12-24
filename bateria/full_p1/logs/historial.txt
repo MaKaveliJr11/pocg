@@ -1,2 +1,3 @@
 20261224T023853Z CHAIN=0 RETRY=0 lat=3.18ms loc=Dulles_Town_Center,Virginia PROFILE=full PASS=1 rc=0 etapas 0->6/17 bloques 0->29 sha=c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd run=51444277005
 20261224T074104Z CHAIN=1 RETRY=0 lat=3.59ms loc=Dulles_Town_Center,Virginia PROFILE=full PASS=1 rc=0 etapas 6->8/17 bloques 29->71 sha=c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd run=51493320240
+20261224T124025Z CHAIN=2 RETRY=0 lat=6.95ms loc=Boydton,Virginia PROFILE=full PASS=1 rc=0 etapas 8->8/17 bloques 71->77 sha=c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd run=51538144910

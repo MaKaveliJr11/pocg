@@ -30,7 +30,7 @@
   "seed": 1001
  },
  "profile": "full",
- "datetime_utc": "2026-12-24T02:39:20.502140+00:00",
+ "datetime_utc": "2026-12-24T07:41:30.628884+00:00",
  "executed_by": "runner (sesion automatizada de Claude en contenedor de nube; revisar y firmar por la persona responsable)",
  "target": "SUPABASE pocg-pruebas via pooler Supavisor (S2; ver evidence/v038_supabase_s2)",
  "supabase": {
