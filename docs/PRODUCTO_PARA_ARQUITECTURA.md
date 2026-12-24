@@ -37,5 +37,16 @@ con sus propias reglas de bloqueo y sus pruebas.
 - El alumno palomea sus tareas como terminadas; desaparecen de su lista (recuperables en «Ver terminadas»).
 - Es personal: no cambia el estado oficial de la entrega ni lo que ve el profesor.
 
+## [APROBADO] Acceso, registro y planes (24 dic 2026)
+- Inicio de sesión con tres tipos de cuenta: alumno, profesor, institución.
+- Alumno: sin registro abierto; se une con código de clase o de activación (correo opcional si la escuela le dio usuario).
+- Profesor: «por mi cuenta» (revisión manual antes de activar) o «me invitó mi escuela» (código de invitación, sin segunda aprobación).
+- Institución: solicitud con datos de la escuela y del responsable; aprobación manual.
+- No se pide edad ni fecha de nacimiento (pendiente legal sobre menores).
+- Los planes se eligen después de la aprobación, no durante el registro; se consultan, mejoran o cancelan en Configuración.
+- Paquetes de lugares: los compra el profesor si tiene cuenta individual; en una institución los compra la institución.
+- Cancelar plan: sigue activo hasta terminar el periodo pagado; después las clases quedan en solo lectura (sin perder
+  conversaciones ni calificaciones; no se pueden enviar mensajes nuevos al tutor).
+
 ## [PENDIENTE] Pantalla de configuración general
 - Un solo engrane (no uno por clase): institución y profesores vinculados, tema claro/oscuro, cuenta, cerrar sesión.
