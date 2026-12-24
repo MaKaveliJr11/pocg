@@ -1,0 +1,130 @@
+== PoC-G perfil=full pasada=1 seed=1001 lock_mech=advisory -> results/s2/full_p1
+   PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+-- etapa behaviors: ya ejecutada (se reutiliza)
+-- etapa coverage: ya ejecutada (se reutiliza)
+-- etapa deadlock: ya ejecutada (se reutiliza)
+-- etapa mutations: ya ejecutada (se reutiliza)
+-- etapa deterministic: ya ejecutada (se reutiliza)
+-- etapa kscen: ya ejecutada (se reutiliza)
+-- etapa rscen: ya ejecutada (se reutiliza)
+-- etapa pscen: ya ejecutada (se reutiliza)
+-- etapa vscen
+[17:34:11] vscen: REANUDACION con 45 bloques terminados; se descartan 0 registros de un bloque a medias
+[18:20:27] vscen T-PACK-2 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ENTITLEMENT_LIMIT': 9996, 'OK | OK': 4}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[19:08:04] vscen CON-38p race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'DEFERRED(in_flight_turn) | OK': 4493, 'DEFERRED(active_enrollment) | OK': 5507}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[19:44:38] vscen CON-38q race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'DEFERRED(in_flight_turn) | OK': 9986, 'DEFERRED(active_enrollment) | OK': 14}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:21:09] vscen T-C4-ARCH race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'FORBIDDEN | OK': 4222, 'OK | OK': 5778}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:46:04] vscen T-C3-ARCH race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | OK': 3748, 'INVALID_STATE_TRANSITION | OK': 6252}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:46:43] vscen mutacion MUT-REV-B7-R6: T-REV-B7/A=20/20 T-REV-B7/B=20/20
+[20:47:17] vscen mutacion MUT-REV-B3-R6: T-REV-B3/A=20/20 T-REV-B3/B=20/20
+[20:47:48] vscen mutacion MUT-ORG-B7: T-ORG-B7/A=20/20 T-ORG-B7/B=20/20
+[20:48:27] vscen mutacion MUT-USE: T-REV-C6/A=20/20 T-REV-C6/B=20/20
+[20:49:28] vscen mutacion MUT-MODE: T-MODE-4/A=20/20 T-MODE-4/B=20/20 T-ORG-C6/A=20/20 T-ORG-C6/B=20/20
+[20:50:59] vscen mutacion MUT-C6-R3: R-C6-AUTO-C8/A=20/20 R-C6-AUTO-C8/B=20/20 R-C6-C8/A=20/20 R-C6-C8/B=20/20
+[20:51:37] vscen mutacion MUT-C6-SLOT: R-C6-M1/A=20/20 R-C6-M1/B=20/20
+[20:53:28] vscen mutacion MUT-C6-R2: T-ACT-C6/A=20/20 T-ACT-C6/B=20/20 P-B7-C6/A=20/20 P-B7-C6/B=20/20
+[20:54:11] vscen mutacion MUT-B3-R3: T-ACT-B3/A=20/20 T-ACT-B3/B=20/20
+[20:54:49] vscen mutacion MUT-38P-R3: CON-38p/A=20/20 CON-38p/B=20/20
+[20:55:11] vscen mutacion MUT-38Q-R4: CON-38q/A=20/20 CON-38q/B=20/20
+[20:55:59] vscen mutacion MUT-H26-R4: T-C4-ARCH/A=20/20 T-C4-ARCH/B=20/20 T-C3-ARCH/A=20/20 T-C3-ARCH/B=20/20
+[21:00:21] vscen mutacion MUT-CAP-R4K: T-CAP-1/A=20/20 T-CAP-1/B=20/20 T-CAP-2/A=20/20 T-CAP-2/B=20/20 T-CAP-3/A=20/20 T-CAP-3/B=20/20 T-CAP-4/A=20/20 T-CAP-4/B=20/20 T-PACK-1/A=20/20 T-PACK-1/B=20/20 T-PACK-2/A=20/20 T-PACK-2/B=20/20
+   etapa vscen terminada en 12379.7s
+-- etapa integrity
+[21:03:01] integrity I-C6-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:04:28] integrity I-C6-active: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:06:54] integrity I-C6-none: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:08:36] integrity I-C7-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:09:37] integrity I-C7-pending: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:11:13] integrity I-C7-none: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:13:18] integrity I-B3-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:16:06] integrity I-B3-pending: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:18:48] integrity I-B3-active: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:22:23] integrity I-B7-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:24:29] integrity I-B7-pending: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:26:37] integrity I-M1-enr-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:27:59] integrity I-M1-member-klass: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:29:30] integrity I-M1-reactivate-both: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:31:39] integrity I-M1-enroll-pending: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:32:53] integrity I-D6-history: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:35:11] integrity I-UN-cycle: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:36:03] integrity I-UN-missing: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:37:23] integrity N-C6-code-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:40:03] integrity N-C6-code-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:41:56] integrity N-C6-student-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:43:46] integrity N-C7-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:44:40] integrity N-C7-teacher: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:45:49] integrity N-B3-inv-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:46:57] integrity N-B3-inv-other-student: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:49:09] integrity N-B3-org-other: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:52:30] integrity N-B3-cross-org-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:55:11] integrity N-B7-profile-other: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:57:49] integrity N-B7-inv-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:59:45] integrity N-B7-inv-other-student: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:01:32] integrity N-B7-class-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:02:31] integrity N-C8-other-student: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:03:30] integrity N-C8-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:04:59] integrity N-C8-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:05:53] integrity N-UN-other-student: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:06:47] integrity N-UN-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:08:40] integrity N-UN-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:10:54] integrity N-F1-asg-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:13:28] integrity N-F1-org-other: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:14:44] integrity N-F1-enr-other-class: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:15:48] integrity N-F1-enr-other-student: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:17:21] integrity N-F1-asg-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:18:42] integrity P-F1-valid: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:19:38] integrity N-M1-active-pending-profile: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:21:09] integrity P-M1-B5-pending: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:22:03] integrity N-M1-target-suspended: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:22:58] integrity N-M1-target-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:24:02] integrity N-M1-klass-teacher-role: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:25:30] integrity R1-M1-other-role-active: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:26:57] integrity R1-M1-other-role-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:27:56] integrity R1-M1-same-role-idem: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:29:33] integrity N-M1-klass-other-org: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:30:26] integrity T-TE-expired: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:31:40] integrity T-TE-valid: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:32:35] integrity T-TE-other-conv: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:34:20] integrity I-B7-1: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:36:31] integrity I-B7-4: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:37:51] integrity N-B7-16: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:39:16] integrity N-B7-17b: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:41:16] integrity N-B7-20-active: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:43:18] integrity N-B7-20-suspended: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:45:18] integrity N-B7-20-removed: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:47:20] integrity N-B7-21: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:49:56] integrity N-B7-23: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:52:32] integrity N-B7-24: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:53:41] integrity I-C8-2: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:54:50] integrity N-C8-3: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:55:51] integrity N-C8-4: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:56:54] integrity N-C8-5: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:57:54] integrity I-M1-pending-already: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:58:58] integrity N-M1-DA6: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:00:10] integrity N-M1-DA7: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:01:12] integrity I-M1-suspended-active: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:02:58] integrity I-B7-5: {'n': 200, 'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/runner/work/pocg/pocg/pocg/__main__.py", line 147, in <module>
+    main()
+  File "/home/runner/work/pocg/pocg/pocg/__main__.py", line 143, in main
+    a = p.parse_args(); a.fn(a)
+                        ^^^^^^^
+  File "/home/runner/work/pocg/pocg/pocg/__main__.py", line 65, in cmd_run
+    s = fn(run_, prof, seed)
+        ^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/pocg/pocg/pocg/stages.py", line 385, in stage_integrity
+    rec = integrity.run_case(rig, cs, it); rec["seed"] = seed
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/pocg/pocg/pocg/integrity.py", line 1058, in run_case
+    for k, n in verify.v_summary(verify.run_v(rig.fx, org=o)).items():
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/pocg/pocg/pocg/verify.py", line 66, in run_v
+    out[k] = conn.execute(q.format(wk=" AND k.organization_id=%s"), (org,)).fetchall()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/psycopg/connection.py", line 251, in execute
+    raise ex.with_traceback(None)
+KeyboardInterrupt
+rc=124 etapas 8->9 de 17, bloques 90->108
