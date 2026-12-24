@@ -17,8 +17,9 @@ con sus propias reglas de bloqueo y sus pruebas.
 - El profesor adjunta archivos a la tarea (hoja de ejercicios, presentación, lectura); los alumnos de la clase los ven y descargan.
 - [RECOMENDACIÓN] PDF, Word, PowerPoint o imagen; hasta 20 MB cada uno; máximo 5 por tarea.
 - El tutor de IA **no** lee estos archivos (igual que las entregas): lo que deba tomar en cuenta va en las instrucciones escritas.
-- [RIESGO A VALIDAR] las instrucciones tienen versiones inmutables: los adjuntos deben formar parte de esa versión
-  (cambiar un archivo tras publicar crea una versión nueva). Un alumno retirado pierde el acceso al material.
+- [APROBADO] el material **no se puede editar ni quitar después de publicar** la tarea (decisión de Ignacio, 24 dic 2026):
+  así no choca con las versiones inmutables de las instrucciones. Mientras la tarea es borrador, se cambia libremente.
+- [RIESGO A VALIDAR] un alumno retirado pierde el acceso al material; el vaciado por retención decide qué pasa con él.
 
 ## [APROBADO] Sistema de calificaciones dentro de la plataforma
 - Calificación por tarea, comentario opcional, «Guardar y siguiente» para calificar en serie.
