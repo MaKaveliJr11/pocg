@@ -1,0 +1,50 @@
+# Veredicto PoC-G (perfil `full`, mecanismo `advisory`)
+
+**Global:** INCONCLUSA (hay criterios inconclusos o no ejecutados)
+
+_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
+
+## Procedencia de las etapas
+
+| Etapa | Commit del arnes | Semilla | Conservada de |
+|---|---|---|---|
+| behaviors | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| coverage | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| deadlock | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| mutations | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| deterministic | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| kscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
+
+Commit probado: `c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd`
+
+## Validez del arnes
+
+- C1_comportamientos: **OK**
+- deadlock_deliberado_40P01: **OK**
+- mutacion_E8a_sin_R3: **OK**
+- mutacion_E8a_sin_R4: **OK**
+
+## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)
+
+| Criterio | Estado | Detalle |
+|---|---|---|
+| C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | iteraciones con violacion=0 |
+| C9-2 bloqueo esperado observado en el 100% de deterministas | **APROBADO (local)** | observado 4400/4400 |
+| C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; inanicion no ejecutada |
+| C9-4 0 errores 55P03 en deterministas | **APROBADO (local)** | 55P03=0 |
+| C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas) | **APROBADO (local)** | discrepancias=0 |
+| C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos | **NO EJECUTADO** |  |
+| C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s | **NO EJECUTADO** |  |
+| Mezcla de operaciones (C.10): 2 ejecuciones | **NO EJECUTADO** |  |
+| V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura) | **APROBADO (local)** | auditoria completa 87/87; omisiones detectadas 324/324; guardia 240/240 esperadas |
+| V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion) | **APROBADO (local)** | 9/9; un bloqueo tomado dentro de una subtransaccion que se deshace (SAVEPOINT/EXCEPTION) SE LIBERA: las funciones reales deben tomar los bloqueos fuera de bloques EXCEPTION |
+| V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **APROBADO (local)** | escenarios {'CON-39-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}, 'CON-37a-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}}; COL-4 {'reps': 1000, 'deadlocks': 0} |
+| V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **APROBADO (local)** | celdas={'K1-NF/A': (200, 200), 'K1-NF/B': (200, 200), 'K1-NF/race': (10000, 10000)}; mutaciones detectadas={'MUT-K1_byid_por_lectura': True} |
+| V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **APROBADO (local)** | celdas={'K2-1/A': (200, 200), 'K2-1/B': (200, 200), 'K2-1b/A': (200, 200), 'K2-1b/B': (200, 200), 'K2-2/A': (200, 200), 'K2-2/B': (200, 200), 'K2-1/race': (10000, 10000), 'K2-1b/race': (10000, 10000), 'K2-2/race': (10000, 10000)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True} |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **NO EJECUTADO** |  |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **NO EJECUTADO** |  |
+| V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
+| V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **NO EJECUTADO** |  |
+| V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1) | **NO EJECUTADO** |  |
+| V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **NO EJECUTADO** |  |
+| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 6 etapas auditadas; con V13 rota: ninguna |
