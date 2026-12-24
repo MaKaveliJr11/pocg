@@ -14,6 +14,8 @@ _Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
 | mutations | c03ca00b0e | 1001 | — (ejecutada aqui) |
 | deterministic | c03ca00b0e | 1001 | — (ejecutada aqui) |
 | kscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| rscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
+| pscen | c03ca00b0e | 1001 | — (ejecutada aqui) |
 
 Commit probado: `c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd`
 
@@ -41,10 +43,10 @@ Commit probado: `c03ca00b0ecf29e483b9bb420bab5ab0fddd62fd`
 | V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **APROBADO (local)** | escenarios {'CON-39-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}, 'CON-37a-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}}; COL-4 {'reps': 1000, 'deadlocks': 0} |
 | V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **APROBADO (local)** | celdas={'K1-NF/A': (200, 200), 'K1-NF/B': (200, 200), 'K1-NF/race': (10000, 10000)}; mutaciones detectadas={'MUT-K1_byid_por_lectura': True} |
 | V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **APROBADO (local)** | celdas={'K2-1/A': (200, 200), 'K2-1/B': (200, 200), 'K2-1b/A': (200, 200), 'K2-1b/B': (200, 200), 'K2-2/A': (200, 200), 'K2-2/B': (200, 200), 'K2-1/race': (10000, 10000), 'K2-1b/race': (10000, 10000), 'K2-2/race': (10000, 10000)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True} |
-| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **NO EJECUTADO** |  |
-| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **NO EJECUTADO** |  |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **APROBADO (local)** | celdas={'R-UN-C7/A': (200, 200), 'R-UN-C7/B': (200, 200), 'R-UN-C6/A': (200, 200), 'R-UN-C6/B': (200, 200), 'R-UN-B3/A': (200, 200), 'R-UN-B3/B': (200, 200), 'R-UN-B7/A': (200, 200), 'R-UN-B7/B': (200, 200), 'R-RE-C7C7/A': (200, 200), 'R-RE-C7C7/B': (200, 200), 'R-RE-C6B3/A': (200, 200), 'R-RE-C6B3/B': (200, 200), 'R-E8a-C7/A': (200, 200), 'R-E8a-C7/B': (200, 200), 'R-E8a-C6/A': (200, 200), 'R-E8a-C6/B': (200, 200), 'R-E8a-B3/A': (200, 200), 'R-E8a-B3/B': (200, 200), 'R-E8a-M1/A': (200, 200), 'R-E8a-M1/B': (200, 200), 'R-X-ORG/A': (200, 200), 'R-X-ORG/B': (200, 200), 'R-UN-C7/race': (10000, 10000), 'R-UN-C6/race': (10000, 10000), 'R-UN-B3/race': (10000, 10000), 'R-UN-B7/race': (10000, 10000), 'R-RE-C7C7/race': (10000, 10000), 'R-RE-C6B3/race': (10000, 10000), 'R-CR-C7C7/race': (10000, 10000), 'R-E8a-C7/race': (10000, 10000), 'R-E8a-C6/race': (10000, 10000), 'R-E8a-B3/race': (10000, 10000), 'R-E8a-M1/race': (10000, 10000), 'R-X-ORG/race': (10000, 10000)}; mutaciones detectadas={'MUT-R1_conflicto_como_inscrito': True, 'MUT-R2_sin_R7': True} |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **APROBADO (local)** | celdas={'P-B7-M1s/A': (200, 200), 'P-B7-M1s/B': (200, 200), 'P-B7-M1a/A': (200, 200), 'P-B7-M1a/B': (200, 200), 'R-C8-B7/A': (200, 200), 'R-C8-B7/B': (200, 200), 'P-B7-M1s/race': (10000, 10000), 'P-B7-M1a/race': (10000, 10000), 'R-C8-B7/race': (10000, 10000)}; mutaciones detectadas={'MUT-P1_M1_sin_R2': True, 'MUT-C8-R2': True, 'MUT-V13-C8P': True} |
 | V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
 | V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **NO EJECUTADO** |  |
 | V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1) | **NO EJECUTADO** |  |
 | V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **NO EJECUTADO** |  |
-| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 6 etapas auditadas; con V13 rota: ninguna |
+| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 8 etapas auditadas; con V13 rota: ninguna |
