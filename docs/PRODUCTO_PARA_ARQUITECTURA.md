@@ -48,5 +48,23 @@ con sus propias reglas de bloqueo y sus pruebas.
 - Cancelar plan: sigue activo hasta terminar el periodo pagado; después las clases quedan en solo lectura (sin perder
   conversaciones ni calificaciones; no se pueden enviar mensajes nuevos al tutor).
 
+## [APROBADO] Avisos, entregas tarde y anotaciones (24 dic 2026)
+- Avisos: campanita dentro de Antivon (siempre) + correo opcional por tipo de aviso. Notificaciones del navegador (web push) después; no hace falta app nativa.
+  - Alumno: calificación o anotaciones nuevas, aceptado en clase, tarea nueva, recordatorio un día antes.
+  - Profesor: entrega nueva o tarde, solicitud de ingreso, clase por llenarse, plan o paquetes por vencer.
+  - Alumno sin correo: solo campanita.
+- Entregas: por tarea, el profesor elige cerrar al llegar la fecha límite o en otra fecha posterior.
+  - Entre la fecha límite y el cierre se acepta y se marca «tarde».
+  - Al cerrar: no se pueden subir archivos; quien no entregó queda «No entregado». El profesor puede cerrar antes.
+- No hay «rehacer» entregas. En su lugar, el profesor anota el documento del alumno (resaltar, marcar error, comentar);
+  el alumno ve anotaciones, calificación y comentario al guardar (antes es borrador).
+- Clase en solo lectura (plan cancelado) y alumno retirado: aparecen en «Clases anteriores» con calificaciones visibles.
+
+## [PROPUESTA, por confirmar] Supuestos de diseño del 24 dic
+- Al cerrarse las entregas, el chat con el tutor de esa tarea también queda en solo lectura.
+- Un alumno retirado ve sus calificaciones pero no sus conversaciones de esa clase.
+- Las clases anteriores no cuentan en el promedio general actual del alumno.
+- Nota técnica: anotar Word/PowerPoint exige convertirlos a PDF en el servidor; PDF e imágenes se anotan directo.
+
 ## [PENDIENTE] Pantalla de configuración general
 - Un solo engrane (no uno por clase): institución y profesores vinculados, tema claro/oscuro, cuenta, cerrar sesión.
