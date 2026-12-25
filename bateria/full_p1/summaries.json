@@ -12690,5 +12690,669 @@
    "git_dirty": false
   },
   "seed": 1001
+ },
+ "race": {
+  "stage": "race",
+  "reps_per_scenario": 10000,
+  "cells": {
+   "CON-36a/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 6532,
+     "ANONYMIZED | TEACHER_INVALID": 3468
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36b/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 7714,
+     "DEFERRED(active_class) | OK": 2286
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36c/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 3460,
+     "DEFERRED(active_class) | OK": 6540
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37a/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 3424,
+     "DEFERRED(active_enrollment) | OK": 6576
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37b/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 9997,
+     "DEFERRED(pending_enrollment) | OK": 3
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37c/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 1083,
+     "DEFERRED(pending_enrollment) | OK": 8917
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37d/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 7416,
+     "DEFERRED(active_enrollment) | OK": 2584
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37e/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 9961,
+     "DEFERRED(active_enrollment) | OK": 39
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-38/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 7561,
+     "ANONYMIZED | ASSIGNMENT_UNAVAILABLE": 2439
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-39/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 9283,
+     "ANONYMIZED | OK": 717
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-40/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ALREADY_ANONYMIZED | ANONYMIZED": 6557,
+     "ANONYMIZED | ALREADY_ANONYMIZED": 3443
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 110000,
+   "PASS": 110000,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "elapsed_s": 6322.979149138,
+  "log_window": [
+   120,
+   120
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "workers": 2,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 6327.093721897,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "mix": {
+  "stage": "mix",
+  "runs": [
+   {
+    "run_index": 0,
+    "seed": 1001,
+    "status": "FAIL",
+    "failures": [
+     "lock_timeout:2 x 55P03"
+    ],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 286088,
+    "app_skips": 30533,
+    "j_expire_runs": 269,
+    "j_expired_turns": 5845,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 322735,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 322735,
+     "reconciles": true
+    },
+    "sqlstates": {
+     "55P03": 2
+    },
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1840.756014513,
+    "j_backlog_at_stop": 8,
+    "j_final_run": 8,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 0
+   },
+   {
+    "run_index": 1,
+    "seed": 1002,
+    "status": "FAIL",
+    "failures": [
+     "lock_timeout:3 x 55P03"
+    ],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 294901,
+    "app_skips": 31716,
+    "j_expire_runs": 301,
+    "j_expired_turns": 5418,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 332336,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 332336,
+     "reconciles": true
+    },
+    "sqlstates": {
+     "55P03": 3
+    },
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1903.322578792,
+    "j_backlog_at_stop": 144,
+    "j_final_run": 146,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 13
+   }
+  ],
+  "seconds_each": 1800,
+  "log_window": [
+   120,
+   120
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 3757.671902002,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 1000,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.09747179399892048,
+     "p99": 0.3017106169991166,
+     "max": 0.37504920799983665
+    },
+    "max_s": 0.37504920799983665,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.05605533000016294,
+     "p99": 0.07406053399972734,
+     "max": 0.2712286200003291
+    },
+    "max_s": 0.2712286200003291,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.3483331779989385,
+     "p99": 0.5684117630007677,
+     "max": 1.1852908279997791
+    },
+    "max_s": 1.1852908279997791,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "INCONCLUSIVE",
+    "attempts": null,
+    "attempts_planned": 1000,
+    "over_tmax": null,
+    "pct_under_tmax": null,
+    "wait_s": null,
+    "max_s": null,
+    "failures": [],
+    "inconclusive": [
+     "OperationalError: consuming input failed: SSL connection has been closed unexpectedly"
+    ],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": null
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.4513426650009933,
+     "p99": 0.6966669089997595,
+     "max": 1.654857081000955
+    },
+    "max_s": 1.654857081000955,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.08927277700058767,
+     "p99": 0.29034579200015287,
+     "max": 0.33216467300007935
+    },
+    "max_s": 0.33216467300007935,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   }
+  ],
+  "log_window": [
+   120,
+   120
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 1308.0040926200018,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "cost": {
+  "stage": "cost",
+  "lock_cost": {
+   "n=1": {
+    "n": 50,
+    "p50": 0.03430792699873564,
+    "p99": 0.13790809599959175,
+    "max": 0.13790809599959175
+   },
+   "n=10": {
+    "n": 50,
+    "p50": 0.03669395900033123,
+    "p99": 0.246862196998336,
+    "max": 0.246862196998336
+   },
+   "n=50": {
+    "n": 50,
+    "p50": 0.0524117959994328,
+    "p99": 0.26665886099908676,
+    "max": 0.26665886099908676
+   },
+   "n=200": {
+    "n": 50,
+    "p50": 0.17500411100081692,
+    "p99": 0.1995062109999708,
+    "max": 0.1995062109999708
+   }
+  },
+  "f1_latency": {
+   "sin_E8a": {
+    "n": 500,
+    "p50": 0.08909803200003807,
+    "p99": 0.11496063500089804,
+    "max": 0.3027588579989242
+   },
+   "con_E8a_concurrente": {
+    "n": 500,
+    "p50": 0.10376985500079172,
+    "p99": 0.16693181400114554,
+    "max": 0.3546554670010664
+   }
+  },
+  "note": "solo registro; sin umbral [PENDIENTE]",
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 120.46921181899961,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
+   "git_dirty": false
+  },
+  "seed": 1001
  }
 }

@@ -5,3 +5,4 @@
 20261224T230426Z CHAIN=4 RETRY=0 lat=7.23ms loc=Boydton,Virginia PROFILE=full PASS=1 rc=124 etapas 8->9/17 bloques 90->108 sha=ee41f2ee32b807303ef95817154a485ae1b8bce9 run=51635384377
 20261225T043604Z CHAIN=5 RETRY=1 lat=7.93ms loc=Boydton,Virginia PROFILE=full PASS=1 rc=124 etapas 9->9/17 bloques 108->108 sha=ee41f2ee32b807303ef95817154a485ae1b8bce9 run=51683326454
 20261225T154648Z CHAIN=0 RETRY=15 lat=3.08ms loc=Dulles_Town_Center,Virginia PROFILE=full PASS=1 rc=137 etapas 9->13/17 bloques 108->108 sha=626ed76f48a8f84811a7ce80ce4f4c0b39370ce1 run=51767074003
+20261225T190007Z CHAIN=1 RETRY=0 lat=1.62ms loc=Ashburn,Virginia PROFILE=full PASS=1 rc=0 etapas 13->17/17 bloques 108->108 sha=626ed76f48a8f84811a7ce80ce4f4c0b39370ce1 run=51809460371
