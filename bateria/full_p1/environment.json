@@ -22,7 +22,7 @@
  "schema_sha256": "5cd88bf07b7e733b3534f7a1c798c5c56388428195e2ea5d42f45ffc6436f2d5",
  "harness": {
   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
-  "git_commit": "ee41f2ee32b807303ef95817154a485ae1b8bce9",
+  "git_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
   "git_dirty": false
  },
  "seeds": {
@@ -30,7 +30,7 @@
   "seed": 1001
  },
  "profile": "full",
- "datetime_utc": "2026-12-24T23:05:46.569185+00:00",
+ "datetime_utc": "2026-12-25T10:01:19.278244+00:00",
  "executed_by": "runner (sesion automatizada de Claude en contenedor de nube; revisar y firmar por la persona responsable)",
  "target": "SUPABASE pocg-pruebas via pooler Supavisor (S2; ver evidence/v038_supabase_s2)",
  "supabase": {
