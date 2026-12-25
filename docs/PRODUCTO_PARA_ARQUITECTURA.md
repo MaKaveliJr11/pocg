@@ -67,5 +67,16 @@ con sus propias reglas de bloqueo y sus pruebas.
 - Las clases anteriores (baja o solo lectura) no cuentan en el promedio general actual del alumno.
 - Nota técnica: anotar Word/PowerPoint exige convertirlos a PDF en el servidor; PDF e imágenes se anotan directo.
 
+## [APROBADO] Panel de la institución (25 dic 2026)
+- Secciones: Inicio, Profesores, Clases y cupos, Alumnos, Calificaciones (solo promedios finales), Escuela, Configuración y plan.
+- Las clases las crean los profesores; la institución reparte los lugares de su plan entre clases y compra paquetes.
+- De cada clase el administrador ve el número de tareas (no títulos ni contenido) y el consumo de consultas de IA,
+  para estimar consultas por tarea. Nunca chats, anotaciones ni calificaciones por tarea.
+- Hasta 3 administradores por institución.
+- Invitar profesores por código o enlace (sin aprobación manual de Antivon); quitar a un profesor exige reasignar sus clases
+  y queda registrado (quién y cuándo).
+- Cuentas de alumnos sin correo: alta individual o por lista (Excel) con códigos de activación; la escuela restablece
+  contraseñas, corrige nombres y da de baja.
+
 ## [PENDIENTE] Pantalla de configuración general
 - Un solo engrane (no uno por clase): institución y profesores vinculados, tema claro/oscuro, cuenta, cerrar sesión.
