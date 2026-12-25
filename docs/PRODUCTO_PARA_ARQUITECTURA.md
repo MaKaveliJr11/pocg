@@ -60,10 +60,11 @@ con sus propias reglas de bloqueo y sus pruebas.
   el alumno ve anotaciones, calificación y comentario al guardar (antes es borrador).
 - Clase en solo lectura (plan cancelado) y alumno retirado: aparecen en «Clases anteriores» con calificaciones visibles.
 
-## [PROPUESTA, por confirmar] Supuestos de diseño del 24 dic
-- Al cerrarse las entregas, el chat con el tutor de esa tarea también queda en solo lectura.
-- Un alumno retirado ve sus calificaciones pero no sus conversaciones de esa clase.
-- Las clases anteriores no cuentan en el promedio general actual del alumno.
+## [APROBADO] Cierre de entregas, bajas y promedios (24 dic 2026)
+- Al cerrarse las entregas, el chat con el tutor de esa tarea queda en solo lectura: el registro completo se conserva
+  y el alumno puede repasarlo, pero ya no enviar mensajes.
+- Un alumno dado de baja ve sus calificaciones de esa clase, pero no sus conversaciones.
+- Las clases anteriores (baja o solo lectura) no cuentan en el promedio general actual del alumno.
 - Nota técnica: anotar Word/PowerPoint exige convertirlos a PDF en el servidor; PDF e imágenes se anotan directo.
 
 ## [PENDIENTE] Pantalla de configuración general
