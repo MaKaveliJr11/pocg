@@ -78,5 +78,16 @@ con sus propias reglas de bloqueo y sus pruebas.
 - Cuentas de alumnos sin correo: alta individual o por lista (Excel) con códigos de activación; la escuela restablece
   contraseñas, corrige nombres y da de baja.
 
+## [APROBADO] Planes y cobro (25 dic 2026)
+- Se cobra por cupos (lugares de alumnos) y por consultas al tutor; misma estructura para profesores y escuelas.
+- Tres secciones de compra: Plan base (incluye [N] lugares y una bolsa mensual de consultas), Cupos (paquetes extra) y
+  Consultas (paquetes extra). Los paquetes solo se compran con un plan base activo.
+- Consultas: bolsa mensual incluida en el plan, proporcional a los lugares, compartida en toda la cuenta; aviso al 80 %;
+  si se agota se compran paquetes de consultas. No se cobra cada consulta por separado ni hay consultas ilimitadas.
+  El tamaño de la bolsa se fija en arquitectura según el costo por consulta del proveedor de IA.
+- Prueba gratis para profesores y escuelas nuevos: [N] días con [N] lugares y [N] consultas, sin pago; al terminar
+  la prueba se elige el plan base (las clases quedan en solo lectura si no se contrata, sin perder nada).
+- Precios y cantidades por definir.
+
 ## [PENDIENTE] Pantalla de configuración general
 - Un solo engrane (no uno por clase): institución y profesores vinculados, tema claro/oscuro, cuenta, cerrar sesión.
