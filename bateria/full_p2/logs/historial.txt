@@ -1,1 +1,2 @@
 20261226T000348Z CHAIN=2 RETRY=2 lat=1.60ms loc=Ashburn,Virginia PROFILE=full PASS=2 rc=0 etapas 0->6/17 bloques 0->34 sha=626ed76f48a8f84811a7ce80ce4f4c0b39370ce1 run=51833231640
+20261226T051512Z CHAIN=3 RETRY=4 lat=3.14ms loc=Dulles_Town_Center,Virginia PROFILE=full PASS=2 rc=0 etapas 6->8/17 bloques 34->75 sha=9805a706cf9465513092a222f18cddb69fc97d5b run=51868421817

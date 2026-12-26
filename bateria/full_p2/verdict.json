@@ -61,12 +61,12 @@
    "detail": "celdas={'K2-1/A': (200, 200), 'K2-1/B': (200, 200), 'K2-1b/A': (200, 200), 'K2-1b/B': (200, 200), 'K2-2/A': (200, 200), 'K2-2/B': (200, 200), 'K2-1/race': (10000, 10000), 'K2-1b/race': (10000, 10000), 'K2-2/race': (10000, 10000)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True}"
   },
   "V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "APROBADO (local)",
+   "detail": "celdas={'R-UN-C7/A': (200, 200), 'R-UN-C7/B': (200, 200), 'R-UN-C6/A': (200, 200), 'R-UN-C6/B': (200, 200), 'R-UN-B3/A': (200, 200), 'R-UN-B3/B': (200, 200), 'R-UN-B7/A': (200, 200), 'R-UN-B7/B': (200, 200), 'R-RE-C7C7/A': (200, 200), 'R-RE-C7C7/B': (200, 200), 'R-RE-C6B3/A': (200, 200), 'R-RE-C6B3/B': (200, 200), 'R-E8a-C7/A': (200, 200), 'R-E8a-C7/B': (200, 200), 'R-E8a-C6/A': (200, 200), 'R-E8a-C6/B': (200, 200), 'R-E8a-B3/A': (200, 200), 'R-E8a-B3/B': (200, 200), 'R-E8a-M1/A': (200, 200), 'R-E8a-M1/B': (200, 200), 'R-X-ORG/A': (200, 200), 'R-X-ORG/B': (200, 200), 'R-UN-C7/race': (10000, 10000), 'R-UN-C6/race': (10000, 10000), 'R-UN-B3/race': (10000, 10000), 'R-UN-B7/race': (10000, 10000), 'R-RE-C7C7/race': (10000, 10000), 'R-RE-C6B3/race': (10000, 10000), 'R-CR-C7C7/race': (10000, 10000), 'R-E8a-C7/race': (10000, 10000), 'R-E8a-C6/race': (10000, 10000), 'R-E8a-B3/race': (10000, 10000), 'R-E8a-M1/race': (10000, 10000), 'R-X-ORG/race': (10000, 10000)}; mutaciones detectadas={'MUT-R1_conflicto_como_inscrito': True, 'MUT-R2_sin_R7': True}"
   },
   "V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "APROBADO (local)",
+   "detail": "celdas={'P-B7-M1s/A': (200, 200), 'P-B7-M1s/B': (200, 200), 'P-B7-M1a/A': (200, 200), 'P-B7-M1a/B': (200, 200), 'R-C8-B7/A': (200, 200), 'R-C8-B7/B': (200, 200), 'P-B7-M1s/race': (10000, 10000), 'P-B7-M1a/race': (10000, 10000), 'R-C8-B7/race': (10000, 10000)}; mutaciones detectadas={'MUT-P1_M1_sin_R2': True, 'MUT-C8-R2': True, 'MUT-V13-C8P': True}"
   },
   "V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones)": {
    "status": "NO EJECUTADO",
@@ -86,12 +86,12 @@
   },
   "V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1)": {
    "status": "APROBADO (local)",
-   "detail": "6 etapas auditadas; con V13 rota: ninguna"
+   "detail": "8 etapas auditadas; con V13 rota: ninguna"
   }
  },
  "overall": "INCONCLUSA (hay criterios inconclusos o no ejecutados)",
  "foreign_stages": {},
- "tested_commit": "626ed76f48a8f84811a7ce80ce4f4c0b39370ce1",
+ "tested_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
  "lock_mech": "advisory",
- "wall_clock_s": 18095.91524019
+ "wall_clock_s": 18516.576922828997
 }
