@@ -15,7 +15,7 @@
   "shared_buffers": "224MB",
   "port": "5432"
  },
- "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+ "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
  "python": "3.12.16",
  "psycopg": "3.2.3",
  "libpq": 170000,
@@ -30,7 +30,7 @@
   "seed": 2002
  },
  "profile": "full",
- "datetime_utc": "2026-12-26T00:06:20.059584+00:00",
+ "datetime_utc": "2026-12-26T05:18:49.548290+00:00",
  "executed_by": "runner (sesion automatizada de Claude en contenedor de nube; revisar y firmar por la persona responsable)",
  "target": "SUPABASE pocg-pruebas via pooler Supavisor (S2; ver evidence/v038_supabase_s2)",
  "supabase": {
