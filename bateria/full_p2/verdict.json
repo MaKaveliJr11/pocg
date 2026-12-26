@@ -69,12 +69,12 @@
    "detail": "celdas={'P-B7-M1s/A': (200, 200), 'P-B7-M1s/B': (200, 200), 'P-B7-M1a/A': (200, 200), 'P-B7-M1a/B': (200, 200), 'R-C8-B7/A': (200, 200), 'R-C8-B7/B': (200, 200), 'P-B7-M1s/race': (10000, 10000), 'P-B7-M1a/race': (10000, 10000), 'R-C8-B7/race': (10000, 10000)}; mutaciones detectadas={'MUT-P1_M1_sin_R2': True, 'MUT-C8-R2': True, 'MUT-V13-C8P': True}"
   },
   "V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "APROBADO (local)",
+   "detail": "celdas={'T-REV-B7/A': (200, 200), 'T-REV-B7/B': (200, 200), 'T-REV-B3/A': (200, 200), 'T-REV-B3/B': (200, 200), 'T-ORG-B7/A': (200, 200), 'T-ORG-B7/B': (200, 200), 'T-USE-1/A': (200, 200), 'T-USE-1/B': (200, 200), 'T-USE-2/A': (200, 200), 'T-USE-2/B': (200, 200), 'T-USE-3/A': (200, 200), 'T-USE-3/B': (200, 200), 'T-REV-C6/A': (200, 200), 'T-REV-C6/B': (200, 200), 'T-MODE-4/A': (200, 200), 'T-MODE-4/B': (200, 200), 'T-ORG-C6/A': (200, 200), 'T-ORG-C6/B': (200, 200), 'R-C6-AUTO-C8/A': (200, 200), 'R-C6-AUTO-C8/B': (200, 200), 'R-C6-C8/A': (200, 200), 'R-C6-C8/B': (200, 200), 'R-C6-M1/A': (200, 200), 'R-C6-M1/B': (200, 200), 'T-ACT-C6/A': (200, 200), 'T-ACT-C6/B': (200, 200), 'P-B7-C6/A': (200, 200), 'P-B7-C6/B': (200, 200), 'T-ACT-B3/A': (200, 200), 'T-ACT-B3/B': (200, 200), 'T-CAP-1/A': (200, 200), 'T-CAP-1/B': (200, 200), 'T-CAP-2/A': (200, 200), 'T-CAP-2/B': (200, 200), 'T-CAP-3/A': (200, 200), 'T-CAP-3/B': (200, 200), 'T-CAP-4/A': (200, 200), 'T-CAP-4/B': (200, 200), 'T-PACK-1/A': (200, 200), 'T-PACK-1/B': (200, 200), 'T-PACK-2/A': (200, 200), 'T-PACK-2/B': (200, 200), 'CON-38p/A': (200, 200), 'CON-38p/B': (200, 200), 'CON-38q/A': (200, 200), 'CON-38q/B': (200, 200), 'T-C4-ARCH/A': (200, 200), 'T-C4-ARCH/B': (200, 200), 'T-C3-ARCH/A': (200, 200), 'T-C3-ARCH/B': (200, 200), 'T-REV-B7/race': (10000, 10000), 'T-REV-B3/race': (10000, 10000), 'T-ORG-B7/race': (10000, 10000), 'T-USE-1/race': (10000, 10000), 'T-USE-2/race': (10000, 10000), 'T-USE-3/race': (10000, 10000), 'T-REV-C6/race': (10000, 10000), 'T-MODE-4/race': (10000, 10000), 'T-ORG-C6/race': (10000, 10000), 'R-C6-AUTO-C8/race': (10000, 10000), 'R-C6-C8/race': (10000, 10000), 'R-C6-M1/race': (10000, 10000), 'T-ACT-C6/race': (10000, 10000), 'P-B7-C6/race': (10000, 10000), 'T-ACT-B3/race': (10000, 10000), 'T-CAP-1/race': (10000, 10000), 'T-CAP-2/race': (10000, 10000), 'T-CAP-3/race': (10000, 10000), 'T-CAP-4/race': (10000, 10000), 'T-PACK-1/race': (10000, 10000), 'T-PACK-2/race': (10000, 10000), 'CON-38p/race': (10000, 10000), 'CON-38q/race': (10000, 10000), 'T-C4-ARCH/race': (10000, 10000), 'T-C3-ARCH/race': (10000, 10000)}; mutaciones detectadas={'MUT-REV-B7-R6': True, 'MUT-REV-B3-R6': True, 'MUT-ORG-B7': True, 'MUT-USE': True, 'MUT-MODE': True, 'MUT-C6-R3': True, 'MUT-C6-SLOT': True, 'MUT-C6-R2': True, 'MUT-B3-R3': True, 'MUT-38P-R3': True, 'MUT-38Q-R4': True, 'MUT-H26-R4': True, 'MUT-CAP-R4K': True}"
   },
   "V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales)": {
-   "status": "NO EJECUTADO",
-   "detail": ""
+   "status": "APROBADO (local)",
+   "detail": "339 casos x 200; todos PASS"
   },
   "V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1)": {
    "status": "NO EJECUTADO",
@@ -86,12 +86,12 @@
   },
   "V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1)": {
    "status": "APROBADO (local)",
-   "detail": "8 etapas auditadas; con V13 rota: ninguna"
+   "detail": "10 etapas auditadas; con V13 rota: ninguna"
   }
  },
  "overall": "INCONCLUSA (hay criterios inconclusos o no ejecutados)",
  "foreign_stages": {},
  "tested_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
  "lock_mech": "advisory",
- "wall_clock_s": 18622.487118602
+ "wall_clock_s": 20202.096748773
 }
