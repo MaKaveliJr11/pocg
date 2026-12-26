@@ -1,0 +1,135 @@
+== PoC-G perfil=full pasada=2 seed=2002 lock_mech=advisory -> results/s2/full_p2
+   PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+-- etapa behaviors
+   etapa behaviors terminada en 62.3s
+-- etapa coverage
+   etapa coverage terminada en 525.6s
+-- etapa deadlock
+   etapa deadlock terminada en 27.6s
+-- etapa mutations
+[19:12:30] mutacion E8a_sin_R3 CON-36a: A=20/20 B=20/20
+[19:12:37] mutacion E8a_sin_R3 CON-36b: A=20/20 B=20/20
+[19:12:44] mutacion E8a_sin_R3 CON-36c: A=20/20 B=20/20
+[19:12:55] mutacion E8a_sin_R3 CON-37a: A=20/20 B=20/20
+[19:13:13] mutacion E8a_sin_R3 CON-37b: A=20/20 B=20/20
+[19:13:30] mutacion E8a_sin_R3 CON-37c: A=20/20 B=20/20
+[19:14:04] mutacion E8a_sin_R3 CON-37d: A=20/20 B=20/20
+[19:14:40] mutacion E8a_sin_R3 CON-37e: A=20/20 B=20/20
+[19:14:59] mutacion E8a_sin_R3 CON-38: A=20/20 B=20/20
+[19:15:08] mutacion E8a_sin_R3 CON-39: A=0/20 B=20/20
+[19:15:22] mutacion E8a_sin_R3 CON-40: A=20/20 B=20/20
+[19:15:29] mutacion E8a_sin_R4 CON-36a: A=0/20 B=0/20
+[19:15:36] mutacion E8a_sin_R4 CON-36b: A=0/20 B=0/20
+[19:15:43] mutacion E8a_sin_R4 CON-36c: A=0/20 B=0/20
+[19:15:53] mutacion E8a_sin_R4 CON-37a: A=0/20 B=0/20
+[19:16:07] mutacion E8a_sin_R4 CON-37b: A=0/20 B=0/20
+[19:16:17] mutacion E8a_sin_R4 CON-37c: A=0/20 B=0/20
+[19:16:29] mutacion E8a_sin_R4 CON-37d: A=0/20 B=0/20
+[19:16:43] mutacion E8a_sin_R4 CON-37e: A=0/20 B=0/20
+[19:16:53] mutacion E8a_sin_R4 CON-38: A=0/20 B=0/20
+[19:17:02] mutacion E8a_sin_R4 CON-39: A=20/20 B=20/20
+[19:17:10] mutacion E8a_sin_R4 CON-40: A=0/20 B=0/20
+   etapa mutations terminada en 290.4s
+-- etapa deterministic
+[19:17:46] deterministic 200/4400 (6.3 it/s)
+[19:18:18] deterministic 400/4400 (6.3 it/s)
+[19:18:49] deterministic 600/4400 (6.3 it/s)
+[19:19:20] deterministic 800/4400 (6.4 it/s)
+[19:19:52] deterministic 1000/4400 (6.3 it/s)
+[19:20:23] deterministic 1200/4400 (6.3 it/s)
+[19:21:17] deterministic 1400/4400 (5.8 it/s)
+[19:22:01] deterministic 1600/4400 (5.6 it/s)
+[19:23:10] deterministic 1800/4400 (5.1 it/s)
+[19:24:10] deterministic 2000/4400 (4.8 it/s)
+[19:24:54] deterministic 2200/4400 (4.8 it/s)
+[19:25:38] deterministic 2400/4400 (4.8 it/s)
+[19:26:34] deterministic 2600/4400 (4.6 it/s)
+[19:27:23] deterministic 2800/4400 (4.6 it/s)
+[19:28:29] deterministic 3000/4400 (4.4 it/s)
+[19:29:24] deterministic 3200/4400 (4.4 it/s)
+[19:30:17] deterministic 3400/4400 (4.3 it/s)
+[19:31:05] deterministic 3600/4400 (4.3 it/s)
+[19:31:44] deterministic 3800/4400 (4.4 it/s)
+[19:32:24] deterministic 4000/4400 (4.4 it/s)
+[19:32:59] deterministic 4200/4400 (4.4 it/s)
+[19:33:35] deterministic 4400/4400 (4.5 it/s)
+   etapa deterministic terminada en 1065.3s
+-- etapa kscen
+[19:36:20] kscen K1-NF det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.10074994100023105, "p99": 0.1204083420002462, "max": 0.17606350599999132}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"NOT_FOUND | CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.045139862000269204, "p99": 0.05493300799980716, "max": 0.07161823900014497}}}
+[19:38:25] kscen K2-1 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"DEFERRED(active_enrollment) | REACTIVATED/CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.1455888909999885, "p99": 0.2001201250000122, "max": 0.234259438999743}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | CREATED/CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.13837103400010164, "p99": 0.16292807699983314, "max": 0.34449497600007817}}}
+[19:39:59] kscen K2-1b det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.10291269999970609, "p99": 0.11853483699997014, "max": 0.3089177970000492}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.06712663299958876, "p99": 0.07307155900025464, "max": 0.07568616199978351}}}
+[19:41:25] kscen K2-2 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ALREADY_MEMBER | CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.0712212600001294, "p99": 0.08667694999985542, "max": 0.12585421399990082}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"CREATED | ALREADY_MEMBER": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.07412251400000969, "p99": 0.08803802200009159, "max": 0.1086217070001112}}}
+[19:52:06] kscen K1-NF race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'NOT_FOUND | CREATED': 9997, 'ANONYMIZED | CREATED': 3}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:09:24] kscen K2-1 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | CREATED/CREATED': 9998, 'DEFERRED(active_enrollment) | REACTIVATED/CREATED': 2}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:23:01] kscen K2-1b race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | CREATED': 9998, 'ANONYMIZED | REACTIVATED': 2}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:35:03] kscen K2-2 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ALREADY_MEMBER | CREATED': 4750, 'CREATED | ALREADY_MEMBER': 5250}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[20:35:10] kscen mutacion MUT-K1_byid_por_lectura: K1-NF/A=20/20 K1-NF/B=20/20
+[20:35:19] kscen mutacion MUT-K2_sin_ranura: K2-2/A=20/20 K2-2/B=20/20
+[20:35:41] kscen mutacion MUT-K2_reactiva_anonimizada: K2-1/A=0/20 K2-1/B=20/20 K2-1b/A=0/20 K2-1b/B=20/20
+   etapa kscen terminada en 3644.7s
+-- etapa rscen
+[20:36:57] rscen R-UN-C7 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | ALREADY_ENROLLED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.04368902099940897, "p99": 0.06001845999981015, "max": 0.24855506899984903}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.0737694540002849, "p99": 0.07938783400004468, "max": 0.11645142399993347}}}
+[20:38:37] rscen R-UN-C6 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | ALREADY_ENROLLED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.07119140200029506, "p99": 0.11641232800047874, "max": 0.27339200000005803}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | REACTIVATED_PENDING": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.12405519700041623, "p99": 0.13878565999948478, "max": 0.1453848340006516}}}
+[20:40:04] rscen R-UN-B3 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | ALREADY_ENROLLED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.07347833800031367, "p99": 0.11020645200005674, "max": 0.2913959170000453}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.1191533259998323, "p99": 0.1339751499999693, "max": 0.3218659640006081}}}
+[20:41:47] rscen R-UN-B7 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | PROMOTED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.09483100000034028, "p99": 0.10743302199989557, "max": 0.3030607509999754}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"OK | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.1360044259999995, "p99": 0.15117499900043185, "max": 0.16092845300045155}}}
+[20:43:07] rscen R-RE-C7C7 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ALREADY_ENROLLED | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.07836718899943662, "p99": 0.29323749900049734, "max": 0.3131504789998871}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"REACTIVATED | ALREADY_ENROLLED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.07319385800019518, "p99": 0.0816073719997803, "max": 0.09041171300032147}}}
+[20:45:05] rscen R-RE-C6B3 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ALREADY_ENROLLED | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.11879765000048792, "p99": 0.3283918059996722, "max": 0.3459976659996755}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"REACTIVATED_PENDING | PROMOTED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.1346036049999384, "p99": 0.1724355749993265, "max": 0.35243777300001966}}}
+[20:46:21] rscen R-E8a-C7 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"DEFERRED(active_enrollment) | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.09161946800031728, "p99": 0.12372197499917093, "max": 0.16400338400035253}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | NOT_FOUND": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.05785701100012375, "p99": 0.08414842299953307, "max": 0.2673991669998941}}}
+[20:48:07] rscen R-E8a-C6 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"DEFERRED(pending_enrollment) | REACTIVATED_PENDING": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.11113513399959629, "p99": 0.129801256999599, "max": 0.15062175599996408}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | CODE_INVALID": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.09390695199999755, "p99": 0.10857662699982029, "max": 0.1287479100001292}}}
+[20:49:38] rscen R-E8a-B3 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"DEFERRED(active_enrollment) | REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.10604371099998389, "p99": 0.12730380399989372, "max": 0.3093195419996846}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | INVITATION_INVALID": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.08276637800008757, "p99": 0.09870282700012467, "max": 0.3000165450002896}}}
+[20:51:17] rscen R-E8a-M1 det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"DEFERRED(active_enrollment) | ALREADY_MEMBER/REACTIVATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.1021279090000462, "p99": 0.1395197760002702, "max": 0.17315301300004649}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | CREATED/CREATED": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.10974215199985338, "p99": 0.13544983100018726, "max": 0.14074532100039505}}}
+[20:52:24] rscen R-X-ORG det: {"A": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | NOT_FOUND": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.05861301500044647, "p99": 0.06811626699982298, "max": 0.07012911800029542}}, "B": {"n": 200, "PASS": 200, "FAIL": 0, "INCONCLUSIVE": 0, "failures": {}, "results": {"ANONYMIZED | NOT_FOUND": 200}, "sqlstates": {}, "locks_expected": 200, "locks_observed": 200, "v_viol": 0, "deadlocks": 0, "p55P03": 0, "wait_s": {"n": 200, "p50": 0.05708354800026427, "p99": 0.06715167199945427, "max": 0.06751728800009005}}}
+[21:05:42] rscen R-UN-C7 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | REACTIVATED': 9483, 'OK | ALREADY_ENROLLED': 517}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:22:45] rscen R-UN-C6 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | REACTIVATED_PENDING': 9997, 'OK | ALREADY_ENROLLED': 3}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:39:26] rscen R-UN-B3 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | REACTIVATED': 9847, 'OK | ALREADY_ENROLLED': 153}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[21:58:04] rscen R-UN-B7 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | REACTIVATED': 9994, 'OK | PROMOTED': 6}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:12:06] rscen R-RE-C7C7 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ALREADY_ENROLLED | REACTIVATED': 1907, 'REACTIVATED | ALREADY_ENROLLED': 8093}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:32:12] rscen R-RE-C6B3 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ALREADY_ENROLLED | REACTIVATED': 9975, 'REACTIVATED_PENDING | PROMOTED': 25}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:45:37] rscen R-CR-C7C7 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'OK | ALREADY_ENROLLED': 7919, 'ALREADY_ENROLLED | OK': 2081}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[22:59:56] rscen R-E8a-C7 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | NOT_FOUND': 6475, 'DEFERRED(active_enrollment) | REACTIVATED': 3525}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:16:25] rscen R-E8a-C6 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | CODE_INVALID': 9995, 'DEFERRED(pending_enrollment) | REACTIVATED_PENDING': 5}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:32:26] rscen R-E8a-B3 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | INVITATION_INVALID': 9846, 'DEFERRED(active_enrollment) | REACTIVATED': 154}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[23:49:44] rscen R-E8a-M1 race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | CREATED/CREATED': 9998, 'DEFERRED(active_enrollment) | ALREADY_MEMBER/REACTIVATED': 2}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+[00:03:37] rscen R-X-ORG race: {'n': 10000, 'PASS': 10000, 'FAIL': 0, 'INCONCLUSIVE': 0, 'failures': {}, 'results': {'ANONYMIZED | NOT_FOUND': 10000}, 'sqlstates': {}, 'locks_expected': 0, 'locks_observed': 0, 'v_viol': 0, 'deadlocks': 0, 'p55P03': 0, 'wait_s': {'n': 0, 'p50': None, 'p99': None, 'max': None}}
+   etapa rscen INCOMPLETA (se reanudara): rscen: tiempo agotado antes del bloque mut:MUT-R1_conflicto_como_inscrito
+# Veredicto PoC-G (perfil `full`, mecanismo `advisory`)
+
+**Global:** INCONCLUSA (hay criterios inconclusos o no ejecutados)
+
+_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
+
+Commit probado: `626ed76f48a8f84811a7ce80ce4f4c0b39370ce1`
+
+## Validez del arnes
+
+- C1_comportamientos: **OK**
+- deadlock_deliberado_40P01: **OK**
+- mutacion_E8a_sin_R3: **OK**
+- mutacion_E8a_sin_R4: **OK**
+
+## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)
+
+| Criterio | Estado | Detalle |
+|---|---|---|
+| C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | iteraciones con violacion=0 |
+| C9-2 bloqueo esperado observado en el 100% de deterministas | **APROBADO (local)** | observado 4400/4400 |
+| C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | 40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: carrera libre incompleta o no ejecutada; mezcla 2 x 30 min no ejecutada; inanicion no ejecutada |
+| C9-4 0 errores 55P03 en deterministas | **APROBADO (local)** | 55P03=0 |
+| C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas) | **APROBADO (local)** | discrepancias=0 |
+| C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos | **NO EJECUTADO** |  |
+| C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s | **NO EJECUTADO** |  |
+| Mezcla de operaciones (C.10): 2 ejecuciones | **NO EJECUTADO** |  |
+| V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura) | **APROBADO (local)** | auditoria completa 87/87; omisiones detectadas 324/324; guardia 240/240 esperadas |
+| V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion) | **APROBADO (local)** | 9/9; un bloqueo tomado dentro de una subtransaccion que se deshace (SAVEPOINT/EXCEPTION) SE LIBERA: las funciones reales deben tomar los bloqueos fuera de bloques EXCEPTION |
+| V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **APROBADO (local)** | escenarios {'CON-39-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}, 'CON-37a-col': {'A': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'B': {'PASS': 200, 'FAIL': 0, 'INCONCLUSIVE': 0}, 'race': {'PASS': 1000, 'FAIL': 0, 'INCONCLUSIVE': 0}}}; COL-4 {'reps': 1000, 'deadlocks': 0} |
+| V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **APROBADO (local)** | celdas={'K1-NF/A': (200, 200), 'K1-NF/B': (200, 200), 'K1-NF/race': (10000, 10000)}; mutaciones detectadas={'MUT-K1_byid_por_lectura': True} |
+| V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **APROBADO (local)** | celdas={'K2-1/A': (200, 200), 'K2-1/B': (200, 200), 'K2-1b/A': (200, 200), 'K2-1b/B': (200, 200), 'K2-2/A': (200, 200), 'K2-2/B': (200, 200), 'K2-1/race': (10000, 10000), 'K2-1b/race': (10000, 10000), 'K2-2/race': (10000, 10000)}; mutaciones detectadas={'MUT-K2_sin_ranura': True, 'MUT-K2_reactiva_anonimizada': True} |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **NO EJECUTADO** |  |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **NO EJECUTADO** |  |
+| V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
+| V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **NO EJECUTADO** |  |
+| V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1) | **NO EJECUTADO** |  |
+| V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **NO EJECUTADO** |  |
+| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 6 etapas auditadas; con V13 rota: ninguna |
+
+rc=0 etapas 0->6 de 17, bloques 0->34
