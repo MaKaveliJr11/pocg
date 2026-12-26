@@ -12452,5 +12452,910 @@
    "git_dirty": false
   },
   "seed": 2002
+ },
+ "temporal": {
+  "stage": "temporal",
+  "reps": 200,
+  "cells": {
+   "T-P2-1 turno vence durante la espera": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-P2-2 turno vigente al comprobar": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-P2-3 frontera expires_at = t": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-C6-1 codigo vence durante la espera": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-F1-1 la espera de F1 no consume vigencia": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   },
+   "T-INV-1 invitacion vence durante la espera": {
+    "n": 200,
+    "PASS": 200,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {}
+   }
+  },
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 756.990603542,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "int19": {
+  "stage": "int19",
+  "valid_sets": {
+   "n": 20,
+   "PASS": 20,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "corruptions": {
+   "n": 5,
+   "PASS": 5,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "extra_checks": {
+   "n": 6,
+   "PASS": 6,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "corruption_detail": {
+   "INT-19-corruption-a": "PASS",
+   "INT-19-corruption-b": "PASS",
+   "INT-19-corruption-c": "PASS",
+   "INT-19-corruption-d": "PASS",
+   "INT-19-corruption-e": "PASS"
+  },
+  "valid_sets_with_o1_case": 5,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 7.567558387999952,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "a1reg": {
+  "stage": "a1reg",
+  "checks": {
+   "A1-R1 int19 -> mix": "PASS",
+   "A1-R2 corrupciones dejadas -> stage_mix trunca": "PASS",
+   "A1-R3 control negativo sin truncar -> INVALID_HARNESS": "PASS",
+   "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": "PASS"
+  },
+  "detail": {
+   "A1-R1 int19 -> mix": {
+    "status": "PASS",
+    "first_tick": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "precondition": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "failures": []
+   },
+   "A1-R2 corrupciones dejadas -> stage_mix trunca": {
+    "v_left_by_int19": {
+     "V1": 2,
+     "V2": 2,
+     "V3": 2,
+     "V4": 1,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 2
+    },
+    "status": "PASS",
+    "first_tick": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    }
+   },
+   "A1-R3 control negativo sin truncar -> INVALID_HARNESS": {
+    "status": "INVALID_HARNESS",
+    "invalid_harness": [
+     "estado inicial contaminado antes de sembrar: {'organizations': 9, 'profiles': 27, 'memberships': 45, 'classes': 27, 'assignments': 9, 'class_enrollments': 6, 'conversations': 5, 'help_turns': 5}",
+     "invariantes no limpias tras sembrar: {'V1': 2, 'V2': 2, 'V3': 2, 'V4': 1, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 2}"
+    ],
+    "failures": []
+   },
+   "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": {
+    "first_ticks": {
+     "0": {
+      "V1": 0,
+      "V2": 0,
+      "V3": 0,
+      "V4": 0,
+      "V6": 0,
+      "V7": 0,
+      "V8": 0,
+      "V9": 0,
+      "V12": 0,
+      "V10": 0,
+      "V11": 0,
+      "V13": 0,
+      "V14": 0
+     },
+     "1": {
+      "V1": 0,
+      "V2": 0,
+      "V3": 0,
+      "V4": 0,
+      "V6": 0,
+      "V7": 0,
+      "V8": 0,
+      "V9": 0,
+      "V12": 0,
+      "V10": 0,
+      "V11": 0,
+      "V13": 0,
+      "V14": 0
+     }
+    },
+    "statuses": [
+     "PASS",
+     "PASS"
+    ],
+    "rc": [
+     0,
+     0
+    ]
+   }
+  },
+  "log_window": [
+   180,
+   180
+  ],
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 294.124576038,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "race": {
+  "stage": "race",
+  "reps_per_scenario": 10000,
+  "cells": {
+   "CON-36a/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | TEACHER_INVALID": 4347,
+     "DEFERRED(active_class) | OK": 5653
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36b/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 3127,
+     "ANONYMIZED | TEACHER_INVALID": 6873
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-36c/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_class) | OK": 5616,
+     "ANONYMIZED | TEACHER_INVALID": 4384
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37a/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 5618,
+     "ANONYMIZED | NOT_FOUND": 4382
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37b/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | CODE_INVALID": 9984,
+     "DEFERRED(pending_enrollment) | OK": 16
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37c/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(pending_enrollment) | OK": 7947,
+     "DEFERRED(active_enrollment) | OK": 2053
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37d/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 6783,
+     "DEFERRED(active_enrollment) | OK": 3217
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-37e/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | INVITATION_INVALID": 9615,
+     "DEFERRED(active_enrollment) | OK": 385
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-38/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | NOT_FOUND": 6801,
+     "ANONYMIZED | ASSIGNMENT_UNAVAILABLE": 3199
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-39/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "DEFERRED(active_enrollment) | OK": 7051,
+     "ANONYMIZED | OK": 2949
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   },
+   "CON-40/race": {
+    "n": 10000,
+    "PASS": 10000,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "failures": {},
+    "results": {
+     "ANONYMIZED | ALREADY_ANONYMIZED": 4361,
+     "ALREADY_ANONYMIZED | ANONYMIZED": 5639
+    },
+    "sqlstates": {},
+    "locks_expected": 0,
+    "locks_observed": 0,
+    "v_viol": 0,
+    "deadlocks": 0,
+    "p55P03": 0,
+    "wait_s": {
+     "n": 0,
+     "p50": null,
+     "p99": null,
+     "max": null
+    }
+   }
+  },
+  "totals": {
+   "n": 110000,
+   "PASS": 110000,
+   "FAIL": 0,
+   "INCONCLUSIVE": 0
+  },
+  "elapsed_s": 7178.375860370001,
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "workers": 2,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 7182.470984654,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "mix": {
+  "stage": "mix",
+  "runs": [
+   {
+    "run_index": 0,
+    "seed": 2002,
+    "status": "FAIL",
+    "failures": [
+     "lock_timeout:2 x 55P03"
+    ],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 213325,
+    "app_skips": 21999,
+    "j_expire_runs": 262,
+    "j_expired_turns": 4586,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 240172,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 240172,
+     "reconciles": true
+    },
+    "sqlstates": {
+     "55P03": 2
+    },
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1840.3497071330003,
+    "j_backlog_at_stop": 23,
+    "j_final_run": 23,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 0
+   },
+   {
+    "run_index": 1,
+    "seed": 2003,
+    "status": "FAIL",
+    "failures": [
+     "lock_timeout:3 x 55P03"
+    ],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 216323,
+    "app_skips": 23034,
+    "j_expire_runs": 280,
+    "j_expired_turns": 3877,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 243514,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 243514,
+     "reconciles": true
+    },
+    "sqlstates": {
+     "55P03": 3
+    },
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1825.9189981599993,
+    "j_backlog_at_stop": 5,
+    "j_final_run": 5,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 0
+   }
+  ],
+  "seconds_each": 1800,
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 3680.355820347999,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 1000,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.10726594100015063,
+     "p99": 0.15289378600027703,
+     "max": 0.49825932000021567
+    },
+    "max_s": 0.49825932000021567,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.051792152000416536,
+     "p99": 0.0717905969995627,
+     "max": 0.2471103129992116
+    },
+    "max_s": 0.2471103129992116,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.36238372700063337,
+     "p99": 0.5636149149995617,
+     "max": 0.6438128529989626
+    },
+    "max_s": 0.6438128529989626,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "INCONCLUSIVE",
+    "attempts": null,
+    "attempts_planned": 1000,
+    "over_tmax": null,
+    "pct_under_tmax": null,
+    "wait_s": null,
+    "max_s": null,
+    "failures": [],
+    "inconclusive": [
+     "OperationalError: consuming input failed: SSL connection has been closed unexpectedly"
+    ],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": null
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.48212807399977464,
+     "p99": 0.7261252640000748,
+     "max": 1.127004535001106
+    },
+    "max_s": 1.127004535001106,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.08038208700054383,
+     "p99": 0.2687509239985957,
+     "max": 0.4729449829992518
+    },
+    "max_s": 0.4729449829992518,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   }
+  ],
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 1337.4226202110003,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
+ },
+ "cost": {
+  "stage": "cost",
+  "lock_cost": {
+   "n=1": {
+    "n": 50,
+    "p50": 0.033572148999155615,
+    "p99": 0.1078894649999711,
+    "max": 0.1078894649999711
+   },
+   "n=10": {
+    "n": 50,
+    "p50": 0.03568086399900494,
+    "p99": 0.043281144000502536,
+    "max": 0.043281144000502536
+   },
+   "n=50": {
+    "n": 50,
+    "p50": 0.06177225799910957,
+    "p99": 0.22336221000114165,
+    "max": 0.22336221000114165
+   },
+   "n=200": {
+    "n": 50,
+    "p50": 0.1783884480009874,
+    "p99": 0.30870132299969555,
+    "max": 0.30870132299969555
+   }
+  },
+  "f1_latency": {
+   "sin_E8a": {
+    "n": 500,
+    "p50": 0.045689354999922216,
+    "p99": 0.05581749399971159,
+    "max": 0.10488196300138952
+   },
+   "con_E8a_concurrente": {
+    "n": 500,
+    "p50": 0.08093139099946711,
+    "p99": 0.09917141600089963,
+    "max": 0.1328265949996421
+   }
+  },
+  "note": "solo registro; sin umbral [PENDIENTE]",
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 88.23637455700009,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "c2ef154f71dff404aae957d985d7d4e16ca88529634972b48ebadb3970910ee8",
+   "git_commit": "9805a706cf9465513092a222f18cddb69fc97d5b",
+   "git_dirty": false
+  },
+  "seed": 2002
  }
 }
