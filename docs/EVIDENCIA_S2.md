@@ -57,3 +57,30 @@ Hacer una corrida de diagnóstico, con un cambio de arnés y por lo tanto un ár
 - pruebe STARV-C3 W=32 en modo `transaction` o con Pool Size mayor.
 
 Con eso se decide si hay que cambiar el diseño o ajustar el entorno y repetir S2.
+
+## Diagnóstico posterior (27 y 28-dic)
+
+Se agregó a la mezcla un registro de diagnóstico (commit a91ddff), que no entra en el veredicto. Cada segundo anota las esperas de bloqueo de más de 3 s, con la cadena de quién bloquea, el estado de esa sesión, sus bloqueos y la operación del arnés. También anota las operaciones de más de 5 s vistas por el cliente.
+
+| Corrida | Etapas | 55P03 | Esperas > 3 s | Operaciones > 5 s |
+| --- | --- | --- | --- | --- |
+| diag1 (28-dic 00:41 UTC) | mix, starvation | 0 en 467 mil operaciones | 0 | 0 |
+| diag2 (28-dic 02:26 UTC) | int19, a1reg, race, mix | 1 + 3 en 407 mil operaciones | 32 + 22 | más de 200 + 200 (tope del registro); la mayor, 93 s |
+
+**Causa del Hallazgo 1: el rendimiento de la instancia de Supabase se degrada, no el protocolo de bloqueos.** En las 54 esperas largas, quien bloquea:
+
+- no espera ningún otro bloqueo (`pg_blocking_pids` vacío, sin cadena ni ciclo);
+- está `active` ejecutando sentencias triviales que tardan segundos o decenas de segundos: `COMMIT`, `BEGIN`, `SELECT` por clave primaria, `UPDATE` de una fila;
+- a veces lo hace con eventos `LWLock:WALWrite` o `LWLock:WALInsert`;
+- tiene transacciones de 20 a 50 s que normalmente duran milisegundos.
+
+Las operaciones canceladas son víctimas de esa lentitud. Con la base fresca (diag1) no pasa nada. Después de las 3.2 h de int19, a1reg y race (diag2), aparece:
+
+- en la ejecución 0, a partir del minuto 13;
+- en la ejecución 1, desde el primer segundo.
+
+Esto coincide con el presupuesto de ráfaga de disco de las instancias chicas de Supabase. Según la [documentación](https://supabase.com/docs/guides/platform/compute-and-disk), las instancias hasta 2XL pueden pasar de su base durante periodos cortos gastando un presupuesto de E/S, y al agotarse vuelven a la base. Además, hasta Medium el CPU es compartido. La confirmación directa es la métrica "Disk IO balance" del panel de Supabase, que no se puede leer desde SQL.
+
+**Causa del Hallazgo 2: el límite de conexiones del modo `session` del pooler.** Con STARV-E8a y STARV-C3 W=32 en modo `transaction` (`POCG_SUPA_TXN_WS=32,128`), las 6 celdas de inanición pasan.
+
+**Consecuencia:** el diseño de bloqueos no muestra defectos. Pero en esta instancia el criterio "0 x 55P03 en la mezcla" mide el disco de Supabase y no el diseño. Para que S2 sea evidencia válida, la mezcla tiene que correr en una instancia que no se degrade. Las opciones están en la propuesta a Nacho del 28-dic.
