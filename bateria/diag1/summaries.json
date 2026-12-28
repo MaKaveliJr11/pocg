@@ -1,0 +1,326 @@
+{
+ "mix": {
+  "stage": "mix",
+  "runs": [
+   {
+    "run_index": 0,
+    "seed": 1001,
+    "status": "PASS",
+    "failures": [],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 236396,
+    "app_skips": 24299,
+    "j_expire_runs": 307,
+    "j_expired_turns": 4323,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 265325,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 265325,
+     "reconciles": true
+    },
+    "sqlstates": {},
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1861.285598308,
+    "j_backlog_at_stop": 161,
+    "j_final_run": 164,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 14
+   },
+   {
+    "run_index": 1,
+    "seed": 1002,
+    "status": "PASS",
+    "failures": [],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 230466,
+    "app_skips": 23924,
+    "j_expire_runs": 280,
+    "j_expired_turns": 5104,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 259774,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 259774,
+     "reconciles": true
+    },
+    "sqlstates": {},
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1859.223133917,
+    "j_backlog_at_stop": 92,
+    "j_final_run": 93,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 16
+   }
+  ],
+  "seconds_each": 1800,
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 3737.893561031,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "eed9d60e5ef2da4b24fb957ee374a43b33e830c684cad55c7a4a1231c7294f69",
+   "git_commit": "a91ddff3912fda0819f995b2d9a227241128d809",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 1000,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.1405933430000914,
+     "p99": 0.1702463120000175,
+     "max": 0.3837276340000244
+    },
+    "max_s": 0.3837276340000244,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.08129227500012348,
+     "p99": 0.10096640700021453,
+     "max": 0.12399395400007052
+    },
+    "max_s": 0.12399395400007052,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.5330535650000456,
+     "p99": 0.5859480190001705,
+     "max": 0.9153526620002594
+    },
+    "max_s": 0.9153526620002594,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.09592804800013255,
+     "p99": 0.12651377600013802,
+     "max": 0.3027965840001343
+    },
+    "max_s": 0.3027965840001343,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 1,
+    "pct_under_tmax": 99.9,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.7250165119994563,
+     "p99": 1.043717951999497,
+     "max": 9.791022102999705
+    },
+    "max_s": 9.791022102999705,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.0909625110007255,
+     "p99": 0.13916638899991085,
+     "max": 0.3013243349996628
+    },
+    "max_s": 0.3013243349996628,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   }
+  ],
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 2082.6420430509997,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "eed9d60e5ef2da4b24fb957ee374a43b33e830c684cad55c7a4a1231c7294f69",
+   "git_commit": "a91ddff3912fda0819f995b2d9a227241128d809",
+   "git_dirty": false
+  },
+  "seed": 1001
+ }
+}
