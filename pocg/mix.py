@@ -4,7 +4,7 @@ v0.3.6: altas y reactivaciones de membresia con M1 (K-2), nunca INSERT directos 
 auxiliares de cada operacion (invitaciones, perfiles) se crean por una conexion de datos SIN guardia. A-1: precondicion de
 estado limpio antes de lanzar los trabajadores (si no, INVALID_HARNESS). A-2: comprobacion final contra el instante de
 referencia de la pasada final de J-expire, con evidencia por turno."""
-import random, threading, time, traceback, uuid, collections
+import os, random, threading, time, traceback, uuid, collections
 import psycopg
 from . import config, db, fixtures as F, verify
 from .ops import RevokeInvitation, RevokeCode, AddSeats, CancelSeats, CancelPending, B5, E8a, C1, C3, C4, C6, C7, C8, B3, B7, F1, M1, TurnTerminator, ArchiveClass, Unenroll, ReadPoll, j_expire_all, j_expire_all_ref
@@ -255,6 +255,18 @@ def _one_op(w, conn, rng, kind, stats, fx=None):
 
 _NOT_APP = ("J_EXPIRE", "UNEXPECTED", "HARNESS_ERROR")
 
+LONG_WAIT_S = float(os.environ.get("POCG_DIAG_LONG_WAIT_S", "3.0"))   # diagnostico: esperas de bloqueo que se registran
+SLOW_OP_S = float(os.environ.get("POCG_DIAG_SLOW_OP_S", "5.0"))     # diagnostico: operaciones lentas vistas por el cliente
+_WAITS_SQL = ("SELECT pid, application_name, query_start, round(extract(epoch FROM clock_timestamp() - query_start)::numeric, 2)::float, "
+              "wait_event_type, wait_event, left(query, 400), pg_blocking_pids(pid) FROM pg_stat_activity "
+              "WHERE wait_event_type = 'Lock' AND datname = current_database() AND clock_timestamp() - query_start > %s * interval '1 second'")
+_HOLDER_SQL = ("SELECT a.pid, a.application_name, a.state, round(extract(epoch FROM clock_timestamp() - a.xact_start)::numeric, 2)::float, "
+               "round(extract(epoch FROM clock_timestamp() - a.state_change)::numeric, 2)::float, a.wait_event_type, a.wait_event, "
+               "left(a.query, 400), pg_blocking_pids(a.pid), "
+               "(SELECT json_agg(json_build_object('t', l.locktype, 'm', l.mode, 'g', l.granted, 'rel', l.relation::regclass::text, "
+               "'c', l.classid, 'o', l.objid, 's', l.objsubid)) FROM pg_locks l WHERE l.pid = a.pid AND l.locktype <> 'virtualxid') "
+               "FROM pg_stat_activity a WHERE a.pid = %s")
+
 
 def _units(counts):
     """H13: magnitudes del contador de la mezcla por unidad. `counts` usa claves (nombre, resultado)."""
@@ -275,6 +287,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
     admin = db.connect(rig_schema, "mix-admin", 60000, role="fixture")
     stop = threading.Event()
     counts = collections.Counter(); sqls = collections.Counter(); errs = []; lock = threading.Lock()
+    cur_op = {}; slow_ops = []; long_waits = []; waitwatch_errors = []; t0w = []   # diagnostico (no entra en el veredicto)
     try:
         # A-1: precondicion. El esquema debe estar VACIO antes de sembrar (stage_mix trunca antes de cada ejecucion) y las
         # invariantes limpias despues de sembrar. Si no, la ejecucion es INVALID_HARNESS: nunca se atribuye a las operaciones.
@@ -301,6 +314,7 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             try:
                 while not stop.is_set():
                     kind = rng.choices(names, wts)[0]
+                    t_op = time.monotonic(); cur_op[f"mix-w{i}"] = cur_op[f"mix-aux{i}"] = (kind, time.time())
                     try:
                         name, o = _one_op(w, conn, rng, kind, None, fx=aux)
                     except psycopg.Error as e:       # error fuera de Op (fixtures/lecturas auxiliares)
@@ -310,7 +324,11 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
                         except Exception: pass
                         continue
                     res = o["result"]
+                    d_op = time.monotonic() - t_op
                     with lock:
+                        if d_op > SLOW_OP_S and len(slow_ops) < 200:
+                            slow_ops.append(dict(worker=i, kind=kind, op=name, result=res, sqlstate=o.get("sqlstate"),
+                                                 seconds=round(d_op, 3), t=round(t_op - t0w[0], 1) if t0w else None))
                         counts[(name, res)] += 1
                         if o.get("sqlstate"):
                             sqls[o["sqlstate"]] += 1
@@ -340,9 +358,48 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
             finally:
                 conn.close()
 
+        def waitwatch():
+            # Diagnostico (no entra en el veredicto): cada segundo, esperas de bloqueo de mas de LONG_WAIT_S con la cadena de
+            # quienes bloquean (pg_blocking_pids), su estado, su transaccion, sus bloqueos y la operacion que el hilo del
+            # arnes estaba ejecutando. Una entrada por (pid, query_start) esperando; se actualiza con el maximo observado.
+            obs = db.connect(rig_schema, "mix-waitwatch", 5000, role="observer")
+            seen = {}
+            try:
+                while not stop.wait(1.0):
+                    try:
+                        rows = obs.execute(_WAITS_SQL, (LONG_WAIT_S,)).fetchall()
+                        for pid, app, qs, wait_s, wet, we, q, blockers in rows:
+                            key = (pid, str(qs))
+                            hold = []
+                            for b in (blockers or []):
+                                r = obs.execute(_HOLDER_SQL, (b,)).fetchone()
+                                if r:
+                                    bapp = r[1]
+                                    hold.append(dict(pid=r[0], app=bapp, state=r[2], xact_s=r[3], since_state_s=r[4],
+                                                     wait=f"{r[5]}:{r[6]}" if r[5] else None, query=r[7], blockers=r[8],
+                                                     locks=r[9], harness_op=cur_op.get(bapp.split(':')[0]) if bapp else None))
+                            ent = dict(t=round(time.monotonic() - t0w[0], 1) if t0w else None, pid=pid, app=app,
+                                       wait_s=wait_s, wait=f"{wet}:{we}", query=q,
+                                       harness_op=cur_op.get(app.split(':')[0]) if app else None, holders=hold)
+                            with lock:
+                                if key not in seen:
+                                    if len(long_waits) < 300:
+                                        seen[key] = len(long_waits); long_waits.append(ent)
+                                elif wait_s >= long_waits[seen[key]]["wait_s"]:
+                                    long_waits[seen[key]] = ent
+                    except psycopg.Error as e:
+                        with lock: waitwatch_errors.append(f"{e.sqlstate} {str(e)[:160]}")
+                        try: obs.execute("ROLLBACK")
+                        except Exception: pass
+            except Exception:
+                with lock: waitwatch_errors.append("HARNESS " + traceback.format_exc()[-400:])
+            finally:
+                obs.close()
+
         threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(workers)]
         threads.append(threading.Thread(target=jworker, daemon=True))
-        t0 = time.monotonic()
+        threads.append(threading.Thread(target=waitwatch, daemon=True))
+        t0 = time.monotonic(); t0w.append(t0)
         for t in threads: t.start()
         monitor = db.connect(rig_schema, "mix-monitor", 60000, role="observer")
         next_check = t0 + 10
@@ -417,6 +474,8 @@ def run_mix(run_, rig_schema, seed, run_idx, seconds, writer, workers=16):
         except Exception: pass
     out["counts"] = {f"{k[0]}|{k[1]}": v for k, v in sorted(counts.items(), key=lambda kv: str(kv[0]))}
     out["sqlstates"] = dict(sqls); out["errors"] = errs[:50]
+    out["diag"] = dict(long_wait_threshold_s=LONG_WAIT_S, long_waits=long_waits, slow_op_threshold_s=SLOW_OP_S,
+                       slow_ops=slow_ops, waitwatch_errors=waitwatch_errors[:20])
     # H13 (v0.3.7): unidades separadas. Antes `total_ops` sumaba TODAS las entradas del contador: operaciones de aplicacion,
     # SKIP (operacion no ejecutada por falta de candidato), ejecuciones del job J-expire y TURNOS expirados (filas), y ademas los
     # avisos UNEXPECTED (que duplican una operacion ya contada). Ahora cada magnitud va por separado y se reconcilia.
