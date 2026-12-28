@@ -1,0 +1,109 @@
+== PoC-G perfil=full pasada=1 seed=1001 lock_mech=advisory -> results/s2/diag2
+   PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+-- etapa int19
+   etapa int19 terminada en 9.8s
+-- etapa a1reg
+[02:27:10] mezcla 1/1 (30s) [a1reg_mix_R1]
+[02:27:55] mezcla 1/1 (30s) [a1reg_mix_R2]
+   etapa a1reg terminada en 282.6s
+-- etapa race
+[02:34:28] race 2000/110000 (12.2 it/s)
+[02:37:07] race 4000/110000 (12.4 it/s)
+[02:39:46] race 6000/110000 (12.4 it/s)
+[02:42:27] race 8000/110000 (12.4 it/s)
+[02:45:59] race 10000/110000 (11.7 it/s)
+[02:48:25] race 12000/110000 (12.0 it/s)
+[02:50:53] race 14000/110000 (12.2 it/s)
+[02:53:19] race 16000/110000 (12.3 it/s)
+[02:55:45] race 18000/110000 (12.5 it/s)
+[02:59:11] race 20000/110000 (12.1 it/s)
+[03:01:50] race 22000/110000 (12.2 it/s)
+[03:04:29] race 24000/110000 (12.2 it/s)
+[03:07:07] race 26000/110000 (12.2 it/s)
+[03:09:45] race 28000/110000 (12.3 it/s)
+[03:13:26] race 30000/110000 (12.0 it/s)
+[03:16:56] race 32000/110000 (11.8 it/s)
+[03:20:24] race 34000/110000 (11.6 it/s)
+[03:23:53] race 36000/110000 (11.5 it/s)
+[03:27:24] race 38000/110000 (11.4 it/s)
+[03:33:08] race 40000/110000 (10.9 it/s)
+[03:37:01] race 42000/110000 (10.7 it/s)
+[03:40:52] race 44000/110000 (10.6 it/s)
+[03:44:45] race 46000/110000 (10.5 it/s)
+[03:48:35] race 48000/110000 (10.4 it/s)
+[03:53:31] race 50000/110000 (10.2 it/s)
+[03:56:57] race 52000/110000 (10.2 it/s)
+[04:00:22] race 54000/110000 (10.2 it/s)
+[04:03:50] race 56000/110000 (10.1 it/s)
+[04:07:16] race 58000/110000 (10.1 it/s)
+[04:11:53] race 60000/110000 (10.0 it/s)
+[04:15:39] race 62000/110000 (9.9 it/s)
+[04:19:23] race 64000/110000 (9.9 it/s)
+[04:23:09] race 66000/110000 (9.9 it/s)
+[04:26:53] race 68000/110000 (9.8 it/s)
+[04:31:50] race 70000/110000 (9.7 it/s)
+[04:35:50] race 72000/110000 (9.7 it/s)
+[04:39:49] race 74000/110000 (9.6 it/s)
+[04:43:50] race 76000/110000 (9.6 it/s)
+[04:47:49] race 78000/110000 (9.6 it/s)
+[04:52:55] race 80000/110000 (9.4 it/s)
+[04:56:38] race 82000/110000 (9.4 it/s)
+[05:00:18] race 84000/110000 (9.4 it/s)
+[05:03:59] race 86000/110000 (9.4 it/s)
+[05:07:41] race 88000/110000 (9.4 it/s)
+[05:12:37] race 90000/110000 (9.3 it/s)
+[05:15:39] race 92000/110000 (9.4 it/s)
+[05:18:38] race 94000/110000 (9.4 it/s)
+[05:21:37] race 96000/110000 (9.4 it/s)
+[05:24:37] race 98000/110000 (9.4 it/s)
+[05:28:20] race 100000/110000 (9.4 it/s)
+[05:31:10] race 102000/110000 (9.5 it/s)
+[05:33:59] race 104000/110000 (9.5 it/s)
+[05:36:50] race 106000/110000 (9.5 it/s)
+[05:39:39] race 108000/110000 (9.6 it/s)
+[05:43:15] race 110000/110000 (9.6 it/s)
+   etapa race terminada en 11497.0s
+-- etapa mix
+[05:43:21] mezcla 1/2 (1800s) [mix]
+[06:13:39] mezcla 2/2 (1800s) [mix]
+   etapa mix terminada en 3644.3s
+# Veredicto PoC-G (perfil `full`, mecanismo `advisory`)
+
+**Global:** INCONCLUSA: faltan las pruebas de validez del arnes
+
+_Instancia PostgreSQL 16.15 local; no es una validacion de Supabase._
+
+Commit probado: `3642b218bcc31f3b4896ace062659dc53393de8d`
+
+## Validez del arnes
+
+- C1_comportamientos: **NO EJECUTADO**
+- deadlock_deliberado_40P01: **NO EJECUTADO**
+- mutaciones: **NO EJECUTADO**
+
+## Criterios (C.9 sin cambios; V-ADV, V-K, V-R, V-P, V-I, V-T y V-A1 adicionales)
+
+| Criterio | Estado | Detalle |
+|---|---|---|
+| C9-1 invariantes V1-V4,V6 y V5 (CON-36..40, ambos ordenes y carrera libre) | **SIN FALLOS EN LA MUESTRA (no es aprobacion)** | iteraciones con violacion=0 |
+| C9-2 bloqueo esperado observado en el 100% de deterministas | **NO EJECUTADO** | observado 0/0 |
+| C9-3 0 interbloqueos (40P01) en todas las ejecuciones normales | **INCONCLUSO** | 40P01 por SQLSTATE=0; 'deadlock detected' en log del servidor (ventanas de etapas normales)=0; FALTAN: deterministas incompletas o no ejecutadas; inanicion no ejecutada |
+| C9-4 0 errores 55P03 en deterministas | **NO EJECUTADO** | 55P03=0 |
+| C9-5 resultado de cada orden coincide con la tabla de C.6 (D-1 y D-3 aprobadas; D-2 y D-4 declaradas) | **NO EJECUTADO** | discrepancias=0 |
+| C9-6 INT-19: detecta las 5 corrupciones y 0 hallazgos con datos validos | **APROBADO (local)** | {"INT-19-corruption-a": "PASS", "INT-19-corruption-b": "PASS", "INT-19-corruption-c": "PASS", "INT-19-corruption-d": "PASS", "INT-19-corruption-e": "PASS"} |
+| C9-7 inanicion de E8a y C3: >=99,9% < T_max y ninguno sin completar en 60 s | **NO EJECUTADO** |  |
+| Mezcla de operaciones (C.10): 2 ejecuciones | **RECHAZADO** | run0: operaciones de aplicacion=226825 (omitidas SKIP=23078) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0} J-expire: 281 ejecuciones del job, 4563 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=16; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0}; run1: operaciones de aplicacion=180244 (omitidas SKIP=18567) V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0} J-expire: 269 ejecuciones del job, 3665 turnos expirados; A-2 pendientes<=t_ref=0 vencidos tras t_ref=0; precondicion A-1 filas=0 V={'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0, 'V6': 0, 'V7': 0, 'V8': 0, 'V9': 0, 'V12': 0, 'V10': 0, 'V11': 0, 'V13': 0, 'V14': 0} |
+| V-ADV-1 cobertura del protocolo (matriz, auditoria pg_locks, omisiones, guardia de escritura) | **NO EJECUTADO** |  |
+| V-ADV-2 bloqueos transaccionales (COMMIT, ROLLBACK, error, excepcion, cancelacion, terminacion) | **NO EJECUTADO** |  |
+| V-ADV-3 colisiones de clave (sin perdida de exclusion, sin corrupcion, sin interbloqueo) | **NO EJECUTADO** |  |
+| V-K1 E8a NOT_FOUND bloquea por parametro (K1-NF A/B, carrera, mutacion) | **NO EJECUTADO** |  |
+| V-K2 alta/reactivacion de membresias (K2-1, K2-1b, K2-2 A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
+| V-R reinscripcion y relaciones bajo concurrencia (UNENROLL vs C6/C7/B3/B7, dos reinscripciones, E8a vs reactivacion, ids de otra organizacion) | **NO EJECUTADO** |  |
+| V-P R2 de M1 frente a la escritura del perfil (B7 vs M1, ordenes A/B, carrera, mutacion sin R2) | **NO EJECUTADO** |  |
+| V-38 escenarios concurrentes de v0.3.8 (revocacion, organizacion, ...; ordenes A/B, carrera, mutaciones) | **NO EJECUTADO** |  |
+| V-I reinscripcion, idempotencia, relaciones multi-tenant y TURN_END (casos secuenciales) | **NO EJECUTADO** |  |
+| V-T instante efectivo (T-P2-1, T-P2-2, T-P2-3, T-C6-1, T-F1-1, T-INV-1) | **NO EJECUTADO** |  |
+| V-A1 aislamiento de la mezcla (regresion int19 -> mix, control negativo, CLI con race reutilizada) | **APROBADO (local)** | {"A1-R1 int19 -> mix": "PASS", "A1-R2 corrupciones dejadas -> stage_mix trunca": "PASS", "A1-R3 control negativo sin truncar -> INVALID_HARNESS": "PASS", "A1-R4 CLI int19 mix con race reutilizada (mismo commit)": "PASS"} |
+| V-V13 auditoria de V13 al comienzo y al final de cada etapa (DR7-1) | **APROBADO (local)** | 4 etapas auditadas; con V13 rota: ninguna |
+
+rc=0 etapas 0->4 de 4, bloques 0->0
