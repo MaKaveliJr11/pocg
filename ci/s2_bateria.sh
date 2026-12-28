@@ -10,6 +10,10 @@ set -uo pipefail
 source ci/s2_plan.env
 : "${PROFILE:?}"; TIME_LIMIT_MIN=${TIME_LIMIT_MIN:-330}; CHAIN=${CHAIN:-0}; MAX_CHAIN=${MAX_CHAIN:-30}
 RESUMABLE="kscen rscen pscen vscen"
+# START_AFTER_UTC (opcional): no correr antes de esa hora (descanso de la base); no encadena.
+if [ -n "${START_AFTER_UTC:-}" ] && [ "$(date -u +%s)" -lt "$(date -u -d "$START_AFTER_UTC" +%s)" ]; then
+  echo "antes de START_AFTER_UTC=$START_AFTER_UTC: no se corre (descanso de la base)"; exit 0
+fi
 # Latencia: si el runner cayo lejos de us-east-1, relanzar el trabajo para obtener otro (no cambia ninguna prueba).
 LAT_MAX_MS=${LAT_MAX_MS:-12}; RETRY=${RETRY:-0}; MAX_RETRY=${MAX_RETRY:-25}
 read LAT LOC < <(PYTHONPATH=. python3 ci/s2_latency.py || echo "999 error_midiendo")
@@ -76,10 +80,22 @@ with pgconn.connect(config.ADMIN_DSN, autocommit=True) as c:
     for (n,) in rows:
         c.execute(f'DROP SCHEMA "{n}" CASCADE'); print("esquema huerfano borrado:", n)
 PY
+# FIRST_STAGES (opcional): etapas que corren primero en cada pasada, con la base descansada (ver docs/EVIDENCIA_S2.md,
+# diagnostico: la instancia gratuita de Supabase se degrada tras horas de carga). Solo cambia el orden, no las pruebas.
+RUN_STAGES="$STAGES"
+if [ -n "${FIRST_STAGES:-}" ]; then
+  pend=$(python3 - "$OUTDIR" $FIRST_STAGES <<'PY'
+import json, os, sys
+sf = os.path.join(sys.argv[1], "summaries.json"); done = json.load(open(sf)) if os.path.exists(sf) else {}
+print(" ".join(s for s in sys.argv[2:] if s not in done))
+PY
+)
+  [ -n "$pend" ] && { RUN_STAGES="$FIRST_STAGES"; echo "primero: $FIRST_STAGES (pendientes: $pend)"; }
+fi
 export POCG_DEADLINE=$(( $(date +%s) + (TIME_LIMIT_MIN - 45) * 60 ))
 set +e
 timeout --signal=INT --kill-after=5m "${TIME_LIMIT_MIN}m" python -u -m pocg run --profile "$PROFILE" --pass "$PASS" \
-  --lock-mech advisory --out "$OUTDIR" ${STAGES:+--stages $STAGES} 2>&1 | tee /tmp/run.log
+  --lock-mech advisory --out "$OUTDIR" ${RUN_STAGES:+--stages $RUN_STAGES} 2>&1 | tee /tmp/run.log
 rc=${PIPESTATUS[0]}
 read n1 tot u1 < <(progress "$OUT")
 echo "rc=$rc etapas $n0->$n1 de $tot, bloques $u0->$u1" | tee -a /tmp/run.log
@@ -106,7 +122,10 @@ git worktree remove -f $W || true
 if [ "${AUTO_CHAIN:-0}" = "1" ]; then
   more=0
   if [ "$n1" -lt "$tot" ]; then more=1
-  elif [ -n "${PASSES:-}" ]; then for pn in $PASSES; do [ "$pn" -gt "$PASS" ] && more=1; done; fi
+  elif [ -n "${PASSES:-}" ]; then for pn in $PASSES; do [ "$pn" -gt "$PASS" ] && more=1; done
+    # PAUSE_BETWEEN_PASSES=1: al cerrar una pasada no se encadena; la siguiente se lanza a mano tras el descanso.
+    [ "$more" = 1 ] && [ "${PAUSE_BETWEEN_PASSES:-0}" = "1" ] && { echo "pasada $PASS completa: pausa entre pasadas (descanso de la base)"; more=0; }
+  fi
   if [ "$more" = 1 ] && [ "$CHAIN" -lt "$MAX_CHAIN" ] && { [ "$n1" -gt "$n0" ] || [ "$u1" -gt "$u0" ] || [ "$n1" -eq "$tot" ]; }; then
     echo "encadenando: CHAIN=$((CHAIN+1))"; gh workflow run s2-bateria.yml --ref "${GITHUB_REF_NAME:-v038-impl}" -f chain=$((CHAIN+1)) -f retry=0
   else
