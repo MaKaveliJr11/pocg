@@ -95,3 +95,7 @@ La mezcla corrió primero, después de ~28 h de descanso de la base (FIRST_STAGE
 La firma es la misma que en diag2: quien bloquea está `active` en sentencias triviales (`COMMIT`, `SELECT pocg_alock`, `UPDATE` de una fila) y casi nunca espera otro bloqueo. Las 6 celdas de inanición (W=8, 32 y 128) pasan, así que el Hallazgo 2 queda resuelto.
 
 **Conclusión:** la instancia gratuita (Nano, CPU compartido) se degrada a los pocos minutos de carga sostenida, aunque empiece descansada. En diag1 no se degradó, así que el comportamiento varía. Con esta instancia, el criterio de la mezcla no se puede evaluar de forma confiable. Hace falta una instancia más grande para que S2 sea evidencia válida.
+
+## Decisión (29-dic, Nacho)
+
+[APROBADO] Empezar la construcción con **PoC-G condicional**. PoC-G NO está aprobada: falta repetir la mezcla (C.10) en una instancia que no se degrade, en plan Pro y con un servidor Large o mayor. Hasta que S2 pase completa (las 2 pasadas), **ninguna escuela real usa la plataforma**. Si la mezcla encuentra un defecto real, se corrige en el núcleo de bloqueos antes de ese momento.
