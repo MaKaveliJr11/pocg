@@ -1,0 +1,330 @@
+{
+ "mix": {
+  "stage": "mix",
+  "runs": [
+   {
+    "run_index": 0,
+    "seed": 1001,
+    "status": "PASS",
+    "failures": [],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 258968,
+    "app_skips": 27320,
+    "j_expire_runs": 283,
+    "j_expired_turns": 4841,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 291412,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 291412,
+     "reconciles": true
+    },
+    "sqlstates": {},
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1822.122331509,
+    "j_backlog_at_stop": 110,
+    "j_final_run": 119,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 10
+   },
+   {
+    "run_index": 1,
+    "seed": 1002,
+    "status": "FAIL",
+    "failures": [
+     "lock_timeout:5 x 55P03"
+    ],
+    "inconclusive": [],
+    "invalid_harness": [],
+    "precondition_rows_before_seed": {
+     "organizations": 0,
+     "profiles": 0,
+     "memberships": 0,
+     "classes": 0,
+     "assignments": 0,
+     "class_enrollments": 0,
+     "class_join_codes": 0,
+     "invitations": 0,
+     "conversations": 0,
+     "help_turns": 0
+    },
+    "precondition_v_after_seed": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "app_ops": 135698,
+    "app_skips": 13192,
+    "j_expire_runs": 238,
+    "j_expired_turns": 3549,
+    "unexpected_results": 0,
+    "harness_errors": 0,
+    "counter_reconciliation": {
+     "sum_of_all_counter_entries": 152677,
+     "app_ops_plus_skips_plus_j_runs_plus_j_turns_plus_unexpected_plus_harness_errors": 152677,
+     "reconciles": true
+    },
+    "sqlstates": {
+     "55P03": 5
+    },
+    "v_final": {
+     "V1": 0,
+     "V2": 0,
+     "V3": 0,
+     "V4": 0,
+     "V6": 0,
+     "V7": 0,
+     "V8": 0,
+     "V9": 0,
+     "V12": 0,
+     "V10": 0,
+     "V11": 0,
+     "V13": 0,
+     "V14": 0
+    },
+    "v3_split_final": {
+     "V3_vigente_al_anonimizar": 0,
+     "V3_vencido_al_anonimizar_O1": 0
+    },
+    "elapsed_s": 1835.1444540360003,
+    "j_backlog_at_stop": 134,
+    "j_final_run": 136,
+    "j_backlog_after_final_run": 0,
+    "j_expired_after_reference": 51
+   }
+  ],
+  "seconds_each": 1800,
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "server_log_lock_timeouts": null,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 3672.3780687609997,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "eed9d60e5ef2da4b24fb957ee374a43b33e830c684cad55c7a4a1231c7294f69",
+   "git_commit": "804a3e6d77a538f20738a06ab915ebaf2ee5e9f8",
+   "git_dirty": false
+  },
+  "seed": 1001
+ },
+ "starvation": {
+  "stage": "starvation",
+  "attempts_per_cell": 1000,
+  "t_max_s": 5.0,
+  "cells": [
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.10004431800007296,
+     "p99": 0.2990455179997298,
+     "max": 0.3250241170007939
+    },
+    "max_s": 0.3250241170007939,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=8",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.051667722999809484,
+     "p99": 0.23182323299988639,
+     "max": 0.2639507160001813
+    },
+    "max_s": 0.2639507160001813,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.3703860280002118,
+     "p99": 0.5895922879999489,
+     "max": 0.7904459359997418
+    },
+    "max_s": 0.7904459359997418,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=32",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.0806739710005786,
+     "p99": 0.24395092600025237,
+     "max": 0.2874455040000612
+    },
+    "max_s": 0.2874455040000612,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   },
+   {
+    "scenario": "STARV-E8a",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.4612870179998936,
+     "p99": 0.6969278449996636,
+     "max": 1.3153710310007227
+    },
+    "max_s": 1.3153710310007227,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "DEFERRED(active_enrollment)": 1000
+    }
+   },
+   {
+    "scenario": "STARV-C3",
+    "order": "W=128",
+    "status": "PASS",
+    "attempts": 1000,
+    "attempts_planned": 1000,
+    "over_tmax": 0,
+    "pct_under_tmax": 100.0,
+    "wait_s": {
+     "n": 1000,
+     "p50": 0.07614950999959547,
+     "p99": 0.27440531499996723,
+     "max": 0.4652079510005933
+    },
+    "max_s": 0.4652079510005933,
+    "failures": [],
+    "inconclusive": [],
+    "early_stop": null,
+    "server_deadlocks": 0,
+    "results": {
+     "OK": 1000
+    }
+   }
+  ],
+  "log_window": [
+   180,
+   180
+  ],
+  "server_log_deadlocks": 0,
+  "v13_ini": 0,
+  "v13_end": 0,
+  "elapsed_stage_s": 1511.8671668100005,
+  "lock_mech": "advisory",
+  "harness": {
+   "source_tree_sha256": "eed9d60e5ef2da4b24fb957ee374a43b33e830c684cad55c7a4a1231c7294f69",
+   "git_commit": "804a3e6d77a538f20738a06ab915ebaf2ee5e9f8",
+   "git_dirty": false
+  },
+  "seed": 1001
+ }
+}
