@@ -84,3 +84,14 @@ Esto coincide con el presupuesto de ráfaga de disco de las instancias chicas de
 **Causa del Hallazgo 2: el límite de conexiones del modo `session` del pooler.** Con STARV-E8a y STARV-C3 W=32 en modo `transaction` (`POCG_SUPA_TXN_WS=32,128`), las 6 celdas de inanición pasan.
 
 **Consecuencia:** el diseño de bloqueos no muestra defectos. Pero en esta instancia el criterio "0 x 55P03 en la mezcla" mide el disco de Supabase y no el diseño. Para que S2 sea evidencia válida, la mezcla tiene que correr en una instancia que no se degrade. Las opciones están en la propuesta a Nacho del 28-dic.
+
+## Segunda batería (full2), pasada 1: la mezcla con la base descansada (29-dic)
+
+La mezcla corrió primero, después de ~28 h de descanso de la base (FIRST_STAGES).
+
+- **Ejecución 0:** APROBADA, con 258,968 operaciones. Aun así, desde el minuto 8 hubo 30 esperas de más de 3 s y más de 200 operaciones de más de 5 s.
+- **Ejecución 1:** RECHAZADA. Hubo 5 errores 55P03 y la mitad de las operaciones (135,698). La lentitud empezó desde el primer segundo.
+
+La firma es la misma que en diag2: quien bloquea está `active` en sentencias triviales (`COMMIT`, `SELECT pocg_alock`, `UPDATE` de una fila) y casi nunca espera otro bloqueo. Las 6 celdas de inanición (W=8, 32 y 128) pasan, así que el Hallazgo 2 queda resuelto.
+
+**Conclusión:** la instancia gratuita (Nano, CPU compartido) se degrada a los pocos minutos de carga sostenida, aunque empiece descansada. En diag1 no se degradó, así que el comportamiento varía. Con esta instancia, el criterio de la mezcla no se puede evaluar de forma confiable. Hace falta una instancia más grande para que S2 sea evidencia válida.
