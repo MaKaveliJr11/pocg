@@ -1,1 +1,2 @@
 20261229T123307Z CHAIN=0 RETRY=6 lat=3.25ms loc=Ashburn,Virginia PROFILE=full PASS=1 rc=0 etapas 0->2/17 bloques 0->0 sha=804a3e6d77a538f20738a06ab915ebaf2ee5e9f8 run=52507206683
+20261229T173609Z CHAIN=1 RETRY=2 lat=3.89ms loc=Dulles_Town_Center,Virginia PROFILE=full PASS=1 rc=0 etapas 2->8/17 bloques 0->31 sha=804a3e6d77a538f20738a06ab915ebaf2ee5e9f8 run=52521670976
