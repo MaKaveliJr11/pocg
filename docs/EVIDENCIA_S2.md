@@ -99,3 +99,16 @@ La firma es la misma que en diag2: quien bloquea está `active` en sentencias tr
 ## Decisión (29-dic, Nacho)
 
 [APROBADO] Empezar la construcción con **PoC-G condicional**. PoC-G NO está aprobada: falta repetir la mezcla (C.10) en una instancia que no se degrade, en plan Pro y con un servidor Large o mayor. Hasta que S2 pase completa (las 2 pasadas), **ninguna escuela real usa la plataforma**. Si la mezcla encuentra un defecto real, se corrige en el núcleo de bloqueos antes de ese momento.
+
+## Segunda batería (full2), pasada 1 completa (30-dic)
+
+La pasada 1 terminó el 30-dic a las 11:56 UTC, con 17 de 17 etapas, contra `pocg-pruebas` en Supabase (PostgreSQL 17.12, pooler Supavisor). La corrida se hizo en 6 trozos encadenados. El árbol del arnés fue el mismo en todas las etapas: entre los commits 804a3e6, e23415b y 6bdb1cf solo cambia `docs/EVIDENCIA_S2.md`; no cambian `pocg/`, `sql/`, `scripts/` ni `ci/`. Resultados en `s2-resultados:bateria/full2_p1/` (VERDICT.md, verdict.json).
+
+- **Global: RECHAZADA, solo por la mezcla** (ejecución 1: 5×55P03, ya descrita arriba). En ambas ejecuciones, V1 a V14 dieron 0 violaciones.
+- **Las demás etapas, aprobadas en esta pasada:**
+  - comportamientos C1, deadlock deliberado y mutaciones E8a (validez del arnés);
+  - C9-1 a C9-6;
+  - C9-7 inanición: las 6 celdas, máximo 1.32 s;
+  - V-ADV-1 a V-ADV-3, V-K1, V-K2, V-R, V-P, V-38, V-I, V-T, V-A1 y V-V13 (17 etapas auditadas).
+- **Nota de redacción del arnés:** el encabezado de VERDICT.md dice "aprobado (local)" e "instancia PostgreSQL local", pero `environment.json` registra `target = SUPABASE pocg-pruebas`. La palabra "local" es texto fijo de la plantilla, no el destino de la prueba.
+- **Lo que esto NO es:** no es una aprobación de PoC-G. Es una sola pasada de dos, y la mezcla no se pudo evaluar de forma confiable en la instancia gratuita. Según la decisión del 29-dic, la pasada 2 no se lanza. S2 completa (2 pasadas, mezcla incluida) se repite en el proyecto Pro antes de la primera escuela.
