@@ -97,7 +97,7 @@
  },
  "overall": "RECHAZADA en esta instancia local por: Mezcla",
  "foreign_stages": {},
- "tested_commit": "e23415bfadef9024887786c5c77227daf620cc37",
+ "tested_commit": "6bdb1cf8a1fc7b70eea40e174c318968ccb1dce6",
  "lock_mech": "advisory",
- "wall_clock_s": 17749.39736792
+ "wall_clock_s": 19242.40544853
 }
